@@ -12,6 +12,7 @@ const EXAG = 1.35;
 const DATA_VERSION = 4;
 const DATA_MAX_AGE = 1000 * 60 * 60 * 24 * 7; // שבוע
 const OVERPASS = [
+  'https://overpass.osm.ch/api/interpreter',          // השרת של OSM שווייץ – מהיר ופחות עמוס
   'https://overpass-api.de/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
@@ -375,21 +376,8 @@ function markSkiRestaurants() {
     if (f) { f.ski = on; f.off = off; }
   }
 }
-/* סדר טעינת הנתונים:
-   1. מה שנשמר בטלפון (עובד גם בלי קליטה).
-   2. osm.json – עותק שמתעדכן אוטומטית כל לילה ב-GitHub (מהיר ואמין, לא תלוי בשרתי Overpass).
-   3. Overpass ישירות (גיבוי, או כשלוחצים "רענן"). */
+/* סדר טעינת הנתונים: מה שנשמר בטלפון (עובד גם בלי קליטה), ואם עבר יום – רענון משרתי OpenStreetMap. */
 let dataStamp = null;
-async function fetchSnapshot() {
-  // קודם הגרסה האחרונה ישירות מהמאגר (מתעדכנת מיד אחרי ההרצה הלילית), ואם לא – העותק שבאתר
-  let j = null;
-  for (const u of ['https://raw.githubusercontent.com/orierben/4vallees/main/osm.json', 'osm.json?d=' + new Date().toISOString().slice(0, 10)]) {
-    try { const r = await fetch(u, { cache: 'no-cache' }); if (r.ok) { j = await r.json(); break; } } catch (e) { console.warn('snapshot', u, e); }
-  }
-  if (!j) throw new Error('no snapshot');
-  if (!j.elements || j.elements.length < 300) throw new Error('snapshot too small');
-  return { els: j.elements, stamp: j.osm3s && j.osm3s.timestamp_osm_base };
-}
 async function loadData(force) {
   const cached = await idbGet('osm');
   const good = cached && cached.v === DATA_VERSION && cached.els;
@@ -399,7 +387,7 @@ async function loadData(force) {
     if (Date.now() - cached.t < 1000 * 60 * 60 * 20) return;   // מתעדכן לכל היותר פעם ביום
   } else if (!good) status('טוען מסלולים, מעליות ומסעדות…');
   if (force) status('מרענן נתונים מ-OpenStreetMap…');
-  const tries = [async () => ({ els: await fetchOverpass(), stamp: new Date().toISOString() }), fetchSnapshot];
+  const tries = [async () => ({ els: await fetchOverpass(), stamp: new Date().toISOString() })];
   for (const t of tries) {
     try {
       const { els, stamp } = await t();
