@@ -895,7 +895,7 @@ function connect() {
   disconnect();
   if (!grp || !window.mqtt || !crypto.subtle) { updateNet(); return; }
   clients = BROKERS.map(url => {
-    const c = mqtt.connect(url, { clientId: 'fv5_' + me.id + '_' + Math.random().toString(36).slice(2, 6), clean: true, keepalive: 30, reconnectPeriod: 5000, connectTimeout: 10000, protocolVersion: 4 });
+    const c = mqtt.connect(url, { clientId: 'fv5_' + me.id + '_' + Math.random().toString(36).slice(2, 6), clean: true, keepalive: 30, reconnectPeriod: 5000, connectTimeout: 20000, protocolVersion: 4 });
     c.on('connect', () => {
       c.subscribe(K.base + '/#', { qos: 0 });
       updateNet();
@@ -1324,14 +1324,22 @@ function backupSheet() {
   $('bkDone').onclick = () => { store.set('backedUp', true); groupSheet(); };
 }
 
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+// באייפון, אפליקציה שנוספה למסך הבית שומרת נתונים בנפרד מ-Safari – לכן מצטרפים מתוכה
+const iosTip = () => isIOS && !isStandalone ? `<div class="explain warn"><b>באייפון:</b> קודם מוסיפים את האפליקציה למסך הבית (כפתור השיתוף ב-Safari ואז "הוסף למסך הבית"), פותחים אותה משם, ורק אז מצטרפים. אחרת האפליקציה במסך הבית לא תזכור את הקבוצה. קיבלתם קישור? העתיקו אותו והדביקו בתוך האפליקציה.</div>` : '';
 function setupDialog() {
   let col = me.color, emo = me.emoji;
   const j = parseJoin(location.hash);
   const mode = grp ? 'edit' : j ? 'join' : 'create';
   const title = { edit: 'הפרטים שלי', join: 'בקשת הצטרפות לקבוצה', create: 'פתיחת קבוצה' }[mode];
   openTagged('setup', title, `
+    ${mode !== 'edit' ? iosTip() : ''}
     ${mode === 'join' ? '<p class="note">בחר כינוי וסמיילי. אחרי השליחה, מנהל הקבוצה יצטרך לאשר אותך.</p>' : ''}
-    ${mode === 'create' ? '<p class="note">קיבלת קישור מחבר? פתח אותו, והטלפון יבקש להצטרף לקבוצה שלו. כאן פותחים קבוצה חדשה שבה אתה המנהל.</p>' : ''}
+    ${mode === 'create' ? `<details class="restore" open><summary>קיבלתי קישור הצטרפות מחבר</summary>
+      <input class="t" id="jlink" dir="ltr" placeholder="הדביקו כאן את הקישור" autocomplete="off">
+      <div class="btns"><button class="btn alt" id="goJoinLink">המשך להצטרפות</button></div></details>` : ''}
+    ${mode === 'create' ? '<h3>או: פתיחת קבוצה חדשה שבה אני המנהל</h3>' : ''}
     <label class="f" for="nm">הכינוי שלך</label>
     <input class="t" id="nm" maxlength="20" value="${esc(me.name)}" placeholder="למשל: אורי" autocomplete="nickname">
     <label class="f">הסמיילי שלך על המפה</label>
@@ -1359,6 +1367,11 @@ function setupDialog() {
       }
       groupSheet();
     } catch (e) { console.error(e); status('משהו השתבש. נסה שוב.', 3000); $('go').disabled = false; }
+  };
+  if ($('goJoinLink')) $('goJoinLink').onclick = () => {
+    const j2 = parseJoin($('jlink').value);
+    if (!j2) { status('הקישור לא תקין. העתיקו את כל הקישור מההודעה.', 3000); return; }
+    history.replaceState(null, '', location.pathname + '#j=' + j2.lobby + '.' + j2.adminPub); setupDialog();
   };
   if ($('goRestore')) $('goRestore').onclick = async () => {
     const b = parseBackup($('rcode').value);
