@@ -297,6 +297,14 @@ function idb() {
 async function idbGet(k) { try { const d = await idb(); return await new Promise(r => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => r(q.result); q.onerror = () => r(null); }); } catch { return null; } }
 async function idbSet(k, v) { try { const d = await idb(); d.transaction('kv', 'readwrite').objectStore('kv').put(v, k); } catch {} }
 
+// אזורי סקי שכנים שאינם חלק מ-4 העמקים ונכנסים למלבן החיפוש (אוברונאז/פולי, ואל דה באן הדרומי, לאק דה דיקס)
+const EXCLUDE = [[7.0, 46.10, 7.185, 46.30], [7.24, 46.0, 7.50, 46.055], [7.38, 46.0, 7.50, 46.11]];
+function outside4V(el) {
+  const pts = el.type === 'node' ? [[el.lon, el.lat]] : (el.geometry || []).map(p => [p.lon, p.lat]);
+  if (!pts.length) return false;
+  const probe = [pts[0], pts[Math.floor(pts.length / 2)], pts[pts.length - 1]];
+  return EXCLUDE.some(([w, s, e, n]) => probe.every(([x, y]) => x >= w && x <= e && y >= s && y <= n));
+}
 function toFeatures(els) {
   const out = [];
   // מסלולים שמוגדרים כ"רלציה" ב-OSM: השם, המספר והקושי יושבים לפעמים רק עליה – מורישים אותם לקטעים
@@ -309,7 +317,7 @@ function toFeatures(els) {
     for (const m of el.members) if (m.type === 'way' && (!relOf.has(m.ref) || rt['piste:type'] === 'downhill')) relOf.set(m.ref, inh);
   }
   for (const el of els) {
-    if (el.type === 'relation') continue;
+    if (el.type === 'relation' || outside4V(el)) continue;
     let t = el.tags || {};
     if (el.type === 'way' && relOf.has(el.id) && !t.aerialway && !t.amenity) {
       const inh = relOf.get(el.id);
