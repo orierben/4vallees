@@ -13,8 +13,8 @@ const DATA_VERSION = 4;
 const DATA_MAX_AGE = 1000 * 60 * 60 * 24 * 7; // שבוע
 const OVERPASS = [
   'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter'
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
 ];
 const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
 const STALE_MIN = 15;          // אחרי כמה דקות חבר מסומן "לא עדכני"
@@ -150,8 +150,8 @@ const style = {
     wl({ id: 'w-ice', type: 'fill', source: 'omt', 'source-layer': 'landcover', filter: ['==', ['get', 'class'], 'ice'], paint: { 'fill-color': '#dff0ff', 'fill-opacity': 0.8 } }),
     wl({ id: 'w-town', type: 'fill', source: 'omt', 'source-layer': 'landuse', filter: ['in', ['get', 'class'], ['literal', ['residential', 'suburb', 'neighbourhood', 'commercial', 'industrial']]],
       paint: { 'fill-color': '#d9dde5', 'fill-opacity': 0.55 } }),
-    wl({ id: 'w-shade', type: 'hillshade', source: 'demShade', paint: { 'hillshade-method': 'multidirectional', 'hillshade-exaggeration': 0.55,
-      'hillshade-shadow-color': ['#203a63', '#2c4f80', '#3b6398', '#4f77ab'], 'hillshade-highlight-color': ['#ffffff', '#ffffff', '#f2f7ff', '#ffffff'],
+    wl({ id: 'w-shade', type: 'hillshade', source: 'demShade', paint: { 'hillshade-method': 'multidirectional', 'hillshade-exaggeration': 0.45,
+      'hillshade-shadow-color': ['#2a4a78', '#3a5f92', '#5079ad', '#6a8fbf'], 'hillshade-highlight-color': ['#ffffff', '#ffffff', '#f2f7ff', '#ffffff'],
       'hillshade-illumination-direction': [270, 315, 0, 45], 'hillshade-illumination-altitude': [30, 30, 30, 30] } }),
     wl({ id: 'w-water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': '#6fa3d8' } }),
     wl({ id: 'w-river', type: 'line', source: 'omt', 'source-layer': 'waterway', minzoom: 11, paint: { 'line-color': '#6fa3d8', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 15, 2] } }),
@@ -174,7 +174,7 @@ const style = {
     { id: 'snowmap', type: 'raster', source: 'snowmap', layout: { visibility: 'none' } },
     // --- שמות (מעל הכול, בכל הסגנונות חוץ מטופו) ---
     { id: 'peak', type: 'symbol', source: 'omt', 'source-layer': 'mountain_peak', minzoom: 10.5, metadata: { base: 'labels' }, filter: ['has', 'name'],
-      layout: { 'text-field': ['concat', '▲ ', ['get', 'name'], '\n', ['to-string', ['get', 'ele']], ' מ\''], 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 10.5, 10, 14, 12], 'text-anchor': 'bottom', 'text-max-width': 9 },
+      layout: { 'text-field': ['concat', '▲ ', ['get', 'name'], '\n', ['to-string', ['get', 'ele']], ' m'], 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 10.5, 10, 14, 12], 'text-anchor': 'bottom', 'text-max-width': 9 },
       paint: { 'text-color': '#2b3a55', 'text-halo-color': 'rgba(255,255,255,.92)', 'text-halo-width': 1.6 } },
     { id: 'place', type: 'symbol', source: 'omt', 'source-layer': 'place', metadata: { base: 'labels' }, filter: ['in', ['get', 'class'], ['literal', ['city', 'town', 'village', 'hamlet']]],
       layout: { 'text-field': ['coalesce', ['get', 'name:fr'], ['get', 'name']], 'text-font': FONTB, 'text-size': ['match', ['get', 'class'], ['city', 'town'], 15, 'village', 13, 11.5], 'text-max-width': 8 },
@@ -251,7 +251,8 @@ node["aerialway"="station"](${b});
 async function fetchOverpass() {
   const body = 'data=' + encodeURIComponent(overpassQuery());
   let lastErr;
-  for (const url of OVERPASS) {
+  for (const url of [...OVERPASS, ...OVERPASS]) {
+    if (lastErr) await new Promise(r => setTimeout(r, 2500));
     try {
       const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 90000);
       const r = await fetch(url, { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl.signal });
@@ -374,23 +375,45 @@ function markSkiRestaurants() {
     if (f) { f.ski = on; f.off = off; }
   }
 }
-async function loadData(force) {
-  let cached = force ? null : await idbGet('osm');
-  if (cached && cached.v === DATA_VERSION && cached.els) {
-    applyData(cached.els);
-    if (Date.now() - cached.t < DATA_MAX_AGE) return;
-  } else status('טוען מסלולים, מעליות ומסעדות מ-OpenStreetMap… (פעם ראשונה לוקח עד דקה)');
-  try {
-    const els = await fetchOverpass();
-    await idbSet('osm', { v: DATA_VERSION, t: Date.now(), els });
-    applyData(els);
-    status('הנתונים עודכנו ✓', 2500);
-  } catch (e) {
-    if (!cached) {
-      status('לא הצלחתי לטעון את נתוני המסלולים. מציג שכבת מסלולים חלופית. נסו שוב מ"שכבות".', 7000);
-      setVis('snowmap', true); $('tSnow') && ($('tSnow').checked = true);
-    } else status('', 0);
+/* סדר טעינת הנתונים:
+   1. מה שנשמר בטלפון (עובד גם בלי קליטה).
+   2. osm.json – עותק שמתעדכן אוטומטית כל לילה ב-GitHub (מהיר ואמין, לא תלוי בשרתי Overpass).
+   3. Overpass ישירות (גיבוי, או כשלוחצים "רענן"). */
+let dataStamp = null;
+async function fetchSnapshot() {
+  // קודם הגרסה האחרונה ישירות מהמאגר (מתעדכנת מיד אחרי ההרצה הלילית), ואם לא – העותק שבאתר
+  let j = null;
+  for (const u of ['https://raw.githubusercontent.com/orierben/4vallees/main/osm.json', 'osm.json?d=' + new Date().toISOString().slice(0, 10)]) {
+    try { const r = await fetch(u, { cache: 'no-cache' }); if (r.ok) { j = await r.json(); break; } } catch (e) { console.warn('snapshot', u, e); }
   }
+  if (!j) throw new Error('no snapshot');
+  if (!j.elements || j.elements.length < 300) throw new Error('snapshot too small');
+  return { els: j.elements, stamp: j.osm3s && j.osm3s.timestamp_osm_base };
+}
+async function loadData(force) {
+  const cached = await idbGet('osm');
+  const good = cached && cached.v === DATA_VERSION && cached.els;
+  if (good && !force) {
+    dataStamp = cached.stamp || null;
+    applyData(cached.els);
+    if (Date.now() - cached.t < 1000 * 60 * 60 * 20) return;   // מתעדכן לכל היותר פעם ביום
+  } else if (!good) status('טוען מסלולים, מעליות ומסעדות…');
+  if (force) status('מרענן נתונים מ-OpenStreetMap…');
+  const tries = [async () => ({ els: await fetchOverpass(), stamp: new Date().toISOString() }), fetchSnapshot];
+  for (const t of tries) {
+    try {
+      const { els, stamp } = await t();
+      if (good && !force && cached.stamp && stamp && stamp <= cached.stamp) { idbSet('osm', Object.assign(cached, { t: Date.now() })); status('', 0); return; }
+      dataStamp = stamp || null;
+      await idbSet('osm', { v: DATA_VERSION, t: Date.now(), els, stamp });
+      applyData(els);
+      status(force ? 'הנתונים עודכנו ✓' : '', force ? 2500 : 0);
+      return;
+    } catch (e) { console.warn('data', e); }
+  }
+  if (cached && cached.els) { if (!good) applyData(cached.els); status(force ? 'אין חיבור לשרתי הנתונים כרגע. מוצגים הנתונים השמורים.' : '', force ? 4000 : 0); return; }
+  status('לא הצלחתי לטעון את נתוני המסלולים. מציג שכבת מסלולים חלופית. נסו שוב מ"שכבות".', 7000);
+  layerPrefs.snow = true; applyLayerPrefs();
 }
 
 function applyData(els) {
@@ -652,7 +675,7 @@ $('btnLayers').onclick = () => {
   openSheet('שכבות והגדרות', `<div class="tabs basesel" id="baseSel">${[['winter', '❄️ חורף'], ['sat', '🛰️ לוויין'], ['topo', '🗺️ טופוגרפי']].map(([k, v]) => `<button data-base="${k}" class="${layerPrefs.base === k ? 'sel' : ''}">${v}</button>`).join('')}</div>` + tg('tResto', 'מסעדות וברים על ההר', layerPrefs.resto) + tg('tAllResto', 'גם מסעדות בכפרים ובעמק', layerPrefs.allResto) +
     tg('tOther', 'סקי-טורינג, קרוס-קאנטרי ומזחלות', layerPrefs.other) + tg('tSnow', 'שכבת מסלולים חלופית (OpenSnowMap)', layerPrefs.snow) +
     `<div class="btns"><button class="btn alt" id="reData">רענן נתוני מסלולים</button></div>
-    <p class="note">הנתונים נשמרים בטלפון אחרי הטעינה הראשונה, כך שהמסלולים יופיעו גם בלי קליטה. רקע המפה צריך אינטרנט.</p>`);
+    <p class="note">נתוני המסלולים, המעליות והמסעדות: OpenStreetMap${dataStamp ? ', מעודכנים ל-' + esc(new Date(dataStamp).toLocaleDateString('he-IL')) : ''}. הנתונים נשמרים בטלפון, כך שהמסלולים יופיעו גם בלי קליטה. רקע המפה צריך אינטרנט.</p>`);
   const bind = (id, k, fn) => $(id).onchange = e => { layerPrefs[k] = e.target.checked; store.set('layers', layerPrefs); fn(); };
   $('baseSel').onclick = e => { const b = e.target.closest('[data-base]'); if (!b) return; layerPrefs.base = b.dataset.base; store.set('layers', layerPrefs); for (const x of $('baseSel').children) x.classList.toggle('sel', x === b); applyLayerPrefs(); }; bind('tResto', 'resto', applyLayerPrefs); bind('tAllResto', 'allResto', applyLayerPrefs); bind('tOther', 'other', applyLayerPrefs); bind('tSnow', 'snow', applyLayerPrefs);
   $('reData').onclick = () => { closeSheet(); loadData(true); };
