@@ -692,7 +692,7 @@ $('btnLayers').onclick = () => {
   const tg = (id, label, on) => `<label class="tog"><span>${label}</span><input type="checkbox" id="${id}" ${on ? 'checked' : ''}></label>`;
   openSheet('שכבות והגדרות', `<div class="tabs basesel" id="baseSel">${[['winter', '❄️ חורף'], ['sat', '🛰️ לוויין'], ['topo', '🗺️ טופוגרפי']].map(([k, v]) => `<button data-base="${k}" class="${layerPrefs.base === k ? 'sel' : ''}">${v}</button>`).join('')}</div>` + tg('tResto', 'מסעדות וברים על ההר', layerPrefs.resto) + tg('tAllResto', 'גם מסעדות בכפרים ובעמק', layerPrefs.allResto) +
     tg('tOther', 'סקי-טורינג, קרוס-קאנטרי ומזחלות', layerPrefs.other) + tg('tSnow', 'שכבת מסלולים חלופית (OpenSnowMap)', layerPrefs.snow) +
-    `<h3>שימוש בלי קליטה</h3><p class="note">שומר בטלפון את המפה, התבליט והשמות של כל 4 העמקים (בערך 50–80MB). מומלץ לעשות פעם אחת ב-Wi-Fi לפני הנסיעה.${store.get('offlineAt', 0) ? ' נשמר לאחרונה: ' + new Date(store.get('offlineAt', 0)).toLocaleDateString('he-IL') + '.' : ''}</p>
+    `<h3>שימוש בלי קליטה</h3><p class="note">שומר בטלפון את המפה, התבליט והשמות של כל 4 העמקים (בערך 50 עד 80 מגה). מומלץ לעשות פעם אחת ב-Wi-Fi לפני הנסיעה.${store.get('offlineAt', 0) ? ' נשמר לאחרונה: ' + new Date(store.get('offlineAt', 0)).toLocaleDateString('he-IL') + '.' : ''}</p>
     <div class="btns"><button class="btn" id="dlOff">${offlineBusy ? 'שומר מפה…' : 'שמירת המפה לשימוש בלי קליטה'}</button></div>
     <div class="btns"><button class="btn alt" id="reData">רענן נתוני מסלולים</button></div>
     <p class="note">נתוני המסלולים, המעליות והמסעדות: OpenStreetMap${dataStamp ? ', מעודכנים ל-' + esc(new Date(dataStamp).toLocaleDateString('he-IL')) : ''}. הנתונים נשמרים בטלפון, כך שהמסלולים יופיעו גם בלי קליטה. רקע המפה צריך אינטרנט.</p>`);
@@ -723,6 +723,9 @@ async function downloadOffline(btn) {
     const tj = await (await fetch('https://tiles.openfreemap.org/planet')).json();
     for (let z = 9; z <= 14; z++) for (const t of tilesFor(z)) urls.push(fill(tj.tiles[0], t));
   } catch (e) { console.warn('tilejson', e); }
+  // גם קבצי האפליקציה עצמה, כדי שתיפתח בלי קליטה
+  const own = [location.pathname, 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maplibre-gl.css', ...[...document.scripts].map(x => x.src).filter(Boolean)];
+  for (const u of own) urls.push(new URL(u, location.href).href);
   for (const f of ['Noto Sans Regular', 'Noto Sans Bold']) for (const r of ['0-255', '256-511', '8192-8447', '9472-9727']) urls.push(`https://tiles.openfreemap.org/fonts/${encodeURIComponent(f)}/${r}.pbf`);
   try { await navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
   let done = 0, failed = 0, i = 0;
@@ -1398,7 +1401,8 @@ function welcome() {
   store.set('welcomed', true);
   openSheet('ברוכים הבאים ל-4 העמקים', `<p>המפה מציגה את כל האתר בתלת-ממד: מסלולים לפי צבע, מעליות לפי סוג ומסעדות. לחיצה על כל דבר במפה מציגה עליו פרטים.</p>
   <div class="btns"><button class="btn" id="wJoin">פתיחת קבוצה לחברים</button><button class="btn alt" id="wLater">אחר כך</button></div>
-  <p class="note">טיפ: באייפון, לחצו על כפתור השיתוף ב-Safari ואז "הוסף למסך הבית". כך האפליקציה תיפתח כמו אפליקציה רגילה.</p>`);
+  <p class="note">טיפ: באייפון, לחצו על כפתור השיתוף ב-Safari ואז "הוסף למסך הבית". כך האפליקציה תיפתח כמו אפליקציה רגילה.</p>
+  <p class="note">טיפ לפני הנסיעה: בכפתור השכבות (◈) לחצו "שמירת המפה לשימוש בלי קליטה", כדי שהמפה תעבוד גם כשאין רשת על ההר.</p>`);
   $('wJoin').onclick = setupDialog; $('wLater').onclick = closeSheet;
 }
 setInterval(refreshFriends, 30000);
