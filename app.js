@@ -168,15 +168,17 @@ async function profileOf(coords, step = 15) {
   }
   const els = await Promise.all(pts.map(elevAt));
   if (els.some(e => e == null)) return null;
-  const sm = els.map((e, i) => (els[Math.max(0, i - 1)] + e + els[Math.min(els.length - 1, i + 1)]) / 3);
+  // light smoothing (±2 samples ≈ 60 m) removes elevation-model noise where a run traverses a side slope
+  const sm = els.map((e, i) => { let t = 0, n = 0; for (let k = -2; k <= 2; k++) { const v = els[i + k]; if (v != null) { t += v; n++; } } return t / n; });
   const hd = [0]; for (let i = 1; i < pts.length; i++) hd.push(hd[i - 1] + dist(pts[i - 1], pts[i]));
   let len3d = 0; for (let i = 1; i < pts.length; i++) len3d += Math.hypot(hd[i] - hd[i - 1], sm[i] - sm[i - 1]);
-  // steepest stretch: gradient over any 30 m of horizontal distance
+  // steepest stretch: gradient over any 50 m of horizontal distance
   let maxG = 0;
   for (let i = 0, j = 0; i < pts.length; i++) {
-    while (j < pts.length - 1 && hd[j] - hd[i] < 30) j++;
-    if (hd[j] - hd[i] >= 25) maxG = Math.max(maxG, Math.abs(sm[j] - sm[i]) / (hd[j] - hd[i]));
+    while (j < pts.length - 1 && hd[j] - hd[i] < 50) j++;
+    if (hd[j] - hd[i] >= 45) maxG = Math.max(maxG, Math.abs(sm[j] - sm[i]) / (hd[j] - hd[i]));
   }
+  if (!maxG && H) maxG = Math.abs(sm[0] - sm[sm.length - 1]) / H;
   const top = Math.max(...sm), bottom = Math.min(...sm), H = hd[hd.length - 1];
   return { pts, els: sm, hd, len2d: H, len3d, top, bottom, start: sm[0], end: sm[sm.length - 1], drop: Math.abs(sm[0] - sm[sm.length - 1]), avgG: H ? Math.abs(sm[0] - sm[sm.length - 1]) / H : 0, maxG };
 }
@@ -632,8 +634,8 @@ async function showFeature(fid) {
         ['Length', fmtM(p.len3d), 'along the slope'],
         ['Vertical', nf(p.drop) + ' m', `${nf(p.start)} → ${nf(p.end)} m`],
         ['Avg. slope', pct(p.avgG), deg(p.avgG)],
-        ['Steepest', pct(p.maxG), deg(p.maxG) + ' · over 30 m']
-      ]) + profileSvg(p, d ? d.color : '#7b4bb3') + '<p class="note">Length is measured along the run’s centre line; slopes come from a 13 m elevation model, so very short steep pitches can be a little steeper than shown.</p>'
+        ['Steepest', pct(p.maxG), deg(p.maxG) + ' · steepest 50 m']
+      ]) + profileSvg(p, d ? d.color : '#7b4bb3') + '<p class="note">Length is measured along the run’s centre line; slopes come from a 13 m elevation model and are smoothed, so a very short steep pitch can be steeper than shown.</p>'
         : statTiles([['Length', fmtM(lineLen(line)), 'on the map']]) + '<p class="note">Elevation data unavailable right now (no connection?).</p>';
     }
   } else if (f.kind === 'lift') {
@@ -642,7 +644,7 @@ async function showFeature(fid) {
     const a = f.coords[0], b = f.coords[f.coords.length - 1], h = lineLen(f.coords);
     const durOSM = parseDuration(t['aerialway:duration']);
     const head = `<div class="pills"><span class="pill">${esc(L.name)}</span>${L.fr ? `<span class="pill soft">${esc(L.fr)}</span>` : ''}${t['aerialway:bubble'] === 'yes' ? '<span class="pill soft">Bubble</span>' : ''}${t['aerialway:heating'] === 'yes' ? '<span class="pill soft">Heated seats</span>' : ''}</div>`;
-    openSheet(t.name || L.name, head + `<div id="fstats">${statTiles([['Length', fmtM(h)]])}<p class="note">Measuring…</p></div><div class="explain">${esc(L.ex)}</div>` + actions(f.coords[Math.floor(f.coords.length / 2)]), L.name + ' · ' + (t.ref ? 'No. ' + t.ref : 'lift'), 'feature');
+    openSheet(t.name || L.name, head + `<div id="fstats">${statTiles([['Length', fmtM(h)]])}<p class="note">Measuring…</p></div><div class="explain">${esc(L.ex)}</div>` + actions(f.coords[Math.floor(f.coords.length / 2)]), t.ref ? 'Lift no. ' + t.ref : (t.name ? L.name : ''), 'feature');
     const [ea, eb] = await Promise.all([elevAt(a), elevAt(b)]);
     if (!$('fstats')) return;
     const rise = ea != null && eb != null ? Math.abs(eb - ea) : null, slopeLen = rise != null ? Math.hypot(h, rise) : h;
