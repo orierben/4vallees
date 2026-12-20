@@ -7,7 +7,7 @@
 
 // ---------- הגדרות ----------
 const BBOX = { s: 46.02, w: 7.14, n: 46.245, e: 7.47 };
-const START = { center: [7.30, 46.145], zoom: 11.4, pitch: 62, bearing: -25 };
+const START = { center: [7.285, 46.125], zoom: 11.5, pitch: 58, bearing: 172 };
 const EXAG = 1.35;
 const DATA_VERSION = 3;
 const DATA_MAX_AGE = 1000 * 60 * 60 * 24 * 7; // שבוע
