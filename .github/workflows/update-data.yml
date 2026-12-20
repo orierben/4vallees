@@ -1,0 +1,64 @@
+name: Update ski data
+
+# Downloads pistes, lifts and restaurants for the 4 Vallees from OpenStreetMap
+# and saves them as osm.json, so the app does not depend on the (often busy)
+# public Overpass servers. Runs only when started manually (Actions tab).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch OpenStreetMap data
+        run: |
+          set -u
+          cat > query.overpassql <<'Q'
+          [out:json][timeout:180];
+          rel["piste:type"](46.02,7.14,46.245,7.47)->.pr;
+          (
+          way["piste:type"](46.02,7.14,46.245,7.47);
+          way(r.pr);
+          way["aerialway"~"^(cable_car|gondola|mixed_lift|chair_lift|drag_lift|t-bar|j-bar|platter|rope_tow|magic_carpet|zip_line)$"](46.02,7.14,46.245,7.47);
+          way["railway"="funicular"](46.02,7.14,46.245,7.47);
+          node["amenity"~"^(restaurant|cafe|bar|pub|fast_food)$"](46.02,7.14,46.245,7.47);
+          way["amenity"~"^(restaurant|cafe|bar|pub|fast_food)$"](46.02,7.14,46.245,7.47);
+          node["aerialway"="station"](46.02,7.14,46.245,7.47);
+          );out tags geom;
+          .pr out body;
+          Q
+          ok=0
+          for attempt in 1 2 3; do
+            for u in https://overpass.osm.ch/api/interpreter https://overpass-api.de/api/interpreter https://overpass.private.coffee/api/interpreter; do
+              echo "Trying $u (round $attempt)"
+              if curl -sS -f -m 240 --data-urlencode "data@query.overpassql" "$u" -o osm.tmp \
+                 && python3 -c "import json,sys; d=json.load(open('osm.tmp')); n=len(d['elements']); print('elements', n); sys.exit(0 if n > 800 else 1)"; then
+                ok=1; break 2
+              fi
+              sleep 20
+            done
+          done
+          if [ "$ok" != 1 ]; then echo "All Overpass servers failed"; exit 1; fi
+          python3 - <<'PY'
+          import json, datetime
+          d = json.load(open('osm.tmp'))
+          d['fetched'] = datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+          json.dump(d, open('osm.json', 'w'), separators=(',', ':'), ensure_ascii=False)
+          PY
+          rm -f osm.tmp query.overpassql
+          ls -la osm.json
+
+      - name: Commit if changed
+        run: |
+          git config user.name "4vallees-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add osm.json
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Update ski data from OpenStreetMap"
+          git push
