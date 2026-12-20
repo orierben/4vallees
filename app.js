@@ -26,36 +26,21 @@ const HEARTBEAT_MS = 60000;
 const EMOJIS = ['⛷️','🏂','🐻','🦊','🐧','🐼','🦁','🐸','🦄','🐯','🐨','🐵','🐺','🦅','🦉','🐶','🐱','🐷','🐮','🐙','🦖','👽','🤖','😎','🤠','🥶','🤪','👑','🔥','⭐','❄️','🍺'];
 const COLORS = ['#e8432f','#1f6fe0','#12a150','#9b3fd1','#f08c00','#00a3b4','#d6336c','#5c7cfa','#2b8a3e','#795548','#111111','#e67700'];
 
-// אזורים: המיקום המדויק נלקח מנתוני OSM (תחנה/מסעדה/מעלית בשם הזה); המספרים הם רק גיבוי
-// [שם, עברית, lon, lat, ביטוי לחיפוש, 'top' = קצה עליון של מעלית / 'low' = קצה תחתון]
+// אזורים – קואורדינטות של תחנות המעליות עצמן, כפי שהן ב-OpenStreetMap (נבדק מול הנתונים)
 const PLACES = [
-  ['Haute-Nendaz', 'הוט-ננדז', 7.2948, 46.1834, /^tracouet$|nendaz/, 'low'],
-  ['Tracouet', 'טרקואה (2,200 מ\')', 7.2810, 46.1650, /tracouet/, 'top'],
-  ['Plan du Fou', 'פלאן דו פו (2,430 מ\')', 7.2600, 46.1330, /plan.?du.?fou/, 'top'],
-  ['Siviez', 'סיביֶה', 7.3260, 46.1290, /siviez/, 'low'],
-  ['Veysonnaz', 'ויסונז', 7.3360, 46.1950, /veysonnaz/, 'low'],
-  ['Thyon 2000', 'תיון 2000', 7.3730, 46.1810, /thyon/, 'top'],
-  ['Mont-Fort', 'מון-פור (3,330 מ\')', 7.3120, 46.0830, /mont.?fort/, 'top'],
-  ['Mont Gelé', 'מון ז\'לה (3,023 מ\')', 7.2700, 46.1050, /mont.?gel/, 'top'],
-  ['Verbier', 'ורבייה', 7.2280, 46.0960, /m[eé]dran|verbier/, 'low'],
-  ['La Tzoumaz', 'לה צומז', 7.2350, 46.1440, /tzoumaz|savoleyres/, 'low'],
-  ['Bruson', 'ברוזון', 7.1830, 46.0650, /bruson/, 'low']
+  ['Haute-Nendaz', 'הוט-ננדז (תחנת טרקואה)', 7.2912, 46.1798],
+  ['Tracouet', 'טרקואה (2,200 מ\')', 7.2833, 46.1618],
+  ['Plan du Fou', 'פלאן דו פו (2,430 מ\')', 7.2940, 46.1403],
+  ['Siviez', 'סיביֶה', 7.3158, 46.1353],
+  ['Veysonnaz', 'ויסונז', 7.3430, 46.1955],
+  ['Thyon 2000', 'תיון 2000', 7.3661, 46.1803],
+  ['Col des Gentianes', 'קול דה ז\'נסיאן (2,950 מ\')', 7.3021, 46.0849],
+  ['Mont-Fort', 'מון-פור (3,330 מ\')', 7.3184, 46.0801],
+  ['Mont Gelé', 'מון ז\'לה (3,023 מ\')', 7.2787, 46.0965],
+  ['Verbier (Médran)', 'ורבייה', 7.2336, 46.0936],
+  ['La Tzoumaz', 'לה צומז', 7.2331, 46.1448],
+  ['Bruson', 'ברוזון (מאיין דה ברוזון)', 7.1964, 46.0604]
 ];
-function resolvePlace(pl) {
-  const [, , x, y, re, end] = pl;
-  let best = null;
-  for (const f of DB.byId.values()) {
-    if (f.kind !== 'station' && f.kind !== 'lift' && !(f.kind === 'resto' && f.off)) continue;
-    if (f.kind === 'lift' && (f.ltype === 'zip_line' || /tyrolienne|zip/i.test(f.tags.name || ''))) continue;
-    if (!re.test(norm(f.tags.name))) continue;
-    const ends = f.kind === 'lift' ? [f.coords[0], f.coords[f.coords.length - 1]] : [f.coords[0]];
-    for (const c of ends) {
-      const e = elev(c) || 0, score = (f.kind === 'lift' ? 0 : 5000) + (end === 'top' ? e : -e);
-      if (dist(c, [x, y]) < 6000 && (!best || score > best.score)) best = { c, score };
-    }
-  }
-  return best ? best.c : [x, y];
-}
 
 const DIFF = {
   novice:      { he: 'מתחילים', color: '#2fa84f', ch: 'ירוק' },
@@ -211,6 +196,7 @@ const map = new maplibregl.Map({
   pixelRatio: Math.min(window.devicePixelRatio || 1, 2), fadeDuration: 150,
   maxBounds: [[BBOX.w - 0.25, BBOX.s - 0.18], [BBOX.e + 0.25, BBOX.n + 0.18]]
 });
+window.__fv4 = { get map() { return map; } };   // לבדיקות
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true, showZoom: false }), 'bottom-left');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 map.on('error', e => { if (e && e.error) console.warn('map', e.error.message || e.error); });
@@ -655,7 +641,7 @@ function renderSearch(q) {
 }
 
 $('btnPlaces').onclick = () => {
-  openSheet('קפיצה לאזור', PLACES.map(pl => { const c = resolvePlace(pl); return `<button class="row" data-fly="${c[0]},${c[1]}"><span class="grow">${esc(pl[1])}<div class="sub" dir="ltr" style="text-align:end">${esc(pl[0])}</div></span></button>`; }).join('') +
+  openSheet('קפיצה לאזור', PLACES.map(([fr, he, x, y]) => `<button class="row" data-fly="${x},${y}"><span class="grow">${esc(he)}<div class="sub" dir="ltr" style="text-align:end">${esc(fr)}</div></span></button>`).join('') +
     `<button class="row" id="allArea"><span class="grow"><b>כל 4 העמקים</b></span></button>`);
   $('allArea').onclick = () => { map.flyTo({ ...START, pitch: is3d ? START.pitch : 0, duration: 1600 }); closeSheet(); };
 };
