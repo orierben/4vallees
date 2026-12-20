@@ -587,18 +587,17 @@ document.addEventListener('click', e => {
   const fr = e.target.closest('[data-friend]'); if (fr) { const p = friends.get(fr.dataset.friend); if (p) { flyTo([p.lon, p.lat], 15.5); closeSheet(); } }
 });
 function flyTo(ll, z) {
-  // בתלת-ממד צריך לתת למצלמה את גובה היעד, אחרת היא מכוונת לנקודה בגובה פני הים ומחטיאה
   map.flyTo({ center: ll, zoom: z, pitch: is3d ? 55 : 0, duration: 1600, essential: true });
-  if (is3d) map.once('moveend', () => recenter(ll, 2));
+  if (is3d) map.once('moveend', () => settle(ll));
 }
-// בתלת-ממד המצלמה לפעמים נעצרת כמה מאות מטרים/קילומטרים מהיעד (בגלל גובה השטח).
-// אחרי הטיסה בודקים איפה היעד מופיע על המסך ומזיזים אותו למרכז.
-function recenter(ll, n) {
-  const p = map.project(ll), c = map.getCanvas();
-  const dx = p.x - c.clientWidth / 2, dy = p.y - c.clientHeight / 2;
-  if (!isFinite(dx) || !isFinite(dy) || Math.hypot(dx, dy) < 25 || n <= 0) return;
-  map.panBy([dx, dy], { duration: 500 });
-  map.once('moveend', () => recenter(ll, n - 1));
+// בתלת-ממד, בסוף טיסה המצלמה מכוונת לגובה שגוי של מרכז המפה (מהמקום שממנו טסה), ולכן היעד יוצא מחוץ למרכז.
+// אחרי הטיסה מכוונים אותה מחדש לגובה האמיתי של השטח ביעד – כך היעד בדיוק במרכז.
+function settle(ll) {
+  setTimeout(() => {
+    const e = map.queryTerrainElevation(ll);
+    if (e == null) return;
+    map.easeTo({ center: ll, elevation: e, duration: 500 });
+  }, 60);
 }
 
 // ---------- חיפוש ורשימות ----------
@@ -643,7 +642,7 @@ function renderSearch(q) {
 $('btnPlaces').onclick = () => {
   openSheet('קפיצה לאזור', PLACES.map(([fr, he, x, y]) => `<button class="row" data-fly="${x},${y}"><span class="grow">${esc(he)}<div class="sub" dir="ltr" style="text-align:end">${esc(fr)}</div></span></button>`).join('') +
     `<button class="row" id="allArea"><span class="grow"><b>כל 4 העמקים</b></span></button>`);
-  $('allArea').onclick = () => { map.flyTo({ ...START, pitch: is3d ? START.pitch : 0, duration: 1600 }); closeSheet(); };
+  $('allArea').onclick = () => { map.flyTo({ ...START, pitch: is3d ? START.pitch : 0, duration: 1600 }); if (is3d) map.once('moveend', () => settle(START.center)); closeSheet(); };
 };
 
 // ---------- מקרא ----------
@@ -1390,6 +1389,7 @@ map.once('load', () => {
     try { sessionStorage.setItem('fv4_intro', '1'); } catch {}
     map.jumpTo({ center: [7.27, 46.06], zoom: 10.3, pitch: 35, bearing: -75 });
     map.easeTo({ ...START, duration: 4200, easing: t => 1 - Math.pow(1 - t, 3) });
+    map.once('moveend', () => settle(START.center));
   }
 });
 setTimeout(() => { if (loadEl.textContent === 'טוען מפה…') status('', 0); }, 8000);
