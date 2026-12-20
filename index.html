@@ -81,8 +81,26 @@ h3{margin:16px 0 6px;font-size:16px}
 #search{margin:6px 0 4px}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0}
 .tabs button{flex:none;height:38px;border-radius:19px;border:1px solid var(--line);background:#fff;padding:0 14px}
+.basesel{margin-bottom:8px}.basesel button{flex:1 1 0;font-weight:600}
 .tabs button.sel{background:var(--navy);color:#fff;border-color:var(--navy)}
 
+.pbadge{background:var(--acc);color:#fff;border-radius:11px;min-width:22px;height:22px;padding:0 6px;display:grid;place-items:center;font-size:13px;font-weight:800}
+.pbadge[hidden]{display:none}
+.btn.sm{height:40px;padding:0 12px;font-size:14px;flex:none}
+.req{display:flex;align-items:center;gap:8px;padding:10px;margin:6px 0;background:#fff;border:2px solid var(--acc);border-radius:14px}
+.req .grow{flex:1}
+.vcode{font-size:17px;letter-spacing:2px;color:var(--ink)}
+.wait{text-align:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin:8px 0}
+.wait .code{font-size:44px;font-weight:800;letter-spacing:10px;color:var(--navy);line-height:1.1}
+.frow{padding:0;gap:6px}
+.rowbtn{flex:1;display:flex;align-items:center;gap:10px;background:none;border:0;padding:10px 4px;text-align:start;min-height:52px}
+.kick{height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--muted);padding:0 10px;font-size:13px;flex:none}
+.kick.sure{background:var(--acc);color:#fff;border-color:var(--acc)}
+.linkbtn{display:grid;place-items:center;text-decoration:none}
+.explain.warn{border-color:#f5b400;background:#fff8e1}
+.explain.warn .btn{margin-top:8px}
+.code-box{height:96px;padding:10px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;resize:none}
+details.restore{margin:10px 0}details.restore summary{cursor:pointer;color:var(--navy);font-weight:600;padding:8px 0;min-height:44px;display:flex;align-items:center}
 /* loading */
 #load{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 26px);z-index:6;background:rgba(14,42,71,.92);color:#fff;border-radius:20px;padding:8px 16px;font-size:14px;max-width:90vw;text-align:center}
 #load[hidden]{display:none}
@@ -113,7 +131,7 @@ h3{margin:16px 0 6px;font-size:16px}
 <div id="top">
   <div class="chip" id="title">4 העמקים <small>נֶנְדָז · ורבייה · ויסונז · תיון</small></div>
   <div id="spacer"></div>
-  <button class="chip" id="friendsBtn" aria-label="חברים"><span class="dot" id="netDot"></span><span id="friendsCount">חברים</span></button>
+  <button class="chip" id="friendsBtn" aria-label="חברים"><span class="dot" id="netDot"></span><span id="friendsCount">חברים</span><span class="pbadge" id="pendBadge" hidden>0</span></button>
 </div>
 
 <div id="side">
@@ -135,6 +153,7 @@ h3{margin:16px 0 6px;font-size:16px}
 
 <script src="maplibre-gl.js"></script>
 <script src="mqtt.min.js"></script>
-<script src="app.js?v=4"></script>
+<script src="maplibre-contour.min.js"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
