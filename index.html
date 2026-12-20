@@ -92,7 +92,16 @@ h3{margin:16px 0 6px;font-size:16px}
 .fm .b{width:36px;height:36px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px}
 .fm .n{margin-top:2px;background:rgba(255,255,255,.95);color:#111;border-radius:8px;padding:0 6px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .fm.stale{opacity:.55}
+.fm .b.emo,.av.emo{background:#fff;border:3px solid;font-size:20px;line-height:1}
+.fm .b.emo{width:40px;height:40px}
+.av.emo{font-size:18px}
+.emojis{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px}
+.emojis button{height:44px;border-radius:12px;border:2px solid var(--line);background:#fff;font-size:24px;line-height:1;padding:0}
+.emojis button.sel{border-color:var(--navy);background:#e7edf3}
 .me .b{background:#1a73e8;width:22px;height:22px;border-width:3px;position:relative}
+.me .b.emo{width:40px;height:40px}
+.me .n[hidden]{display:none}
+.fm.me{z-index:2}
 .me .b::after{content:"";position:absolute;inset:-10px;border-radius:50%;background:rgba(26,115,232,.25);animation:pulse 2s infinite}
 @keyframes pulse{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.6);opacity:0}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

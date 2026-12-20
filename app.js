@@ -22,6 +22,7 @@ const GONE_HOURS = 12;         // אחרי כמה שעות לא מציגים א�
 const PUB_MIN_MS = 12000;      // שליחה לכל היותר כל 12 שניות
 const PUB_MIN_M = 25;          // או כשזזתי 25 מ'
 const HEARTBEAT_MS = 60000;
+const EMOJIS = ['⛷️','🏂','🐻','🦊','🐧','🐼','🦁','🐸','🦄','🐯','🐨','🐵','🐺','🦅','🦉','🐶','🐱','🐷','🐮','🐙','🦖','👽','🤖','😎','🤠','🥶','🤪','👑','🔥','⭐','❄️','🍺'];
 const COLORS = ['#e8432f','#1f6fe0','#12a150','#9b3fd1','#f08c00','#00a3b4','#d6336c','#5c7cfa','#2b8a3e','#795548','#111111','#e67700'];
 
 const PLACES = [
@@ -136,6 +137,7 @@ const style = {
 
 const map = new maplibregl.Map({
   container: 'map', style, ...START, maxPitch: 80, attributionControl: { compact: true },
+  pixelRatio: Math.min(window.devicePixelRatio || 1, 2), fadeDuration: 150,
   maxBounds: [[BBOX.w - 0.25, BBOX.s - 0.18], [BBOX.e + 0.25, BBOX.n + 0.18]]
 });
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true, showZoom: false }), 'bottom-left');
@@ -538,11 +540,21 @@ function onPos(p) {
   const first = !myPos;
   myPos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, alt: p.coords.altitude, spd: p.coords.speed, t: Date.now() };
   if (!meMarker) {
-    const el = document.createElement('div'); el.className = 'fm me'; el.innerHTML = '<div class="b"></div>';
-    meMarker = new maplibregl.Marker({ element: el }).setLngLat([myPos.lon, myPos.lat]).addTo(map);
+    const el = document.createElement('div'); el.className = 'fm me';
+    el.innerHTML = '<div class="b"></div><div class="n">אני</div>';
+    meMarker = new maplibregl.Marker({ element: el, anchor: 'top' }).setLngLat([myPos.lon, myPos.lat]).addTo(map);
+    styleMe();
   } else meMarker.setLngLat([myPos.lon, myPos.lat]);
   if ((first && $('btnMe').dataset.want) || follow) map.easeTo({ center: [myPos.lon, myPos.lat], zoom: Math.max(map.getZoom(), 14.5), duration: 800 });
   maybePublish();
+}
+function styleMe() {
+  if (!meMarker) return;
+  const el = meMarker.getElement(), b = el.querySelector('.b'), named = !!me.name;
+  b.textContent = named ? me.emoji : '';
+  b.classList.toggle('emo', named);
+  b.style.borderColor = named ? me.color : '';
+  el.querySelector('.n').hidden = !named;
 }
 $('btnMe').onclick = () => {
   $('btnMe').dataset.want = '1';
@@ -554,6 +566,8 @@ map.on('dragstart', () => { if (follow) { follow = false; $('btnMe').classList.r
 
 // ---------- חברים: מיקום חי מוצפן ----------
 const me = store.get('me', null) || { id: Math.random().toString(36).slice(2, 10), name: '', color: COLORS[Math.floor(Math.random() * COLORS.length)] };
+if (!me.emoji) me.emoji = EMOJIS[Math.floor(Math.random() * 12)];
+const okEmoji = e => typeof e === 'string' && /^[^\x00-\x7F]{1,16}$/.test(e);
 let room = (location.hash.match(/g=([A-Za-z0-9]{6,40})/) || [])[1] || store.get('room', '');
 let sharing = store.get('sharing', false);
 if (room) store.set('room', room);
@@ -609,7 +623,7 @@ async function onMessage(t, payload) {
   const old = friends.get(id);
   if (old && old.t >= m.t) return;            // הודעה ישנה (הגיעה מהברוקר השני)
   if (Date.now() - m.t > GONE_HOURS * 3600e3) return;
-  const f = Object.assign(old || {}, { id, name: String(m.name || '?').slice(0, 24), color: /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : '#555', lat: m.lat, lon: m.lon, alt: m.alt, acc: m.acc, t: m.t, spd: m.spd });
+  const f = Object.assign(old || {}, { id, name: String(m.name || '?').slice(0, 24), emoji: okEmoji(m.emoji) ? m.emoji : '', color: /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : '#555', lat: m.lat, lon: m.lon, alt: m.alt, acc: m.acc, t: m.t, spd: m.spd });
   friends.set(id, f);
   drawFriend(f);
   updateCount();
@@ -623,12 +637,28 @@ function drawFriend(f) {
     el.addEventListener('click', ev => { ev.stopPropagation(); showFriend(f.id); });
     f.marker = new maplibregl.Marker({ element: el, anchor: 'top' }).setLngLat([f.lon, f.lat]).addTo(map);
   }
-  const el = f.marker.getElement();
-  el.querySelector('.b').style.background = f.color;
-  el.querySelector('.b').textContent = (f.name.trim()[0] || '?').toUpperCase();
+  const el = f.marker.getElement(), b = el.querySelector('.b');
+  b.classList.toggle('emo', !!f.emoji);
+  b.style.background = f.emoji ? '' : f.color;
+  b.style.borderColor = f.emoji ? f.color : '';
+  b.textContent = f.emoji || (f.name.trim()[0] || '?').toUpperCase();
   el.querySelector('.n').textContent = f.name + (stale ? ' · ' + ago(f.t) : '');
   el.classList.toggle('stale', stale);
-  f.marker.setLngLat([f.lon, f.lat]);
+  glide(f.marker, [f.lon, f.lat]);
+}
+// תנועה חלקה של סמן למיקום החדש
+function glide(marker, to) {
+  const from = marker.getLngLat();
+  const d = dist([from.lng, from.lat], to);
+  cancelAnimationFrame(marker._raf);
+  if (d < 1 || d > 3000 || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { marker.setLngLat(to); return; }
+  const t0 = performance.now(), dur = 900;
+  const step = now => {
+    const k = Math.min(1, (now - t0) / dur), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+    marker.setLngLat([from.lng + (to[0] - from.lng) * e, from.lat + (to[1] - from.lat) * e]);
+    if (k < 1) marker._raf = requestAnimationFrame(step);
+  };
+  marker._raf = requestAnimationFrame(step);
 }
 function removeFriend(id) { const f = friends.get(id); if (f && f.marker) f.marker.remove(); friends.delete(id); updateCount(); }
 function refreshFriends() {
@@ -649,7 +679,7 @@ function maybePublish() {
 async function publish(force) {
   if (!myPos || !aesKey || !clients.length) return;
   if (!force && lastPub && Date.now() - lastPub.t < PUB_MIN_MS) return;
-  const msg = { id: me.id, name: me.name || 'בלי שם', color: me.color, lat: +myPos.lat.toFixed(6), lon: +myPos.lon.toFixed(6), alt: myPos.alt ? Math.round(myPos.alt) : null, acc: Math.round(myPos.acc || 0), spd: myPos.spd != null ? Math.round(myPos.spd * 3.6) : null, t: Date.now() };
+  const msg = { id: me.id, name: me.name || 'בלי שם', color: me.color, emoji: me.emoji, lat: +myPos.lat.toFixed(6), lon: +myPos.lon.toFixed(6), alt: myPos.alt ? Math.round(myPos.alt) : null, acc: Math.round(myPos.acc || 0), spd: myPos.spd != null ? Math.round(myPos.spd * 3.6) : null, t: Date.now() };
   const live = clients.filter(c => c.connected);
   if (!live.length) return;                 // עוד לא מחובר – ננסה שוב כשהחיבור יעלה
   const payload = await seal(msg);
@@ -683,7 +713,7 @@ function showFriend(id) {
     if (e != null && me_e != null && Math.abs(e - me_e) > 30) rel += ` · ${Math.round(Math.abs(e - me_e))} מ' ${e > me_e ? 'מעליך' : 'מתחתיך'}`;
   }
   const near = nearestNamed(ll);
-  openSheet(f.name, kv([
+  openSheet((f.emoji ? f.emoji + ' ' : '') + f.name, kv([
     ['עודכן', ago(f.t)],
     ['גובה', e ? '≈ ' + Math.round(e).toLocaleString('he') + ' מ\'' : (f.alt ? f.alt + ' מ\' (GPS)' : '')],
     ['ליד', near ? esc(near) : ''],
@@ -714,7 +744,7 @@ function friendsSheet() {
   <div class="btns"><button class="btn" id="bShare">שלח קישור</button><a class="btn alt" style="display:grid;place-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('המפה שלנו ל-4 העמקים, כולל איפה כל אחד נמצא: ' + shareLink())}">וואטסאפ</a></div>
   <p class="note" dir="ltr" style="word-break:break-all;text-align:left">${esc(shareLink())}</p>
   <div class="explain"><b>חשוב:</b> המיקום מתעדכן כשהאפליקציה פתוחה על המסך. כשהטלפון נעול או שהאפליקציה ברקע, החברים רואים את המיקום האחרון ומתי הוא עודכן. כדי לעדכן, פשוט פותחים את האפליקציה לשנייה.</div>
-  <div class="btns"><button class="btn alt" id="bEdit">שינוי שם / צבע</button><button class="btn alt" id="bLeave">יציאה מהקבוצה</button></div>`);
+  <div class="btns"><button class="btn alt" id="bEdit">שינוי שם, סמיילי וצבע</button><button class="btn alt" id="bLeave">יציאה מהקבוצה</button></div>`);
   renderFriendList();
   $('tShare').onchange = e => setSharing(e.target.checked);
   $('tWake').onchange = e => { store.set('wake', e.target.checked); setWake(e.target.checked); };
@@ -737,7 +767,7 @@ function renderFriendList() {
   el.innerHTML = list.length ? list.map(f => {
     const d = mine ? fmtM(dist(mine, [f.lon, f.lat])) : '';
     const stale = Date.now() - f.t > STALE_MIN * 60e3;
-    return `<button class="row" data-friend="${esc(f.id)}" style="${stale ? 'opacity:.6' : ''}"><span class="av" style="background:${esc(f.color)}">${esc((f.name[0] || '?').toUpperCase())}</span><span class="grow">${esc(f.name)}<div class="sub">${ago(f.t)}</div></span><span class="sub">${d}</span></button>`;
+    return `<button class="row" data-friend="${esc(f.id)}" style="${stale ? 'opacity:.6' : ''}"><span class="av${f.emoji ? ' emo' : ''}" style="${f.emoji ? 'border-color' : 'background'}:${esc(f.color)}">${esc(f.emoji || (f.name[0] || '?').toUpperCase())}</span><span class="grow">${esc(f.name)}<div class="sub">${ago(f.t)}</div></span><span class="sub">${d}</span></button>`;
   }).join('') : '<p class="note">עוד אין חברים על המפה. שלחו להם את הקישור למטה. כל אחד צריך לפתוח אותו ולהפעיל "שתף את המיקום שלי".</p>';
 }
 function setSharing(on) {
@@ -747,21 +777,24 @@ function setSharing(on) {
 }
 
 function setupDialog() {
-  let col = me.color;
+  let col = me.color, emo = me.emoji;
   openSheet(room && me.name ? 'הפרטים שלי' : 'הצטרפות לקבוצה', `
     <label class="f" for="nm">השם שיופיע לחברים</label>
     <input class="t" id="nm" maxlength="20" value="${esc(me.name)}" placeholder="למשל: אורי" autocomplete="nickname">
+    <label class="f">הסמיילי שלך על המפה</label>
+    <div class="emojis" id="emos">${EMOJIS.map(e => `<button type="button" data-e="${e}" class="${e === emo ? 'sel' : ''}" aria-label="סמיילי ${e}">${e}</button>`).join('')}</div>
     <label class="f">הצבע שלך</label>
-    <div class="colors" id="cols">${COLORS.map(c => `<button style="background:${c}" data-c="${c}" class="${c === col ? 'sel' : ''}" aria-label="צבע ${c}"></button>`).join('')}</div>
+    <div class="colors" id="cols">${COLORS.map(c => `<button type="button" style="background:${c}" data-c="${c}" class="${c === col ? 'sel' : ''}" aria-label="צבע ${c}"></button>`).join('')}</div>
     ${room ? '' : `<label class="f" for="rc">קוד קבוצה (מגיע בקישור מחבר)</label>
     <input class="t" id="rc" dir="ltr" placeholder="ריק = קבוצה חדשה" autocomplete="off">`}
     <div class="btns"><button class="btn" id="go">${room && me.name ? 'שמירה' : 'יאללה, להצטרף'}</button></div>
     <p class="note">השם, הצבע והמיקום נשלחים מוצפנים, ורק מי שיש לו את קישור הקבוצה יכול לפענח אותם.</p>`);
+  $('emos').onclick = e => { const b = e.target.closest('[data-e]'); if (!b) return; emo = b.dataset.e; for (const x of $('emos').children) x.classList.toggle('sel', x === b); };
   $('cols').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; col = b.dataset.c; for (const x of $('cols').children) x.classList.toggle('sel', x === b); };
   $('go').onclick = async () => {
     const n = $('nm').value.trim(); if (!n) { $('nm').focus(); return; }
     const firstTime = !store.get('me', null);
-    me.name = n; me.color = col; store.set('me', me);
+    me.name = n; me.color = col; me.emoji = emo; store.set('me', me); styleMe();
     if (!room) {
       const rc = ($('rc').value.match(/g=([A-Za-z0-9]{6,40})/) || [])[1] || $('rc').value.trim().replace(/[^A-Za-z0-9]/g, '');
       room = rc.length >= 6 ? rc : newRoomCode();
