@@ -46,6 +46,7 @@ button{cursor:pointer}
 #sheet{position:fixed;inset-inline:0;bottom:0;z-index:10;background:var(--snow);border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.25);
 max-height:72vh;display:flex;flex-direction:column;transform:translateY(105%);transition:transform .25s ease;padding-bottom:var(--sb)}
 #sheet.open{transform:none}
+@media(min-width:760px){#sheet{inset-inline-start:12px;inset-inline-end:auto;bottom:12px;width:440px;border-radius:18px;max-height:calc(100vh - 90px)}}
 #sheetHead{display:flex;align-items:center;gap:10px;padding:10px 16px 6px}
 #sheetHead h2{margin:0;font-size:20px;line-height:1.2;flex:1}
 #sheetClose{width:44px;height:44px;border-radius:50%;border:0;background:#e7edf3;font-size:22px;line-height:1}
@@ -89,6 +90,7 @@ h3{margin:16px 0 6px;font-size:16px}
 .btn.sm{height:40px;padding:0 12px;font-size:14px;flex:none}
 .req{display:flex;align-items:center;gap:8px;padding:10px;margin:6px 0;background:#fff;border:2px solid var(--acc);border-radius:14px}
 .req .grow{flex:1}
+.lb{font-size:18px}.lb .grow{font-size:16px}
 .vcode{font-size:17px;letter-spacing:2px;color:var(--ink)}
 .wait{text-align:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin:8px 0}
 .wait .code{font-size:44px;font-weight:800;letter-spacing:10px;color:var(--navy);line-height:1.1}
@@ -154,6 +156,6 @@ details.restore{margin:10px 0}details.restore summary{cursor:pointer;color:var(-
 <script src="maplibre-gl.js"></script>
 <script src="mqtt.min.js"></script>
 <script src="maplibre-contour.min.js"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

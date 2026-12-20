@@ -73,6 +73,9 @@ const PISTE_TYPE = {
   hike: 'שביל הליכה חורפי', snow_park: 'סנו-פארק', playground: 'אזור משחק', sleigh: 'מזחלות', connection: 'מעבר/חיבור', fatbike: 'אופני שלג'
 };
 const GROOM = { classic: 'מטופח (קלאסי)', skating: 'מטופח (סקייטינג)', 'classic+skating': 'מטופח', mogul: 'מוגולים (גבשושיות)', backcountry: 'לא מטופח', scooter: 'מטופח קל' };
+const CUISINE = { regional: 'מקומי (ואלה)', swiss: 'שווייצרי', french: 'צרפתי', italian: 'איטלקי', pizza: 'פיצה', burger: 'המבורגרים', international: 'בינלאומי',
+  fondue: 'פונדו', raclette: 'רקלט', cheese: 'גבינות', local: 'מקומי', steak_house: 'סטייקים', grill: 'גריל', sandwich: 'כריכים', coffee_shop: 'קפה', crepe: 'קרפים',
+  asian: 'אסייתי', thai: 'תאילנדי', japanese: 'יפני', sushi: 'סושי', chinese: 'סיני', indian: 'הודי', mexican: 'מקסיקני', kebab: 'קבב', vegetarian: 'צמחוני', fish: 'דגים', seafood: 'פירות ים', ice_cream: 'גלידה', bakery: 'מאפים' };
 const AMEN = { restaurant: 'מסעדה', cafe: 'בית קפה', bar: 'בר', pub: 'פאב', fast_food: 'אוכל מהיר' };
 
 // ---------- עזרי DOM ----------
@@ -199,8 +202,8 @@ $('btn3d').onclick = () => {
   is3d = !is3d;
   $('btn3d').textContent = is3d ? '3D' : '2D';
   $('btn3d').classList.toggle('active', is3d);
-  if (is3d) { map.setTerrain({ source: 'dem', exaggeration: EXAG }); map.easeTo({ pitch: 62, duration: 700 }); }
-  else { map.easeTo({ pitch: 0, bearing: 0, duration: 700 }); setTimeout(() => map.setTerrain(null), 720); }
+  // התבליט נשאר פעיל גם ב-2D, כדי שהגבהים והירידות של מסלולים ומעליות יחושבו תמיד
+  map.easeTo(is3d ? { pitch: 60, duration: 700 } : { pitch: 0, bearing: 0, duration: 700 });
 };
 
 // אייקונים מצוירים
@@ -541,7 +544,7 @@ function showFeature(fid) {
       (off && off.he ? `<div class="explain">${esc(off.he)}</div>` : '') +
       kv([
         ['גובה', off && off.alt ? off.alt.toLocaleString('he') + ' מ\'' : e ? '≈ ' + Math.round(e).toLocaleString('he') + ' מ\'' + (f.ski ? ' (על ההר)' : ' (בכפר)') : ''],
-        ['מטבח', esc((t.cuisine || '').replace(/;/g, ', '))],
+        ['מטבח', esc((t.cuisine || '').split(';').map(c => CUISINE[c.trim()] || c.trim()).filter(Boolean).join(', '))],
         ['שעות', t.opening_hours ? `<span dir="ltr">${esc(t.opening_hours)}</span>` : (off && off.hours ? esc(off.hours) + ' <span class="sub">(אתר התיירות)</span>' : '')],
         ['טלפון', phone ? `<a dir="ltr" href="tel:${esc(phone.replace(/\s/g, ''))}">${esc(phone)}</a>` : ''],
         ['אתר', site ? `<a dir="ltr" href="${esc(/^https?:/.test(site) ? site : 'https://' + site)}" target="_blank" rel="noopener">${esc(site.replace(/^https?:\/\//, '').slice(0, 40))}</a>` : ''],
@@ -576,6 +579,16 @@ function flyTo(ll, z) {
   const o = { center: ll, zoom: z, pitch: is3d ? 55 : 0, duration: 1600, essential: true };
   if (is3d) { const e = map.queryTerrainElevation(ll); if (e != null) o.elevation = e; }
   map.flyTo(o);
+  if (is3d) map.once('moveend', () => recenter(ll, 2));
+}
+// בתלת-ממד המצלמה לפעמים נעצרת כמה מאות מטרים/קילומטרים מהיעד (בגלל גובה השטח).
+// אחרי הטיסה בודקים איפה היעד מופיע על המסך ומזיזים אותו למרכז.
+function recenter(ll, n) {
+  const p = map.project(ll), c = map.getCanvas();
+  const dx = p.x - c.clientWidth / 2, dy = p.y - c.clientHeight / 2;
+  if (!isFinite(dx) || !isFinite(dy) || Math.hypot(dx, dy) < 25 || n <= 0) return;
+  map.panBy([dx, dy], { duration: 500 });
+  map.once('moveend', () => recenter(ll, n - 1));
 }
 
 // ---------- חיפוש ורשימות ----------
@@ -679,12 +692,47 @@ function startGeo() {
     if (err.code === 1) { navigator.geolocation.clearWatch(watchId); watchId = null; }
   }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
 }
+// ---- סטטיסטיקת גלישה יומית (מהירות שיא, ירידה אנכית, מרחק) ----
+const todayKey = () => new Date().toLocaleDateString('en-CA');
+let stats = store.get('stats', null);
+if (!stats || stats.day !== todayKey()) stats = { day: todayKey(), max: 0, desc: 0, dist: 0, top: 0 };
+let lastFix = null, statsSaved = 0;
+function trackStats(c) {
+  if (stats.day !== todayKey()) stats = { day: todayKey(), max: 0, desc: 0, dist: 0, top: 0 };
+  const ll = [c.longitude, c.latitude], t = Date.now();
+  const de = elev(ll), e = de && de > 50 ? de : (c.altitude != null ? c.altitude : null);
+  if (lastFix && c.accuracy <= 30) {
+    const d = dist(lastFix.ll, ll), dt = (t - lastFix.t) / 1000;
+    if (dt > 0.5 && d < 3000) {
+      const v = (c.speed != null && c.speed >= 0 ? c.speed : d / dt) * 3.6;
+      if (v < 130 && c.accuracy <= 20 && v > stats.max) stats.max = Math.round(v);
+      if (d > Math.max(8, c.accuracy * 0.6)) stats.dist += d;
+      if (e != null && lastFix.e != null && v > 8 && lastFix.e - e > 0) stats.desc += lastFix.e - e;
+    }
+  }
+  if (e != null) stats.top = Math.max(stats.top, Math.round(e));
+  if (!lastFix || c.accuracy <= 30) lastFix = { ll, t, e };
+  if (t - statsSaved > 10000) { store.set('stats', stats); statsSaved = t; }
+}
+const statsLine = st => st && (st.max || st.desc) ? `${st.max || 0} קמ"ש שיא · ${Math.round(st.desc || 0).toLocaleString('he')} מ' ירידה · ${((st.dist || 0) / 1000).toFixed(1)} ק"מ` : '';
+function showMe() {
+  openSheet((me.name ? me.emoji + ' ' + me.name : 'אני') + ' · היום', kv([
+    ['מהירות שיא', stats.max ? stats.max + ' קמ"ש' : '—'],
+    ['ירידה אנכית', stats.desc ? Math.round(stats.desc).toLocaleString('he') + ' מ\'' : '—'],
+    ['מרחק', stats.dist ? (stats.dist / 1000).toFixed(1) + ' ק"מ' : '—'],
+    ['גובה מרבי', stats.top ? stats.top.toLocaleString('he') + ' מ\'' : '—'],
+    ['גובה עכשיו', myPos && elev([myPos.lon, myPos.lat]) ? '≈ ' + Math.round(elev([myPos.lon, myPos.lat])).toLocaleString('he') + ' מ\'' : ''],
+    ['דיוק GPS', myPos && myPos.acc ? '± ' + Math.round(myPos.acc) + ' מ\'' : '']
+  ]) + '<p class="note">הנתונים נמדדים רק כשהאפליקציה פתוחה, ומתאפסים כל יום. החברים בקבוצה רואים את השיאים שלך.</p>' + (myPos ? navLinks([myPos.lon, myPos.lat]) : ''));
+}
 function onPos(p) {
+  trackStats(p.coords);
   const first = !myPos;
   myPos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, alt: p.coords.altitude, spd: p.coords.speed, t: Date.now() };
   if (!meMarker) {
     const el = document.createElement('div'); el.className = 'fm me';
     el.innerHTML = '<div class="b"></div><div class="n">אני</div>';
+    el.addEventListener('click', ev => { ev.stopPropagation(); showMe(); });
     meMarker = new maplibregl.Marker({ element: el, anchor: 'top' }).setLngLat([myPos.lon, myPos.lat]).addTo(map);
     styleMe();
   } else meMarker.setLngLat([myPos.lon, myPos.lat]);
@@ -826,7 +874,8 @@ async function onMessage(t, payload) {
     const old = friends.get(id);
     if (old && old.t >= m.t) return;
     if (Date.now() - m.t > GONE_HOURS * 3600e3) return;
-    const f = Object.assign(old || {}, { id, name: okName(m.name), emoji: okEmoji(m.emoji) ? m.emoji : '', color: okColor(m.color), lat: m.lat, lon: m.lon, alt: m.alt, acc: m.acc, t: m.t, spd: m.spd });
+    const f = Object.assign(old || {}, { id, name: okName(m.name), emoji: okEmoji(m.emoji) ? m.emoji : '', color: okColor(m.color), lat: m.lat, lon: m.lon, alt: m.alt, acc: m.acc, t: m.t, spd: m.spd,
+      st: m.st && m.st.day === todayKey() ? { max: +m.st.max || 0, desc: +m.st.desc || 0, dist: +m.st.dist || 0 } : null });
     friends.set(id, f);
     refreshFriends();
   }
@@ -990,7 +1039,7 @@ function maybePublish() {
 async function publishLoc(force) {
   if (!myPos || !approved() || !live().length) return;
   if (!force && lastPub && Date.now() - lastPub.t < PUB_MIN_MS) return;
-  const msg = { id: me.id, epoch: K.epoch, name: me.name || 'בלי שם', color: me.color, emoji: me.emoji, lat: +myPos.lat.toFixed(6), lon: +myPos.lon.toFixed(6), alt: myPos.alt ? Math.round(myPos.alt) : null, acc: Math.round(myPos.acc || 0), spd: myPos.spd != null ? Math.round(myPos.spd * 3.6) : null, t: Date.now() };
+  const msg = { id: me.id, epoch: K.epoch, name: me.name || 'בלי שם', color: me.color, emoji: me.emoji, lat: +myPos.lat.toFixed(6), lon: +myPos.lon.toFixed(6), alt: myPos.alt ? Math.round(myPos.alt) : null, acc: Math.round(myPos.acc || 0), spd: myPos.spd != null ? Math.round(myPos.spd * 3.6) : null, st: { max: stats.max, desc: Math.round(stats.desc), dist: Math.round(stats.dist), day: stats.day }, t: Date.now() };
   if (pub(K.base + '/l/' + me.id, await seal(K.G, msg))) lastPub = { lat: myPos.lat, lon: myPos.lon, t: msg.t };
 }
 function setSharing(on) {
@@ -1088,6 +1137,7 @@ function showFriend(id) {
     ['ליד', near ? esc(near) : ''],
     ['ממך', rel],
     ['מהירות', f.spd != null && f.spd > 3 ? f.spd + ' קמ"ש' : ''],
+    ['היום', esc(statsLine(f.st))],
     ['דיוק GPS', f.acc ? '± ' + f.acc + ' מ\'' : '']
   ]) + navLinks(ll));
 }
@@ -1134,6 +1184,7 @@ async function groupSheet() {
   const backed = store.get('backedUp', false);
   openTagged('group', isAdm ? 'הקבוצה שלי · מנהל' : 'החברים שלי', pendHtml + `
     ${isAdm && !backed ? `<div class="explain warn"><b>שמור קוד גיבוי למנהל.</b> מפתח הניהול נמצא רק במכשיר הזה. אם הוא יאבד, לא תוכל לאשר חברים חדשים. <button class="btn sm" id="bBackup2">הצג קוד גיבוי</button></div>` : ''}
+    ${leaderboard()}
     <h3>על המפה</h3><div id="friendList"></div>
     <label class="tog"><span><b>שתף את המיקום שלי</b><div class="sub note" style="margin:0">רק חברים מאושרים רואים, מוצפן</div></span><input type="checkbox" id="tShare" ${sharing ? 'checked' : ''}></label>
     <label class="tog"><span>השאר מסך דלוק (מעדכן ברציפות, צורך סוללה)</span><input type="checkbox" id="tWake" ${store.get('wake', false) ? 'checked' : ''}></label>
@@ -1154,6 +1205,12 @@ async function groupSheet() {
   bindLeave();
   for (const b of $('sheetBody').querySelectorAll('[data-ok]')) b.onclick = () => { b.disabled = true; approve(b.dataset.ok); };
   for (const b of $('sheetBody').querySelectorAll('[data-no]')) b.onclick = () => { b.disabled = true; deny(b.dataset.no); };
+}
+function leaderboard() {
+  const rows = [{ name: me.name, emoji: me.emoji, color: me.color, st: stats, me: true }, ...visibleFriends().filter(f => f.st)]
+    .filter(r => r.st).sort((a, b) => (b.st.max || 0) - (a.st.max || 0));
+  if (rows.length < 2 || !rows.some(r => r.st.max || r.st.desc)) return '';
+  return `<h3>🏆 שיאי היום</h3>` + rows.map((r, i) => `<div class="row lb">${['🥇', '🥈', '🥉'][i] || (i + 1)}${avatar(r)}<span class="grow">${esc(r.me ? 'אני' : r.name)}<div class="sub">${esc(statsLine(r.st) || 'עוד לא גלש היום')}</div></span></div>`).join('');
 }
 function bindLeave() {
   const b = $('bLeave'); if (!b) return;
