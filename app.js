@@ -46,6 +46,7 @@ function resolvePlace(pl) {
   let best = null;
   for (const f of DB.byId.values()) {
     if (f.kind !== 'station' && f.kind !== 'lift' && !(f.kind === 'resto' && f.off)) continue;
+    if (f.kind === 'lift' && (f.ltype === 'zip_line' || /tyrolienne|zip/i.test(f.tags.name || ''))) continue;
     if (!re.test(norm(f.tags.name))) continue;
     const ends = f.kind === 'lift' ? [f.coords[0], f.coords[f.coords.length - 1]] : [f.coords[0]];
     for (const c of ends) {
@@ -297,8 +298,8 @@ function idb() {
 async function idbGet(k) { try { const d = await idb(); return await new Promise(r => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => r(q.result); q.onerror = () => r(null); }); } catch { return null; } }
 async function idbSet(k, v) { try { const d = await idb(); d.transaction('kv', 'readwrite').objectStore('kv').put(v, k); } catch {} }
 
-// אזורי סקי שכנים שאינם חלק מ-4 העמקים ונכנסים למלבן החיפוש (אוברונאז/פולי, ואל דה באן הדרומי, לאק דה דיקס)
-const EXCLUDE = [[7.0, 46.10, 7.185, 46.30], [7.24, 46.0, 7.50, 46.055], [7.38, 46.0, 7.50, 46.11]];
+// אזורי סקי שכנים שאינם חלק מ-4 העמקים ונכנסים למלבן החיפוש (אוברונאז/פולי, ואל דה באן הדרומי, לאק דה דיקס, שאלה/ורקורן)
+const EXCLUDE = [[7.0, 46.10, 7.185, 46.30], [7.24, 46.0, 7.50, 46.055], [7.38, 46.0, 7.50, 46.11], [7.42, 46.215, 7.60, 46.30]];
 function outside4V(el) {
   const pts = el.type === 'node' ? [[el.lon, el.lat]] : (el.geometry || []).map(p => [p.lon, p.lat]);
   if (!pts.length) return false;
@@ -601,9 +602,7 @@ document.addEventListener('click', e => {
 });
 function flyTo(ll, z) {
   // בתלת-ממד צריך לתת למצלמה את גובה היעד, אחרת היא מכוונת לנקודה בגובה פני הים ומחטיאה
-  const o = { center: ll, zoom: z, pitch: is3d ? 55 : 0, duration: 1600, essential: true };
-  if (is3d) { const e = map.queryTerrainElevation(ll); if (e != null) o.elevation = e; }
-  map.flyTo(o);
+  map.flyTo({ center: ll, zoom: z, pitch: is3d ? 55 : 0, duration: 1600, essential: true });
   if (is3d) map.once('moveend', () => recenter(ll, 2));
 }
 // בתלת-ממד המצלמה לפעמים נעצרת כמה מאות מטרים/קילומטרים מהיעד (בגלל גובה השטח).
@@ -658,7 +657,7 @@ function renderSearch(q) {
 $('btnPlaces').onclick = () => {
   openSheet('קפיצה לאזור', PLACES.map(pl => { const c = resolvePlace(pl); return `<button class="row" data-fly="${c[0]},${c[1]}"><span class="grow">${esc(pl[1])}<div class="sub" dir="ltr" style="text-align:end">${esc(pl[0])}</div></span></button>`; }).join('') +
     `<button class="row" id="allArea"><span class="grow"><b>כל 4 העמקים</b></span></button>`);
-  $('allArea').onclick = () => { const o = { ...START, pitch: is3d ? START.pitch : 0, duration: 1600 }; if (is3d) { const e = map.queryTerrainElevation(START.center); if (e != null) o.elevation = e; } map.flyTo(o); closeSheet(); };
+  $('allArea').onclick = () => { map.flyTo({ ...START, pitch: is3d ? START.pitch : 0, duration: 1600 }); closeSheet(); };
 };
 
 // ---------- מקרא ----------
