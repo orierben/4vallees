@@ -3,7 +3,7 @@
    - אריחי מפה, גובה וגופנים: קודם מהמטמון (מהיר ועובד בלי קליטה), ואם אין – מהרשת ונשמר. */
 const APP_CACHE = 'fv4-app-1';
 const TILE_CACHE = 'fv4-tiles-1';
-const TILE_HOSTS = ['s3.amazonaws.com', 'tiles.openfreemap.org', 'tile.opentopomap.org', 'server.arcgisonline.com', 'tiles.opensnowmap.org'];
+const TILE_HOSTS = ['fonts.gstatic.com', 'fonts.googleapis.com', 's3.amazonaws.com', 'tiles.openfreemap.org', 'tile.opentopomap.org', 'server.arcgisonline.com', 'tiles.opensnowmap.org'];
 const MAX_TILES = 9000;
 
 self.addEventListener('install', () => self.skipWaiting());
