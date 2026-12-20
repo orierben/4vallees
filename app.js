@@ -26,18 +26,35 @@ const HEARTBEAT_MS = 60000;
 const EMOJIS = ['⛷️','🏂','🐻','🦊','🐧','🐼','🦁','🐸','🦄','🐯','🐨','🐵','🐺','🦅','🦉','🐶','🐱','🐷','🐮','🐙','🦖','👽','🤖','😎','🤠','🥶','🤪','👑','🔥','⭐','❄️','🍺'];
 const COLORS = ['#e8432f','#1f6fe0','#12a150','#9b3fd1','#f08c00','#00a3b4','#d6336c','#5c7cfa','#2b8a3e','#795548','#111111','#e67700'];
 
+// אזורים: המיקום המדויק נלקח מנתוני OSM (תחנה/מסעדה/מעלית בשם הזה); המספרים הם רק גיבוי
+// [שם, עברית, lon, lat, ביטוי לחיפוש, 'top' = קצה עליון של מעלית / 'low' = קצה תחתון]
 const PLACES = [
-  ['Haute-Nendaz', 'הוט-ננדז', 7.2930, 46.1830],
-  ['Tracouet', 'טרקואה', 7.2770, 46.1630],
-  ['Siviez', 'סיביֶה', 7.3260, 46.1290],
-  ['Veysonnaz', 'ויסונז', 7.3360, 46.1950],
-  ['Thyon 2000', 'תיון 2000', 7.3730, 46.1810],
-  ['Mont-Fort', 'מון-פור (3,330 מ\')', 7.3120, 46.0830],
-  ['Mont Gelé', 'מון ז\'לה', 7.2700, 46.1050],
-  ['Verbier', 'ורבייה', 7.2280, 46.0960],
-  ['La Tzoumaz', 'לה צומז', 7.2350, 46.1440],
-  ['Bruson', 'ברוזון', 7.1830, 46.0650]
+  ['Haute-Nendaz', 'הוט-ננדז', 7.2948, 46.1834, /^tracouet$|nendaz/, 'low'],
+  ['Tracouet', 'טרקואה (2,200 מ\')', 7.2810, 46.1650, /tracouet/, 'top'],
+  ['Plan du Fou', 'פלאן דו פו (2,430 מ\')', 7.2600, 46.1330, /plan.?du.?fou/, 'top'],
+  ['Siviez', 'סיביֶה', 7.3260, 46.1290, /siviez/, 'low'],
+  ['Veysonnaz', 'ויסונז', 7.3360, 46.1950, /veysonnaz/, 'low'],
+  ['Thyon 2000', 'תיון 2000', 7.3730, 46.1810, /thyon/, 'top'],
+  ['Mont-Fort', 'מון-פור (3,330 מ\')', 7.3120, 46.0830, /mont.?fort/, 'top'],
+  ['Mont Gelé', 'מון ז\'לה (3,023 מ\')', 7.2700, 46.1050, /mont.?gel/, 'top'],
+  ['Verbier', 'ורבייה', 7.2280, 46.0960, /m[eé]dran|verbier/, 'low'],
+  ['La Tzoumaz', 'לה צומז', 7.2350, 46.1440, /tzoumaz|savoleyres/, 'low'],
+  ['Bruson', 'ברוזון', 7.1830, 46.0650, /bruson/, 'low']
 ];
+function resolvePlace(pl) {
+  const [, , x, y, re, end] = pl;
+  let best = null;
+  for (const f of DB.byId.values()) {
+    if (f.kind !== 'station' && f.kind !== 'lift' && !(f.kind === 'resto' && f.off)) continue;
+    if (!re.test(norm(f.tags.name))) continue;
+    const ends = f.kind === 'lift' ? [f.coords[0], f.coords[f.coords.length - 1]] : [f.coords[0]];
+    for (const c of ends) {
+      const e = elev(c) || 0, score = (f.kind === 'lift' ? 0 : 5000) + (end === 'top' ? e : -e);
+      if (dist(c, [x, y]) < 6000 && (!best || score > best.score)) best = { c, score };
+    }
+  }
+  return best ? best.c : [x, y];
+}
 
 const DIFF = {
   novice:      { he: 'מתחילים', color: '#2fa84f', ch: 'ירוק' },
@@ -453,9 +470,9 @@ function applyData(els) {
   whenStyle(after);
 }
 
-const CLICK_LAYERS = ['resto', 'station', 'lift', 'piste', 'piste-other', 'piste-area'];
+const CLICK_LAYERS = ['resto', 'station', 'lift', 'lift-casing', 'piste', 'piste-casing', 'piste-other', 'piste-area'];
 map.on('click', e => {
-  const p = e.point, pad = 10;
+  const p = e.point, pad = 16;   // מרווח נדיב – קל לפגוע בקו דק עם האצבע
   const layers = CLICK_LAYERS.filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none');
   if (!layers.length) return;
   const fs = map.queryRenderedFeatures([[p.x - pad, p.y - pad], [p.x + pad, p.y + pad]], { layers });
@@ -631,8 +648,8 @@ function renderSearch(q) {
 }
 
 $('btnPlaces').onclick = () => {
-  openSheet('קפיצה לאזור', PLACES.map(([fr, he, x, y]) => `<button class="row" data-fly="${x},${y}"><span class="grow">${esc(he)}<div class="sub" dir="ltr" style="text-align:end">${esc(fr)}</div></span></button>`).join('') +
-    `<button class="row" id="allArea"><span class="grow"><b>כל 4 העמקים</b></span></button><p class="note">מיקומי האזורים משוערים.</p>`);
+  openSheet('קפיצה לאזור', PLACES.map(pl => { const c = resolvePlace(pl); return `<button class="row" data-fly="${c[0]},${c[1]}"><span class="grow">${esc(pl[1])}<div class="sub" dir="ltr" style="text-align:end">${esc(pl[0])}</div></span></button>`; }).join('') +
+    `<button class="row" id="allArea"><span class="grow"><b>כל 4 העמקים</b></span></button>`);
   $('allArea').onclick = () => { const o = { ...START, pitch: is3d ? START.pitch : 0, duration: 1600 }; if (is3d) { const e = map.queryTerrainElevation(START.center); if (e != null) o.elevation = e; } map.flyTo(o); closeSheet(); };
 };
 
@@ -675,12 +692,51 @@ $('btnLayers').onclick = () => {
   const tg = (id, label, on) => `<label class="tog"><span>${label}</span><input type="checkbox" id="${id}" ${on ? 'checked' : ''}></label>`;
   openSheet('שכבות והגדרות', `<div class="tabs basesel" id="baseSel">${[['winter', '❄️ חורף'], ['sat', '🛰️ לוויין'], ['topo', '🗺️ טופוגרפי']].map(([k, v]) => `<button data-base="${k}" class="${layerPrefs.base === k ? 'sel' : ''}">${v}</button>`).join('')}</div>` + tg('tResto', 'מסעדות וברים על ההר', layerPrefs.resto) + tg('tAllResto', 'גם מסעדות בכפרים ובעמק', layerPrefs.allResto) +
     tg('tOther', 'סקי-טורינג, קרוס-קאנטרי ומזחלות', layerPrefs.other) + tg('tSnow', 'שכבת מסלולים חלופית (OpenSnowMap)', layerPrefs.snow) +
-    `<div class="btns"><button class="btn alt" id="reData">רענן נתוני מסלולים</button></div>
+    `<h3>שימוש בלי קליטה</h3><p class="note">שומר בטלפון את המפה, התבליט והשמות של כל 4 העמקים (בערך 50–80MB). מומלץ לעשות פעם אחת ב-Wi-Fi לפני הנסיעה.${store.get('offlineAt', 0) ? ' נשמר לאחרונה: ' + new Date(store.get('offlineAt', 0)).toLocaleDateString('he-IL') + '.' : ''}</p>
+    <div class="btns"><button class="btn" id="dlOff">${offlineBusy ? 'שומר מפה…' : 'שמירת המפה לשימוש בלי קליטה'}</button></div>
+    <div class="btns"><button class="btn alt" id="reData">רענן נתוני מסלולים</button></div>
     <p class="note">נתוני המסלולים, המעליות והמסעדות: OpenStreetMap${dataStamp ? ', מעודכנים ל-' + esc(new Date(dataStamp).toLocaleDateString('he-IL')) : ''}. הנתונים נשמרים בטלפון, כך שהמסלולים יופיעו גם בלי קליטה. רקע המפה צריך אינטרנט.</p>`);
   const bind = (id, k, fn) => $(id).onchange = e => { layerPrefs[k] = e.target.checked; store.set('layers', layerPrefs); fn(); };
   $('baseSel').onclick = e => { const b = e.target.closest('[data-base]'); if (!b) return; layerPrefs.base = b.dataset.base; store.set('layers', layerPrefs); for (const x of $('baseSel').children) x.classList.toggle('sel', x === b); applyLayerPrefs(); }; bind('tResto', 'resto', applyLayerPrefs); bind('tAllResto', 'allResto', applyLayerPrefs); bind('tOther', 'other', applyLayerPrefs); bind('tSnow', 'snow', applyLayerPrefs);
   $('reData').onclick = () => { closeSheet(); loadData(true); };
+  $('dlOff').onclick = () => downloadOffline($('dlOff'));
 };
+
+// ---------- שימוש בלי קליטה ----------
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));
+function tilesFor(z) {
+  const lon2x = lon => Math.floor((lon + 180) / 360 * 2 ** z);
+  const lat2y = lat => Math.floor((1 - Math.log(Math.tan(rad(lat)) + 1 / Math.cos(rad(lat))) / Math.PI) / 2 * 2 ** z);
+  const out = [];
+  for (let x = lon2x(BBOX.w - 0.03); x <= lon2x(BBOX.e + 0.03); x++) for (let y = lat2y(BBOX.n + 0.03); y <= lat2y(BBOX.s - 0.03); y++) out.push([z, x, y]);
+  return out;
+}
+let offlineBusy = false;
+async function downloadOffline(btn) {
+  if (offlineBusy) return;
+  if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) { status('הטלפון עוד לא מוכן לזה. סגרו ופתחו את האפליקציה ונסו שוב.', 4000); return; }
+  offlineBusy = true;
+  const fill = (tpl, [z, x, y]) => tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+  const urls = [];
+  for (let z = 9; z <= 14; z++) for (const t of tilesFor(z)) urls.push(fill(DEM_URL, t));
+  try {
+    const tj = await (await fetch('https://tiles.openfreemap.org/planet')).json();
+    for (let z = 9; z <= 14; z++) for (const t of tilesFor(z)) urls.push(fill(tj.tiles[0], t));
+  } catch (e) { console.warn('tilejson', e); }
+  for (const f of ['Noto Sans Regular', 'Noto Sans Bold']) for (const r of ['0-255', '256-511', '8192-8447', '9472-9727']) urls.push(`https://tiles.openfreemap.org/fonts/${encodeURIComponent(f)}/${r}.pbf`);
+  try { await navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+  let done = 0, failed = 0, i = 0;
+  const show = () => { if (btn && btn.isConnected) btn.textContent = `שומר מפה… ${Math.round(done / urls.length * 100)}%`; };
+  const worker = async () => { while (i < urls.length) { const u = urls[i++]; try { const r = await fetch(u); if (!r.ok && r.status !== 404) failed++; } catch { failed++; } done++; if (done % 10 === 0) show(); } };
+  show();
+  await Promise.all(Array.from({ length: 6 }, worker));
+  offlineBusy = false;
+  let mb = '';
+  try { const est = await navigator.storage.estimate(); mb = ` (${Math.round(est.usage / 1048576)} MB)`; } catch {}
+  store.set('offlineAt', Date.now());
+  if (btn && btn.isConnected) btn.textContent = failed > urls.length * 0.05 ? 'חלק מהמפה לא נשמר – נסו שוב' : 'המפה נשמרה ✓' + mb;
+  status(failed > urls.length * 0.05 ? `נשמרו ${done - failed} מתוך ${urls.length} חלקים. כדאי לנסות שוב ב-Wi-Fi.` : 'המפה של כל 4 העמקים נשמרה בטלפון ✓', 4000);
+}
 
 // ---------- המיקום שלי ----------
 let myPos = null, watchId = null, meMarker = null, follow = false;
