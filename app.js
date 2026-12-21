@@ -208,9 +208,9 @@ const style = {
     wl({ id: 'w-water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': '#5f9ad6' } }),
     wl({ id: 'w-river', type: 'line', source: 'omt', 'source-layer': 'waterway', minzoom: 11, paint: { 'line-color': '#5f9ad6', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 15, 2] } }),
     ...(contourUrl ? [
-      wl({ id: 'w-contour', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: TOUCH ? 13 : 12,
+      wl({ id: 'w-contour', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 13.5,
         paint: { 'line-color': '#5f7ea6', 'line-opacity': ['match', ['get', 'level'], 1, 0.4, 0.16], 'line-width': ['match', ['get', 'level'], 1, 0.9, 0.5] } }),
-      wl({ id: 'w-contour-lbl', type: 'symbol', source: 'contours', 'source-layer': 'contours', minzoom: TOUCH ? 14 : 13, filter: ['>', ['get', 'level'], 0],
+      wl({ id: 'w-contour-lbl', type: 'symbol', source: 'contours', 'source-layer': 'contours', minzoom: 15, filter: ['>', ['get', 'level'], 0],
         layout: { 'symbol-placement': 'line', 'text-field': ['number-format', ['get', 'ele'], {}], 'text-font': FONT, 'text-size': 10 },
         paint: { 'text-color': '#5f7ea6', 'text-halo-color': '#f4f8fc', 'text-halo-width': 1.2 } })
     ] : []),
@@ -537,7 +537,7 @@ const sheetOpenFor = tag => sheet.classList.contains('open') && sheetTag === tag
 $('sheetClose').onclick = closeSheet;
 { let y0 = null; sheet.addEventListener('touchstart', e => { if ($('sheetBody').scrollTop <= 0) y0 = e.touches[0].clientY; }, { passive: true });
   sheet.addEventListener('touchend', e => { if (y0 != null && e.changedTouches[0].clientY - y0 > 70) closeSheet(); y0 = null; }, { passive: true }); }
-$('btnSearch').dataset.tag = 'search'; $('btnPlaces').dataset.tag = 'places'; $('btnLayers').dataset.tag = 'layers'; $('btnLegend').dataset.tag = 'legend'; $('btnStats').dataset.tag = 'me';
+$('btnWx').dataset.tag = 'wx'; $('btnSearch').dataset.tag = 'search'; $('btnPlaces').dataset.tag = 'places'; $('btnLayers').dataset.tag = 'layers'; $('btnLegend').dataset.tag = 'legend'; $('btnStats').dataset.tag = 'me';
 
 const kv = rows => '<dl class="kv">' + rows.filter(r => r[1] != null && r[1] !== '').map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('') + '</dl>';
 const statTiles = tiles => '<div class="stats">' + tiles.filter(t => t && t[1] != null && t[1] !== '').map(([k, v, s]) => `<div class="stat"><span>${esc(k)}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`).join('') + '</div>';
@@ -547,7 +547,7 @@ function gmapsUrl(ll, name) {
 }
 function actions(ll, name, nav, runFid) {
   return `${nav ? `<div class="btns"><button class="btn brand" data-nav="${nav[0]},${nav[1]}"${runFid ? ` data-run="${runFid}"` : ''} data-label="${esc(name || 'destination')}"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></svg>Take me here</button></div>` : ''}<div class="btns"><button class="btn alt" data-fly="${ll[0]},${ll[1]}"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Show on map</button>
-  <a class="btn alt" href="${gmapsUrl(ll, name)}" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>Google Maps</a></div>`;
+  <a class="btn alt" href="${gmapsUrl(ll, name)}" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>Google Maps</a></div>${nav && approved() ? `<div class="btns"><button class="btn alt" data-meet="${ll[0]},${ll[1]}" data-label="${esc(name || 'here')}">👋 Meet my friends here</button></div>` : ''}`;
 }
 function profileSvg(p, color) {
   const W = 340, H = 110, pad = 4, n = p.els.length, max = p.top, min = p.bottom, span = Math.max(20, max - min), Ht = p.hd[n - 1] || 1;
@@ -695,7 +695,7 @@ let searchTab = 'lift';
 $('btnSearch').onclick = () => {
   if (sheetOpenFor('search')) return closeSheet();
   openSheet('Explore', `<div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="t" id="search" type="search" placeholder="Run, lift or restaurant…" autocomplete="off"></div>
-  <div class="tabs" id="stabs">${[['lift', 'Lifts'], ['piste', 'Runs'], ['resto', 'Restaurants']].map(([k, v]) => `<button data-tab="${k}" class="${k === searchTab ? 'sel' : ''}">${v}</button>`).join('')}</div>
+  <div class="tabs" id="stabs">${[['areas', 'Areas'], ['lift', 'Lifts'], ['piste', 'Runs'], ['resto', 'Restaurants']].map(([k, v]) => `<button data-tab="${k}" class="${k === searchTab ? 'sel' : ''}">${v}</button>`).join('')}</div>
   <div id="sres"></div>`, '', 'search');
   const run = () => renderSearch($('search').value.trim());
   $('search').addEventListener('input', run);
@@ -704,6 +704,13 @@ $('btnSearch').onclick = () => {
 };
 function renderSearch(q) {
   const ql = norm(q), items = [], seen = new Set();
+  if (searchTab === 'areas') {   // areas live in Explore now
+    const el = $('sres'); if (!el) return;
+    el.innerHTML = PLACES.filter(([n, sub]) => !ql || norm(n + ' ' + sub).includes(ql)).map(([n, sub, x, y, z]) => `<button class="row" data-fly="${x},${y},${z}"><span class="ico" style="background:#0b1b2e"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M2 20 9 8l4 6 3-4 6 10z"/></svg></span><span class="grow"><b>${esc(n)}</b><div class="sub">${esc(sub)}</div></span></button>`).join('') +
+      (!ql ? `<button class="row" id="allArea2"><span class="ico" style="background:#2563eb">4V</span><span class="grow"><b>The whole 4 Vallées</b><div class="sub">Overview</div></span></button>` : '');
+    if ($('allArea2')) $('allArea2').onclick = async () => { closeSheet(); const e = is3d ? await groundAt(START.center) : null; map.flyTo(Object.assign({ ...START, pitch: is3d ? START.pitch : 0, duration: 1800 }, e != null ? { elevation: e } : {})); };
+    return;
+  }
   for (const [fid, f] of DB.byId) {
     if (f.kind !== searchTab) continue;
     const t = f.tags, name = t['piste:name'] || t.name || '', ref = t['piste:ref'] || t.ref || '';
@@ -859,8 +866,8 @@ async function showMe() {
     ['Distance', stats.dist ? (stats.dist / 1000).toFixed(1) + ' km' : '—'],
     ['Highest point', stats.top ? nf(stats.top) + ' m' : '—']
   ]) + (myPos ? kv([['Altitude now', here ? '≈ ' + nf(here) + ' m' : ''], ['GPS accuracy', '± ' + Math.round(myPos.acc || 0) + ' m']]) : '<div class="explain">Turn on location (the target button) to start measuring your day.</div>') +
-    trackSection() + sportSection() + '<p class="note">Measured only while the app is open on screen; resets every day. Friends in your group can see your stats, but not your route.</p>' + (myPos ? actions([myPos.lon, myPos.lat]) : ''), 'Today · ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }), 'me');
-  bindTrackSection(); bindSportSeg('mySport', () => { closeSheet(); showMe(); });
+    trackSection() + sportSection() + homeSection() + '<p class="note">Measured only while the app is open on screen; resets every day. Friends in your group can see your stats, but not your route.</p>' + (myPos ? actions([myPos.lon, myPos.lat]) : ''), 'Today · ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }), 'me');
+  bindTrackSection(); bindHome(); bindSportSeg('mySport', () => { closeSheet(); showMe(); });
 }
 function showPastDay() {
   const st = store.get('stats_' + viewDay, {}) || {};
@@ -899,7 +906,7 @@ function updateAway(ll) {
 }
 function onPos(p) {
   if (simOn && !p.sim) { realFix = p; return; }   // while simulating, real GPS waits (and isn't overwritten)
-  if (!p.sim) { trackStats(p.coords); recordTrack(p.coords); updateAway([p.coords.longitude, p.coords.latitude]); }
+  if (!p.sim) { trackStats(p.coords); recordTrack(p.coords); updateAway([p.coords.longitude, p.coords.latitude]); checkHeadBack(); }
   updateSpeed(p.coords);
   const first = !myPos;
   myPos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, alt: p.coords.altitude, spd: p.coords.speed, heading: p.coords.heading, t: Date.now() };
@@ -1043,6 +1050,10 @@ async function onMessage(t, payload) {
     const r = await unseal(K.G, payload).catch(() => null);
     if (r && r.epoch === K.epoch && r.members && (!roster || r.t >= (roster.t || 0))) { roster = r; refreshFriends(); updateCount(); }
     return;
+  }
+  if ((kind === 's' || kind === 'p') && typeof onGroupExtra === 'function') {
+    if (!K.G) return;
+    return onGroupExtra(kind, id, empty ? null : await unseal(K.G, payload).catch(() => null));
   }
   if (kind === 'l' && id !== me.id) {
     if (empty) { removeFriend(id); return; }
@@ -1303,12 +1314,14 @@ const trackSection = () => {
   return `<h3>${viewDay === todayKey() ? 'My route today' : 'My route · ' + dayLabel(viewDay)}</h3>
   <label class="tog"><span><b>Show my route on the map</b><div class="sub note" style="margin:0">${n > 1 ? `${hm(first)}–${hm(lastT)} · colour = speed` : viewDay === todayKey() ? 'Starts drawing as soon as you move' : 'No route saved'}</div></span><input type="checkbox" id="tTrack" ${trackOn ? 'checked' : ''}></label>
   <div class="row" style="gap:6px;font-size:12px;color:var(--muted)"><span>slow</span><span style="flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,#7c3aed,#2563eb,#06b6d4,#f59e0b,#ef4444)"></span><span>75+ km/h</span></div>
-  <div class="btns"><button class="btn brand" id="bTrack">See this route on the map</button></div>`;
+  <div class="btns"><button class="btn brand" id="bTrack">See this route on the map</button></div>
+  <div class="btns"><button class="btn alt" id="bShareDay">📤 Share my day</button></div>`;
 };
 function bindTrackSection() {
   if ($('daySel')) $('daySel').onclick = e => { const b = e.target.closest('[data-day]'); if (!b) return; viewDay = b.dataset.day; drawTrack(true); closeSheet(); showMe(); };
   if ($('tTrack')) $('tTrack').onchange = e => setTrackOn(e.target.checked);
   if ($('bTrack')) $('bTrack').onclick = showTrack;
+  if ($('bShareDay')) $('bShareDay').onclick = () => shareDay($('bShareDay'));
 }
 drawTrack(true);
 // ---------- weather (Open-Meteo, no key) ----------
@@ -1333,7 +1346,7 @@ async function loadWx(force) {
 }
 function paintWxBtn() {
   const b = $('btnWx'); if (!b || !wx) return;
-  const c = wx.lv[1].current; b.innerHTML = `<span style="font-size:17px;line-height:1">${WX_CODE(c.weather_code)[0]}</span><span style="font-size:11.5px;line-height:1.1">${Math.round(c.temperature_2m)}°</span>`;
+  const c = wx.lv[1].current; b.innerHTML = `<span class="wxi">${WX_CODE(c.weather_code)[0]}</span><span>${Math.round(c.temperature_2m)}° · Weather</span>`; b.dataset.tag = 'wx';
 }
 const dayName = (d, i) => i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' });
 async function showWx() {
@@ -1492,25 +1505,38 @@ function drawRoute() {
       map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3.5, 16, 8] } });
     } else map.getSource('route').setData(fc);
   });
-  $('navBar').hidden = !route; if (route) updateNavBar();
+  $('navBar').hidden = !route; updateNavBar();
 }
 function updateNavBar(k, toNext) {
+  document.body.classList.toggle('navigating', !!(route && navOn));
+  $('navTop').hidden = $('navThen').hidden = !(route && navOn);
   if (!route) return;
   if (k == null) {   // not navigating yet: show the first step, or the step nearest to us
     k = 0;
     if (myPos) { let best = Infinity; const me = [myPos.lon, myPos.lat]; route.steps.forEach((s, i) => { for (const p of s.coords) { const d = dist(p, me); if (d < best) { best = d; k = i; } } }); }
   }
-  const s = navOn && toNext != null ? route.steps[k + 1] : route.steps[k];
+  const s = navOn && toNext != null ? route.steps[k + 1] : route.steps[k], then = navOn && toNext != null ? route.steps[k + 2] : route.steps[k + 1];
   $('navVoice').textContent = voiceOn ? '🔊' : '🔇'; $('navVoice').hidden = !navOn;
   $('navFF').hidden = !simOn; $('navFF').textContent = '⏩ ' + simMul + '×';
-  if (!s) { $('navTxt').innerHTML = `<b>${esc(route.label)}</b>`; return; }
-  const tmp = document.createElement('div'); tmp.innerHTML = stepHtml(s);
-  const lead = (simOn ? 'SIMULATION · ' : '') + (navOn && toNext != null ? (toNext > 30 ? 'In ' + fmtM(Math.round(toNext / 10) * 10) : 'Now') : navOn ? 'Now' : 'Route ready · tap for steps') + (navOn ? ' · ' + etaText(navHere) : '');
-  $('navTxt').innerHTML = `<small>${lead}</small><br><b>${tmp.querySelector('b').innerHTML}</b>`;
+  $('navX').textContent = navOn ? 'End' : '✕';
+  const title = st => { if (!st) return ''; const t = document.createElement('div'); t.innerHTML = stepHtml(st); return t.querySelector('b').innerHTML; };
+  if (navOn) {   // Waze-style: big instruction on top, arrival time below
+    $('navIco').innerHTML = s ? (s.kind === 'lift' ? liftGlyph(s.ltype) : s.kind === 'walk' ? '⛷' : `<span style="width:30px;height:30px;border-radius:9px;background:${DIFF_TEXT(s.diff).color};display:block"></span>`) : '🏁';
+    $('navDist').textContent = s ? (toNext != null && toNext > 30 ? fmtM(Math.round(toNext / 10) * 10) : 'Now') : 'Arriving';
+    $('navInstr').innerHTML = s ? title(s) : esc(route.label);
+    $('navThen').hidden = !then; $('navThen').innerHTML = then ? `<span style="color:var(--muted)">Then</span> ${title(then)}` : '';
+    const [dur, at] = etaText(navHere).replace('≈ ', '').split(' · arrive ≈ ');
+    $('navTxt').innerHTML = `${simOn ? '<small>SIMULATION</small><br>' : ''}<span class="eta">${at || ''}</span> <small>arrival ≈</small><br><small>≈ ${dur} · to ${esc(route.label)}</small>`;
+  } else {
+    $('navTxt').innerHTML = s ? `<small>Route ready · tap for steps</small><br><b>${title(s)}</b>` : `<b>${esc(route.label)}</b>`;
+  }
 }
 function showRoute() {
   if (!route) return;
   openSheet('Route to ' + route.label, `${statTiles([['Time', etaText().split(' · ')[0], 'estimate'], ['Skiing', fmtM(route.ski)], ['Lifts', String(route.lifts)]])}
+    ${route.late && route.late.length ? (route.late.every(x => x.close <= Date.now())
+      ? `<div class="explain warn"><b>The lifts are closed now.</b> On this route they close between ${hm(new Date(Math.min(...route.late.map(x => +x.close))))} and ${hm(new Date(Math.max(...route.late.map(x => +x.close))))}. Fine for planning tomorrow.</div>`
+      : `<div class="explain warn"><b>Closed by the time you get there:</b> ${route.late.slice(0, 3).map(x => `the ${esc(x.lift)} (closes ${hm(x.close)})`).join(', ')}${route.late.length > 3 ? ` and ${route.late.length - 3} more` : ''}. Pick another destination or leave earlier.</div>`) : ''}
     ${route.joinedLow ? `<div class="explain warn">The top of this run can’t be reached by lift (it starts off-piste). This route takes you to the lowest part you can get to.</div>` : ''}
     ${route.partial ? `<div class="explain warn">No lift or run reaches this exact spot. This route takes you as close as possible – ${fmtM(route.partial)} away.</div>` : route.harder ? `<div class="explain warn">There’s no way using only the runs you chose, so this route includes harder runs (black or yellow).</div>` : ''}
     <button class="row" id="navFrom"><span class="grow"><div class="sub">From</div><b>${route.from ? esc(route.fromLabel || 'chosen spot') : 'My location'}</b></span><span class="sub">Change</span></button>
@@ -1572,6 +1598,7 @@ async function planRoute(target, label, from, opt = {}) {
   const wasNav = navOn;
   const joinedLow = target.runFid && (goalFrac.get(r.best) || 0) > 0.5;
   route = { to: target.ll, target, label, from, fromLabel: opt.fromLabel, steps, harder, partial, joinedLow, ski: steps.filter(s => s.kind === 'run').reduce((a, s) => a + s.len, 0), lifts: steps.filter(s => s.kind === 'lift').length };
+  route.late = lateLifts(steps);
   buildLine(); drawRoute();
   if (opt.silent) { navReset(); if (wasNav) navOn = true; return; }
   navOn = false; showRoute();
@@ -1606,6 +1633,7 @@ function stepSpeech(s) {
   return `ski the ${c ? c + ' ' : ''}run${s.name ? ' ' + s.name : s.ref ? ' number ' + s.ref : ''}`;
 }
 function say(text, force) {
+  if (navOn && text) buzz(60);
   if (!text || !('speechSynthesis' in window) || (!voiceOn && !force)) return;
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = 1; speechSynthesis.speak(u); } catch {}
 }
@@ -1691,6 +1719,7 @@ function navTick() {   // called on every GPS fix while a route is shown
   navHere = here; updateNavBar(k, next ? route.stepStart[k + 1] - here : null);
 }
 
+$('navTop').onclick = () => showRoute();
 $('navBar').onclick = e => {
   if (e.target.closest('#navX')) { endNav(); stopSim(); return; }
   if (e.target.closest('#navFF')) { simMul = SIM_SPEEDS[(SIM_SPEEDS.indexOf(simMul) + 1) % SIM_SPEEDS.length]; store.set('simMul', simMul); updateNavBar(); return; }
@@ -1767,6 +1796,7 @@ async function loadStatus() {
   try { const r = await fetch('status/status.json', { cache: 'no-cache' }); if (!r.ok) throw 0; ST = await r.json(); store.set('status', ST); }
   catch { ST = store.get('status', null); }
   applyStatus();
+  setTimeout(() => checkHeadBack(true), 1500);
 }
 function applyStatus() {
   stByFid.clear();
@@ -1856,15 +1886,315 @@ async function showEmergency() {
   openSheet('Emergency', `
     <div class="explain warn"><b>Accident on the slopes? Call 144.</b> Say where you are (run name, lift, the number on the nearest piste marker) and what happened. Mark the spot above the injured person with crossed skis.</div>
     ${pos ? `<div class="sos-pos"><div><small>Your position</small><b id="sosPos">${pos}</b><small id="sosAlt"></small></div><button class="btn alt" id="sosCopy">Copy</button></div>` : `<button class="row" id="sosLoc"><span class="grow"><b>📍 Show my exact position</b><div class="sub">To read out to rescuers</div></span></button>`}
+    ${sosGroupHtml()}
     ${EMERGENCY.map(([n, t, sub], i) => `<a class="row sos-row${i === 0 ? ' main' : ''}" href="tel:${n}"><span class="num">${telFmt(n)}</span><span class="grow"><b>${esc(t)}</b>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</span><span class="call">Call</span></a>`).join('')}
     <h3>Doctors & pharmacies</h3>
     ${CLINICS.map(([n, a, p]) => `<div class="row"><span class="grow"><b>${esc(n)}</b><div class="sub">${esc(a)}</div></span><a class="btn alt sm" href="tel:${p}">${telFmt(p)}</a><a class="btn alt sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(n + ', ' + a)}">Map</a></div>`).join('')}
     <p class="note">Numbers and addresses from the official Swiss, Rega and 4 Vallées tourist office lists. Opening hours change – call first if it isn’t urgent.</p>`, 'Switzerland · free from any phone', 'sos');
+  bindSosGroup();
   if ($('sosCopy')) $('sosCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('sosPos').textContent).then(() => status('Position copied', 2000)); };
   if ($('sosLoc')) $('sosLoc').onclick = () => { startGeo(); status('Finding you…', 3000); setTimeout(() => { if (sheetOpenFor('sos')) { closeSheet(); showEmergency(); } }, 3500); };
   if (myPos && $('sosAlt')) { const e = await elevAt([myPos.lon, myPos.lat]); if (e && $('sosAlt')) $('sosAlt').textContent = '≈ ' + nf(Math.round(e / 10) * 10) + ' m altitude'; }
 }
 $('btnSos').onclick = showEmergency;
+// ---------- lift closing times: "time to head back" and late-lift warnings ----------
+// Closing times come from the resort's official list (status.json). Last rides for some links are earlier –
+// so we keep a 15-minute safety margin and always say "check the signs".
+const SAFETY = 15 * 60;
+const VILLAGES = PLACES.filter(p => /^Village|Resort/.test(p[1]));   // where people sleep
+let home = store.get('home', 'Haute-Nendaz');
+const homePlace = () => VILLAGES.find(p => p[0] === home) || VILLAGES[0];
+function closeTime(fid) {   // today's closing time of a lift as a Date, or null
+  if (!statusFresh()) return null;
+  const s = stByFid.get(fid); if (!s || !s.hours || s.status === 'closed') return null;
+  const m = s.hours.match(/(\d{1,2}):(\d{2})\s*$/); if (!m) return null;
+  const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); return d;
+}
+function liftName(st) { const L = LIFT[st.ltype] || { name: 'lift' }; return (st.name ? st.name + ' ' : '') + L.name.toLowerCase(); }
+// for a list of steps starting now: the latest moment you can still set off, and which lift decides it
+function deadlineOf(steps, startSec = 0) {
+  let t = startSec, worst = null;
+  for (const st of steps) {
+    if (st.kind === 'lift') {
+      const c = closeTime(st.fid);
+      if (c) { const slack = (c - Date.now()) / 1000 - t - SAFETY; if (!worst || slack < worst.slack) worst = { slack, lift: liftName(st), close: c }; }
+      t += stepSeconds(st);
+    } else t += stepSeconds(st);
+  }
+  return worst;
+}
+function lateLifts(steps) {   // lifts on a route that will be closed when you get there
+  let t = 0; const out = [];
+  for (const st of steps) { if (st.kind === 'lift') { const c = closeTime(st.fid); if (c && Date.now() + t * 1000 > c.getTime()) out.push({ lift: liftName(st), close: c }); } t += stepSeconds(st); }
+  return out;
+}
+// a route computed quietly (does not touch the route on screen)
+async function quietRoute(target, from) {
+  await buildGraph();
+  const starts = G.near(from, 250).map(([id, d]) => [id, d / 1.2]); if (!starts.length) return null;
+  const goals = await goalsFor(target); let r = dijkstraAll(starts, goals);
+  if (r.best == null) { const k = navLevel; navLevel = 'all'; r = dijkstraAll(starts, goals); navLevel = k; }
+  return r.best == null ? null : stepsOf(pathTo(r.prev, r.best));
+}
+const hm = d => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+let backState = { level: 0, day: '' }, backBusy = false, lastBackCheck = 0;
+async function checkHeadBack(force) {
+  if (backBusy || !myPos || simOn || !DB.byId.size || !statusFresh()) return;
+  const me = [myPos.lon, myPos.lat];
+  if (!inArea(me) || (!force && Date.now() - lastBackCheck < 90000)) return;
+  lastBackCheck = Date.now(); backBusy = true;
+  try {
+    const h = homePlace(); if (dist(me, [h[2], h[3]]) < 400) { showBack(null); return; }   // already home
+    const steps = await quietRoute({ ll: [h[2], h[3]] }, me);
+    const w = steps && deadlineOf(steps);
+    if (backState.day !== todayKey()) backState = { level: 0, day: todayKey() };
+    if (!w || w.slack > 45 * 60) { showBack(null); return; }
+    const leaveBy = new Date(Date.now() + Math.max(0, w.slack) * 1000), mins = Math.round(w.slack / 60);
+    const txt = w.slack <= 0 ? `Leave now for ${h[0]} – you may miss the ${w.lift} (closes ${hm(w.close)})` : `Head back to ${h[0]} by ${hm(leaveBy)} – ${w.lift} closes ${hm(w.close)}`;
+    showBack(txt, w.slack <= 15 * 60);
+    const lvl = w.slack <= 0 ? 3 : w.slack <= 15 * 60 ? 2 : w.slack <= 30 * 60 ? 1 : 0;
+    if (lvl > backState.level) {
+      backState.level = lvl; buzz([120, 80, 120]);
+      if (voiceOn || navOn) say(w.slack <= 0 ? `Time to go back to ${h[0]} now. The ${w.lift} closes at ${hm(w.close)}.` : `Time to head back to ${h[0]} in ${mins} minutes.`);
+      status(txt, 6000);
+    }
+  } catch (e) { console.warn('head back', e); }
+  finally { backBusy = false; }
+}
+function showBack(text, urgent) {
+  const el = $('backBar'); if (!el) return;
+  el.hidden = !text || navOn; if (!text) return;
+  el.classList.toggle('urgent', !!urgent); $('backTxt').textContent = text;
+}
+$('backBar').onclick = e => {
+  if (e.target.closest('#backX')) { $('backBar').hidden = true; backState.level = 3; return; }
+  const h = homePlace(); planRoute({ ll: [h[2], h[3]] }, h[0]);
+};
+setInterval(() => { if (document.visibilityState === 'visible') checkHeadBack(); }, 60000);
+const homeSection = () => `<h3>Home base</h3><p class="note" style="margin-top:0">Where you sleep. The app tells you when to head back before the lifts close.</p><div class="seg wrap" id="homeSel">${VILLAGES.map(p => `<button data-home="${esc(p[0])}" class="${p[0] === homePlace()[0] ? 'sel' : ''}">${esc(p[0].replace(' · Médran', ''))}</button>`).join('')}</div>`;
+function bindHome() { const el = $('homeSel'); if (el) el.onclick = e => { const b = e.target.closest('[data-home]'); if (!b) return; home = b.dataset.home; store.set('home', home); el.querySelectorAll('[data-home]').forEach(x => x.classList.toggle('sel', x === b)); backState.level = 0; checkHeadBack(true); }; }
+function buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch {} }
+
+if (location.hostname === 'localhost') window.__back = { checkHeadBack, deadlineOf, quietRoute };
+// ---------- group extras: SOS to friends, and "Meet up" ----------
+// Both travel encrypted with the group key, like locations. Retained, so a phone that reconnects still gets them.
+const SOS_TTL = 3 * 3600e3;
+const sosIn = new Map();          // id -> {name, emoji, lat, lon, t}
+let mySos = store.get('mySos', null), sosSeen = 0;
+const meets = new Map();          // id -> {ll, name, at, by, t}
+let meetMarker = null, meetDone = store.get('meetDone', 0);
+
+async function onGroupExtra(kind, id, m) {
+  if (kind === 's') {
+    if (id === me.id) return;
+    if (!m) { sosIn.delete(id); paintSos(); return; }
+    if (m.id !== id || m.epoch !== K.epoch || typeof m.lat !== 'number' || Date.now() - m.t > SOS_TTL) return;
+    const old = sosIn.get(id); sosIn.set(id, { name: okName(m.name), emoji: okEmoji(m.emoji) ? m.emoji : '', lat: m.lat, lon: m.lon, t: m.t });
+    paintSos();
+    if (!old || old.t !== m.t) alertSos(id);
+    return;
+  }
+  if (kind === 'p') {
+    if (!m) { meets.delete(id); paintMeet(); return; }
+    if (m.by !== id || m.epoch !== K.epoch || !Array.isArray(m.ll) || typeof m.at !== 'number') return;
+    const was = currentMeet();
+    meets.set(id, { ll: [+m.ll[0], +m.ll[1]], name: String(m.name || 'Meeting point').slice(0, 60), at: m.at, by: id, byName: okName(m.byName), t: m.t });
+    paintMeet();
+    const now = currentMeet();
+    if (now && now.by !== me.id && now.by === id && (!was || was.t !== now.t) && now.t > meetDone && Date.now() - now.t < 3 * 3600e3) { buzz([80, 60, 80]); status(`${now.byName} set a meet-up: ${now.name} at ${hm(new Date(now.at))}`, 6000); }
+  }
+}
+
+// ---- SOS ----
+async function sendSos() {
+  if (!approved() || !myPos) { status(myPos ? 'Join a group first' : 'Waiting for your location…', 3000); return; }
+  mySos = { t: Date.now() }; store.set('mySos', mySos);
+  const msg = { id: me.id, epoch: K.epoch, name: me.name || 'No name', emoji: me.emoji, lat: +myPos.lat.toFixed(6), lon: +myPos.lon.toFixed(6), t: mySos.t };
+  const ok = pub(K.base + '/s/' + me.id, await seal(K.G, msg));
+  if (sharing === false) setSharing(true);
+  publishLoc(true);
+  status(ok ? 'Alert sent to your group with your location' : 'No connection – the alert will not reach your friends. Call 144.', 6000);
+  buzz(200);
+  if (sheetOpenFor('sos')) { closeSheet(); showEmergency(); }
+}
+function cancelSos() {
+  mySos = null; store.set('mySos', null);
+  if (K.base) clearTopic(K.base + '/s/' + me.id);
+  status('Alert cancelled', 2500);
+  if (sheetOpenFor('sos')) { closeSheet(); showEmergency(); }
+}
+const sosGroupHtml = () => !approved() ? '' : mySos && Date.now() - mySos.t < SOS_TTL
+  ? `<div class="row sos-group on"><span class="grow"><b>Your group has been alerted</b><div class="sub">Since ${hm(new Date(mySos.t))} · they see where you are</div></span><button class="btn alt sm" id="sosCancel">Cancel alert</button></div>`
+  : `<button class="row sos-group" id="sosGroup"><span class="num">📣</span><span class="grow"><b>Alert my group</b><div class="sub">Sends your location to all your friends in the app</div></span></button>`;
+function bindSosGroup() {
+  if ($('sosGroup')) $('sosGroup').onclick = sendSos;
+  if ($('sosCancel')) $('sosCancel').onclick = cancelSos;
+}
+function alertSos(id) {
+  const s = sosIn.get(id); if (!s) return;
+  buzz([400, 150, 400, 150, 400]);
+  say(`${s.name} needs help.`, true);
+  showSosFrom(id);
+}
+function showSosFrom(id) {
+  const s = sosIn.get(id); if (!s) return;
+  const f = friends.get(id), lat = f && f.t > s.t ? f.lat : s.lat, lon = f && f.t > s.t ? f.lon : s.lon;
+  const d = myPos ? dist([myPos.lon, myPos.lat], [lon, lat]) : null;
+  openSheet(`${s.emoji ? s.emoji + ' ' : ''}${s.name} needs help`, `
+    <div class="explain warn"><b>${esc(s.name)} sent an emergency alert at ${hm(new Date(s.t))}.</b> If they may be hurt, call 144 and give their position below.</div>
+    <div class="sos-pos"><div><small>Their position${d != null ? ' · ' + fmtM(d) + ' from you' : ''}</small><b id="sosTheir">${lat.toFixed(5)}, ${lon.toFixed(5)}</b></div><button class="btn alt" id="sosTheirCopy">Copy</button></div>
+    <div class="btns"><button class="btn brand" data-nav="${lon},${lat}" data-label="${esc(s.name)}">Take me to ${esc(s.name)}</button></div>
+    <div class="btns"><a class="btn alt" href="tel:144">Call 144</a><button class="btn alt" data-fly="${lon},${lat},16">Show on map</button></div>`, 'Emergency alert', 'sosin');
+  $('sosTheirCopy').onclick = () => navigator.clipboard && navigator.clipboard.writeText($('sosTheir').textContent).then(() => status('Position copied', 2000));
+}
+function paintSos() {
+  for (const [id, f] of friends) if (f.marker) f.marker.getElement().classList.toggle('sos', sosIn.has(id) && Date.now() - sosIn.get(id).t < SOS_TTL);
+  const n = [...sosIn.values()].filter(s => Date.now() - s.t < SOS_TTL).length;
+  $('btnSos').classList.toggle('alarm', n > 0);
+}
+
+// ---- Meet up ----
+function currentMeet() {   // the newest meet-up that isn't over
+  let best = null;
+  for (const m of meets.values()) if (Date.now() < m.at + 3600e3 && (!best || m.t > best.t)) best = m;
+  return best;
+}
+function paintMeet() {
+  const m = currentMeet(), bar = $('meetBar');
+  if (!m) { if (meetMarker) { meetMarker.remove(); meetMarker = null; } bar.hidden = true; return; }
+  if (!meetMarker) { const el = document.createElement('div'); el.className = 'meetpin'; meetMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }); el.onclick = ev => { ev.stopPropagation(); showMeet(); }; }
+  meetMarker.getElement().innerHTML = `<b>👋 ${hm(new Date(m.at))}</b><span></span>`;
+  meetMarker.setLngLat(m.ll).addTo(map);
+  bar.hidden = navOn; $('meetTxt').textContent = `Meet at ${m.name} · ${hm(new Date(m.at))}`;
+  document.body.classList.toggle('two-bars', !bar.hidden && !$('backBar').hidden);
+}
+$('meetBar').onclick = e => { if (e.target.closest('#meetX')) { $('meetBar').hidden = true; return; } showMeet(); };
+
+function pickMeetTime(ll, name) {
+  if (!approved()) { status('Join a group to set a meet-up', 3000); return; }
+  const base = Math.ceil((Date.now() + 15 * 60e3) / (5 * 60e3)) * 5 * 60e3;
+  const opts = [0, 15, 30, 45, 60, 90].map(k => base + k * 60e3);
+  openSheet('Meet up', `<p class="note" style="margin-top:0">Everyone in your group sees the meeting point on their map, with the way there and when they’ll arrive.</p>
+    <h3>Where</h3><div class="row"><span class="grow"><b>${esc(name)}</b></span></div>
+    <h3>When</h3><div class="seg wrap" id="meetWhen">${opts.map((t, i) => `<button data-t="${t}" class="${i === 1 ? 'sel' : ''}">${hm(new Date(t))}</button>`).join('')}</div>
+    <div class="btns"><button class="btn brand" id="meetSend">Send to my group</button></div>`, '', 'meetset');
+  let at = opts[1];
+  $('meetWhen').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; at = +b.dataset.t; $('meetWhen').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); };
+  $('meetSend').onclick = async () => {
+    const msg = { by: me.id, byName: me.name || 'No name', epoch: K.epoch, ll: [+ll[0].toFixed(6), +ll[1].toFixed(6)], name: String(name).slice(0, 60), at, t: Date.now() };
+    const ok = pub(K.base + '/p/' + me.id, await seal(K.G, msg));
+    meets.set(me.id, { ...msg, byName: me.name || 'You' }); paintMeet();
+    closeSheet(); status(ok ? `Meet-up sent: ${name} at ${hm(new Date(at))}` : 'No connection – friends will get it when you’re back online', 4000);
+  };
+}
+async function showMeet() {
+  const m = currentMeet(); if (!m) return;
+  const mine = m.by === me.id, when = new Date(m.at);
+  openSheet(`Meet at ${m.name}`, `<div class="row"><span class="grow"><b>${hm(when)}</b><div class="sub">Set by ${mine ? 'you' : esc(m.byName)}</div></span><button class="btn alt sm" data-fly="${m.ll[0]},${m.ll[1]},16">Show</button></div>
+    <div class="btns"><button class="btn brand" data-nav="${m.ll[0]},${m.ll[1]}" data-label="${esc(m.name)}">Take me there</button></div>
+    <h3>Who gets there when</h3><div id="meetWho"><p class="note">Working out the routes…</p></div>
+    <p class="note">Times are estimates from the runs and lifts on the way.</p>
+    <div class="btns">${mine ? '<button class="btn alt" id="meetCancel">Cancel meet-up</button>' : ''}<button class="btn alt" id="meetHide">Hide</button></div>`, '', 'meet');
+  if ($('meetCancel')) $('meetCancel').onclick = () => { clearTopic(K.base + '/p/' + me.id); meets.delete(me.id); paintMeet(); closeSheet(); status('Meet-up cancelled', 2500); };
+  $('meetHide').onclick = () => { meetDone = m.t; store.set('meetDone', m.t); meets.delete(m.by); paintMeet(); closeSheet(); };
+  const people = [];
+  if (myPos) people.push({ name: 'You', emoji: me.emoji, ll: [myPos.lon, myPos.lat] });
+  for (const f of friends.values()) if (f.t && Date.now() - f.t < 30 * 60e3) people.push({ name: f.name, emoji: f.emoji, ll: [f.lon, f.lat] });
+  const rows = [];
+  for (const p of people) {
+    let txt = inArea(p.ll) ? 'No route found' : 'Not on the ski area', cls = '';
+    if (dist(p.ll, m.ll) < 80) txt = 'Already there';
+    else {
+      const steps = await quietRoute({ ll: m.ll }, p.ll).catch(() => null);
+      if (steps) {
+        const sec = steps.reduce((a, s) => a + stepSeconds(s), 0), arr = new Date(Date.now() + sec * 1000);
+        const late = (arr - when) / 60e3;
+        txt = `≈ ${Math.round(sec / 60)} min · ${late > 2 ? `≈ ${Math.round(late)} min late` : 'on time'}`; cls = late > 2 ? 'late' : 'ok';
+        if (lateLifts(steps).length) { txt += ' · a lift on the way may be closed'; cls = 'late'; }
+      }
+    }
+    rows.push(`<div class="row"><span class="emo">${esc(p.emoji || '🙂')}</span><span class="grow"><b>${esc(p.name)}</b><div class="sub meet-${cls}">${txt}</div></span></div>`);
+    if (!sheetOpenFor('meet')) return;
+    $('meetWho').innerHTML = rows.join('');
+  }
+  if (!people.length) $('meetWho').innerHTML = '<p class="note">Nobody is sharing a location right now.</p>';
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-meet]'); if (!b) return; const [x, y] = b.dataset.meet.split(',').map(Number); pickMeetTime([x, y], b.dataset.label || 'here'); });
+setInterval(() => { if (meets.size) paintMeet(); if (sosIn.size) paintSos(); }, 60000);
+if (location.hostname === 'localhost') window.__grp = { onGroupExtra, sosIn, meets, pickMeetTime, showMeet };
+// ---------- shareable day card (an image made on the phone – nothing is uploaded) ----------
+async function dayCard() {
+  const day = viewDay, P = viewed().pts, sd = store.get('stats_' + day, {}) || {}, st = day === todayKey() && (stats.dist || 0) >= (sd.dist || 0) ? stats : sd;
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0b1e3a'); bg.addColorStop(.6, '#163a7a'); bg.addColorStop(1, '#2b5cb8');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const font = (w, s) => `${w} ${s}px -apple-system, "SF Pro Display", "Segoe UI", Roboto, system-ui, sans-serif`;
+  g.fillStyle = 'rgba(255,255,255,.7)'; g.font = font(700, 30); g.fillText('4 VALLÉES · NENDAZ · VERBIER', 72, 104);
+  g.fillStyle = '#fff'; g.font = font(800, 76); g.fillText(`${me.emoji ? me.emoji + ' ' : ''}${me.name || 'My day'}`.slice(0, 26), 72, 196);
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.font = font(600, 36);
+  const when = new Date(day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  g.fillText(when + (P.length > 1 ? ' · ' + hm(new Date(P[0][2])) + '–' + hm(new Date(P[P.length - 1][2])) : ''), 72, 252);
+  // map panel
+  const X0 = 60, Y0 = 300, PW = 960, PH = 640, R = 36;
+  g.save(); g.beginPath(); g.roundRect(X0, Y0, PW, PH, R); g.fillStyle = 'rgba(255,255,255,.08)'; g.fill(); g.clip();
+  if (P.length > 1) {
+    let w = 180, e = -180, s = 90, n = -90;
+    for (const p of P) { w = Math.min(w, p[0]); e = Math.max(e, p[0]); s = Math.min(s, p[1]); n = Math.max(n, p[1]); }
+    const k = Math.cos(rad((s + n) / 2)), pad = 70;
+    let sx = (e - w) * k || 1e-4, sy = (n - s) || 1e-4;
+    const sc = Math.min((PW - 2 * pad) / sx, (PH - 2 * pad) / sy);
+    const ox = X0 + (PW - sx * sc) / 2, oy = Y0 + (PH - sy * sc) / 2;
+    const xy = c => [ox + (c[0] - w) * k * sc, oy + (n - c[1]) * sc];
+    const vw = w - (ox - X0) / (k * sc), ve = e + (X0 + PW - ox - sx * sc) / (k * sc), vs = s - (Y0 + PH - oy - sy * sc) / sc, vn = n + (oy - Y0) / sc;
+    // runs and lifts around, faint
+    g.lineCap = g.lineJoin = 'round';
+    for (const f of DB.byId.values()) {
+      if ((f.kind !== 'piste' && f.kind !== 'lift') || f.coords.length < 2) continue;
+      if (!f.coords.some(c => c[0] > vw && c[0] < ve && c[1] > vs && c[1] < vn)) continue;
+      g.beginPath(); f.coords.forEach((c, i) => { const [x, y] = xy(c); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+      if (f.kind === 'lift') { g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.setLineDash([10, 8]); }
+      else { g.strokeStyle = ((DIFF[f.tags['piste:difficulty']] || DIFF_UNKNOWN).color) + '66'; g.lineWidth = 5; g.setLineDash([]); }
+      g.stroke();
+    }
+    g.setLineDash([]);
+    const col = v => v < 15 ? '#a78bfa' : v < 35 ? '#60a5fa' : v < 55 ? '#22d3ee' : v < 75 ? '#fbbf24' : '#f87171';
+    for (const pass of [0, 1]) for (let i = 1; i < P.length; i++) {
+      if (P[i][2] - P[i - 1][2] > 10 * 60000) continue;
+      const a = xy(P[i - 1]), b = xy(P[i]);
+      g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]);
+      g.strokeStyle = pass ? col(P[i][3]) : 'rgba(255,255,255,.9)'; g.lineWidth = pass ? 7 : 13; g.stroke();
+    }
+    const a = xy(P[0]), b = xy(P[P.length - 1]);
+    for (const [x, y, c] of [[a[0], a[1], '#22c55e'], [b[0], b[1], '#ef4444']]) { g.beginPath(); g.arc(x, y, 14, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(x, y, 9, 0, 7); g.fillStyle = c; g.fill(); }
+  } else {
+    g.fillStyle = 'rgba(255,255,255,.6)'; g.font = font(600, 36); g.textAlign = 'center'; g.fillText('No route recorded this day', X0 + PW / 2, Y0 + PH / 2); g.textAlign = 'start';
+  }
+  g.restore();
+  // stat tiles
+  const tiles = [['Top speed', st.max ? st.max + ' km/h' : '—'], ['Vertical down', st.desc ? nf(Math.round(st.desc)) + ' m' : '—'], ['Distance', st.dist ? (st.dist / 1000).toFixed(1) + ' km' : '—'], ['Highest point', st.top ? nf(st.top) + ' m' : '—']];
+  tiles.forEach(([l, v], i) => {
+    const x = 60 + (i % 2) * 490, y = 975 + Math.floor(i / 2) * 160;
+    g.beginPath(); g.roundRect(x, y, 470, 140, 28); g.fillStyle = 'rgba(255,255,255,.12)'; g.fill();
+    g.fillStyle = 'rgba(255,255,255,.7)'; g.font = font(600, 28); g.fillText(l.toUpperCase(), x + 30, y + 50);
+    g.fillStyle = '#fff'; g.font = font(800, 56); g.fillText(v, x + 30, y + 112);
+  });
+  g.fillStyle = 'rgba(255,255,255,.5)'; g.font = font(500, 22); g.fillText('Runs & lifts © OpenStreetMap contributors', 72, H - 26);
+  return new Promise(r => cv.toBlob(r, 'image/png'));
+}
+async function shareDay(btn) {
+  if (btn) btn.textContent = 'Making your card…';
+  const blob = await dayCard(), name = `4vallees-${viewDay}.png`;
+  if (btn) btn.textContent = 'Share my day';
+  const file = new File([blob], name, { type: 'image/png' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'My day in the 4 Vallées' }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const url = URL.createObjectURL(blob);
+  openSheet('My day', `<img src="${url}" alt="Day summary" style="width:100%;border-radius:18px;display:block">
+    <div class="btns"><a class="btn brand" href="${url}" download="${name}">Save image</a></div>`, dayLabel(viewDay), 'card');
+}
+if (location.hostname === 'localhost') window.__card = { dayCard, shareDay };
 
 // ---- friends on the map ----
 const inRoster = id => !roster || !roster.members || !!roster.members[id];
@@ -1877,6 +2207,7 @@ function drawFriend(f) {
     f.marker = new maplibregl.Marker({ element: el, anchor: 'top' }).setLngLat([f.lon, f.lat]).addTo(map);
   }
   const el = f.marker.getElement(), b = el.querySelector('.b');
+  try { el.classList.toggle('sos', sosIn.has(f.id)); } catch {}
   b.classList.toggle('emo', !!f.emoji);
   b.style.background = f.emoji ? '' : f.color;
   b.style.borderColor = f.emoji ? f.color : '';
@@ -2140,13 +2471,32 @@ setTimeout(() => { if (loadEl.textContent === 'Loading map…') status('', 0); }
   setTimeout(() => { if (!handleJoinHash() && !store.get('welcomed2', false)) welcome(); }, 900);
 })();
 window.addEventListener('hashchange', handleJoinHash);
-function welcome() {
+function welcome(step = 1) {
   store.set('welcomed2', true);
-  openSheet('Welcome to the 4 Vallées', `<div class="explain">The whole ski area in 3D: runs by colour, every lift and the mountain restaurants. Tap anything on the map for details – length, vertical and slope.</div>
-  <div class="stats"><div class="stat"><span>Explore</span><b>🔎</b><small>find runs, lifts, food</small></div><div class="stat"><span>Friends</span><b>📍</b><small>see your group live</small></div><div class="stat"><span>Offline</span><b>📶</b><small>save the map for the slopes</small></div></div>
-  <div class="btns"><button class="btn brand" id="wJoin">Set up friends</button><button class="btn alt" id="wLater">Explore the map</button></div>
-  <p class="note">Tip: on iPhone tap Share in Safari → “Add to Home Screen” so it opens like a normal app. Before the trip, use Map → “Save map for offline use”.</p>`, 'Nendaz · Verbier · Veysonnaz · Thyon · La Tzoumaz · Bruson', 'welcome');
-  $('wJoin').onclick = setupDialog; $('wLater').onclick = closeSheet;
+  const dots = `<div class="obdots">${[1, 2, 3].map(k => `<i class="${k === step ? 'on' : ''}"></i>`).join('')}</div>`;
+  if (step === 1) {
+    let emo = me.emoji || EMOJIS[1];
+    openSheet('Welcome to the 4 Vallées', `${dots}<div class="explain">The whole ski area in 2D and 3D: every run, lift and mountain restaurant, live friends and turn-by-turn directions.</div>
+      <label class="f" for="obName">Your nickname</label><input class="t" id="obName" maxlength="20" value="${esc(me.name)}" placeholder="e.g. Ori" autocomplete="nickname">
+      <label class="f">Your emoji on the map</label><div class="emojis" id="obEmo">${EMOJIS.map(e => `<button type="button" data-e="${e}" class="${e === emo ? 'sel' : ''}">${e}</button>`).join('')}</div>
+      <div class="btns"><button class="btn brand" id="obNext">Next</button></div><button class="linkbtn" id="obSkip">Skip</button>`, 'Step 1 of 3 · who you are', 'welcome');
+    $('obEmo').onclick = e => { const b = e.target.closest('[data-e]'); if (!b) return; emo = b.dataset.e; $('obEmo').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); };
+    $('obNext').onclick = () => { const n = $('obName').value.trim(); if (n) me.name = n; me.emoji = emo; store.set('me', me); styleMe(); welcome(2); };
+    $('obSkip').onclick = closeSheet;
+  } else if (step === 2) {
+    openSheet('How do you ride?', `${dots}${sportSection()}${homeSection()}
+      <div class="btns"><button class="btn brand" id="obNext">Next</button></div>`, 'Step 2 of 3 · routes are planned for you', 'welcome');
+    bindSportSeg('mySport'); bindHome();
+    $('obNext').onclick = () => welcome(3);
+  } else {
+    const saved = store.get('offlineAt', 0);
+    openSheet('Ready for the slopes', `${dots}${iosTip()}
+      <div class="explain">There’s often no signal up on the mountain. Save the map on this phone once, on Wi-Fi (about 80 MB) – the map, your position and directions then work without internet.</div>
+      <div class="btns"><button class="btn brand" id="obOff">${saved ? 'Map saved ✓ – save again' : 'Save the map now'}</button></div>
+      <div class="btns"><button class="btn alt" id="wJoin">Set up friends</button><button class="btn alt" id="wLater">Start exploring</button></div>`, 'Step 3 of 3 · before you go', 'welcome');
+    $('obOff').onclick = () => downloadOffline($('obOff'));
+    $('wJoin').onclick = setupDialog; $('wLater').onclick = closeSheet;
+  }
 }
 setInterval(refreshFriends, 30000);
 })();
