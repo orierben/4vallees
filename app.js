@@ -1153,7 +1153,7 @@ async function removeMember(id) {
 async function publishRoster() {
   if (!adm || !K.G) return;
   const members = {};
-  for (const [id, m] of Object.entries(adm.members)) members[id] = { name: m.name, emoji: m.emoji, color: m.color };
+  for (const [id, m] of Object.entries(adm.members)) members[id] = { name: m.name, emoji: m.emoji, color: m.color, pub: m.pub };   // public keys let friends encrypt to one person
   roster = { epoch: adm.epoch, members, t: Date.now() };
   pub(K.base + '/m', await seal(K.G, roster));
   refreshFriends(); updateCount();
@@ -1984,7 +1984,9 @@ let mySos = store.get('mySos', null), sosSeen = 0;
 const meets = new Map();          // id -> {ll, name, at, by, t}
 let meetMarker = null, meetDone = store.get('meetDone', 0);
 
-async function onGroupExtra(kind, id, m) {
+let lastOuter = null;
+async function onGroupExtra(kind, id, m) {   // m may be replaced below by a private copy
+  if (location.hostname === 'localhost') lastOuter = m;
   if (kind === 's') {
     if (id === me.id) return;
     if (!m) { sosIn.delete(id); paintSos(); return; }
@@ -1996,7 +1998,15 @@ async function onGroupExtra(kind, id, m) {
   }
   if (kind === 'p') {
     if (!m) { meets.delete(id); paintMeet(); return; }
-    if (m.by !== id || m.epoch !== K.epoch || !Array.isArray(m.ll) || typeof m.at !== 'number') return;
+    if (m.by !== id || m.epoch !== K.epoch) return;
+    if (m.boxes) {   // a private invite: only the invited can open their own copy
+      const box = m.boxes[me.id];
+      if (!box) { meets.delete(id); paintMeet(); return; }
+      const d = await openFrom(id, box);
+      if (!d || d.by !== id) return;
+      m = { ...d, epoch: m.epoch };
+    }
+    if (!Array.isArray(m.ll) || typeof m.at !== 'number') return;
     const was = currentMeet();
     const to = Array.isArray(m.to) ? m.to.map(String).slice(0, 60) : null;
     if (to && id !== me.id && !to.includes(me.id)) { meets.delete(id); paintMeet(); return; }   // not invited
@@ -2095,7 +2105,13 @@ function pickMeetTime(ll, name) {
   $('meetSend').onclick = async () => {
     const to = pick.size ? [...pick] : null;
     const msg = { by: me.id, byName: me.name || 'No name', epoch: K.epoch, ll: [+ll[0].toFixed(6), +ll[1].toFixed(6)], name: String(name).slice(0, 60), at, t: Date.now(), to };
-    const ok = pub(K.base + '/p/' + me.id, await seal(K.G, msg));
+    let out = msg;
+    if (to) {   // encrypt a separate copy for each invited friend (and one for me, for my other visits)
+      const boxes = {};
+      for (const id of [...to, me.id]) { const b = await sealTo(id, msg); if (!b) { status('One of the friends you picked needs to open the app once (or ask the admin to) before you can invite them privately.', 6000); return; } boxes[id] = b; }
+      out = { by: me.id, epoch: K.epoch, boxes };
+    }
+    const ok = pub(K.base + '/p/' + me.id, await seal(K.G, out));
     meets.set(me.id, { ...msg, byName: me.name || 'You' }); paintMeet();
     closeSheet(); status(ok ? `Invite sent${to ? ` to ${to.length} friend${to.length > 1 ? 's' : ''}` : ''}: ${name} at ${hm(new Date(at))}` : 'No connection – friends will get it when you’re back online', 4000);
   };
@@ -2134,13 +2150,25 @@ async function showMeet() {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-meet]'); if (!b) return; const [x, y] = b.dataset.meet.split(',').map(Number); pickMeetTime([x, y], b.dataset.label || 'here'); });
 setInterval(() => { if (meets.size) paintMeet(); if (sosIn.size) paintSos(); }, 60000);
-if (location.hostname === 'localhost') window.__grp = { onGroupExtra, sosIn, meets, pickMeetTime, showMeet };
+if (location.hostname === 'localhost') window.__grp = { ctx: () => ({ id: me.id, epoch: K.epoch }), outer: () => lastOuter, onGroupExtra, sosIn, meets, pickMeetTime, showMeet };
 
 function groupPeople() {   // everyone in the group except me: roster names, plus anyone sharing a location
   const out = new Map();
   if (roster && roster.members) for (const [id, p] of Object.entries(roster.members)) if (id !== me.id) out.set(id, { id, name: okName(p.name), emoji: p.emoji });
   for (const f of friends.values()) if (!out.has(f.id)) out.set(f.id, { id: f.id, name: f.name, emoji: f.emoji });
   return [...out.values()];
+}
+
+// ---- one-to-one encryption between friends (ECDH with the keys the admin approved) ----
+const myPriv = () => grp && (grp.role === 'admin' ? grp.adminPriv : grp.myPriv);
+const pubOf = id => id === me.id ? (grp.role === 'admin' ? grp.adminPub : grp.myPub) : roster && roster.members && roster.members[id] && roster.members[id].pub;
+async function sealTo(id, obj) {
+  const p = pubOf(id); if (!p || !myPriv()) return null;
+  return b64u(await seal(await pairKey(myPriv(), p, 'meet:' + me.id + '>' + id + ':' + K.epoch), obj));
+}
+async function openFrom(from, box) {
+  const p = pubOf(from); if (!p || !myPriv() || typeof box !== 'string') return null;
+  return unseal(await pairKey(myPriv(), p, 'meet:' + from + '>' + me.id + ':' + K.epoch), unb64u(box)).catch(() => null);
 }
 // ---------- shareable day card (an image made on the phone – nothing is uploaded) ----------
 async function dayCard() {
