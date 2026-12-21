@@ -88,6 +88,15 @@ function status(msg, ms) {
   clearTimeout(status.t); if (msg && ms) status.t = setTimeout(() => (loadEl.hidden = true), ms);
 }
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// forgiving search: accents, hyphens and one or two typos don't matter ("medran" finds "Médran", "gentiane" finds "Gentianes")
+function lev(a, b, max) { if (Math.abs(a.length - b.length) > max) return max + 1; let p = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const c = [i]; let lo = i; for (let j = 1; j <= b.length; j++) { c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); lo = Math.min(lo, c[j]); } if (lo > max) return max + 1; p = c; } return p[b.length]; }
+function fuzzy(text, q) {
+  const T = norm(text).replace(/[^a-z0-9]+/g, ' ').trim(), Q = norm(q).replace(/[^a-z0-9]+/g, ' ').trim(); if (!Q) return true;
+  if (T.replace(/ /g, '').includes(Q.replace(/ /g, ''))) return true;
+  const words = T.split(' ');
+  return Q.split(' ').every(t => words.some(w => w.startsWith(t) || (t.length >= 4 && lev(t, w.slice(0, t.length + 1), t.length >= 7 ? 2 : 1) <= (t.length >= 7 ? 2 : 1)) || (t.length >= 4 && lev(t, w, t.length >= 7 ? 2 : 1) <= (t.length >= 7 ? 2 : 1))));
+}
 const R = 6371000, rad = d => d * Math.PI / 180;
 function dist(a, b) {
   const dLat = rad(b[1] - a[1]), dLon = rad(b[0] - a[0]);
@@ -146,7 +155,7 @@ function avaHtml() {
   const a = ava;
   if (!a) return `<div id="avaBox"><h3>Avalanche danger</h3><p class="note">Loading the official bulletin…</p></div>`;
   const w = avaWorst(a), L = w ? AVA_LEVEL[w.v] : null, old = !avaValid(a);
-  const when = d => new Date(d).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  const when = d => new Date(d).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich' });
   const asp = list => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].filter(x => list.includes(x)).join(' ');
   const elev = e => e.lowerBound && e.upperBound ? `${e.lowerBound}–${e.upperBound} m` : e.lowerBound ? `above ${e.lowerBound === 'treeline' ? 'the tree line' : e.lowerBound + ' m'}` : e.upperBound ? `below ${e.upperBound === 'treeline' ? 'the tree line' : e.upperBound + ' m'}` : 'all elevations';
   const split = a.dr.length > 1 && a.dr.some(d => d.p !== 'all_day') ? a.dr.map(d => `${d.p === 'earlier' ? 'Morning' : d.p === 'later' ? 'Afternoon' : 'All day'}: ${AVA_LEVEL[d.v] ? AVA_LEVEL[d.v][0] + ' ' + AVA_LEVEL[d.v][1] : d.v}`).join(' · ') : '';
@@ -901,7 +910,7 @@ function renderSearch(q) {
   const ql = norm(q), items = [], seen = new Set();
   if (searchTab === 'areas') {   // areas live in Explore now
     const el = $('sres'); if (!el) return;
-    el.innerHTML = PLACES.filter(([n, sub]) => !ql || norm(n + ' ' + sub).includes(ql)).map(([n, sub, x, y, z]) => `<button class="row" data-fly="${x},${y},${z}"><span class="ico" style="background:#0b1b2e"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M2 20 9 8l4 6 3-4 6 10z"/></svg></span><span class="grow"><b>${esc(n)}</b><div class="sub">${esc(sub)}</div></span></button>`).join('') +
+    el.innerHTML = PLACES.filter(([n, sub]) => !ql || fuzzy(n + ' ' + sub, q)).map(([n, sub, x, y, z]) => `<button class="row" data-fly="${x},${y},${z}"><span class="ico" style="background:#0b1b2e"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M2 20 9 8l4 6 3-4 6 10z"/></svg></span><span class="grow"><b>${esc(n)}</b><div class="sub">${esc(sub)}</div></span></button>`).join('') +
       (!ql ? `<button class="row" id="allArea2"><span class="ico" style="background:#2563eb">4V</span><span class="grow"><b>The whole 4 Vallées</b><div class="sub">Overview</div></span></button>` : '');
     if ($('allArea2')) $('allArea2').onclick = async () => { closeSheet(); const e = is3d ? await groundAt(START.center) : null; map.flyTo(Object.assign({ ...START, pitch: is3d ? START.pitch : 0, duration: 1800 }, e != null ? { elevation: e } : {})); };
     return;
@@ -912,7 +921,7 @@ function renderSearch(q) {
     if (f.kind === 'piste' && (t['piste:type'] !== 'downhill' || (!name && !ref))) continue;
     if (f.kind === 'resto' && !f.ski && !layerPrefs.allResto) continue;
     if (!name && f.kind !== 'piste') continue;
-    if (ql && !(norm(name).includes(ql) || norm(ref) === ql)) continue;
+    if (ql && !(fuzzy(name, q) || norm(ref) === ql)) continue;
     const key = f.kind + norm(name) + ref + (t['piste:difficulty'] || ''); if (seen.has(key)) continue; seen.add(key);
     let icon = '', sub = '';
     if (f.kind === 'lift') { const L = LIFT[f.ltype] || {}; sub = L.name || 'Lift'; icon = `<span class="ico" style="background:#0b1b2e">${liftGlyph(f.ltype)}</span>`; }
@@ -2021,6 +2030,14 @@ const TYPE_OK = (off, lt) => { off = off.toLowerCase();
   if (/chair/.test(off)) return lt === 'chair_lift'; if (/t[ée]l[ée]mixte/.test(off)) return lt === 'mixed_lift';
   if (/magic carpet/.test(off)) return lt === 'magic_carpet'; if (/ski lift|pony/.test(off)) return /^(drag_lift|t-bar|j-bar|platter|rope_tow)$/.test(lt);
   if (/cable car|aerial/.test(off)) return /^(gondola|cable_car)$/.test(lt); if (/funispace/.test(off)) return lt === 'cable_car'; if (/funi/.test(off)) return lt === 'funicular'; return false; };
+// run names written differently on the map (OpenStreetMap) and in the resort's list – checked one by one
+const RUN_ALIAS = (() => { const o = {}, k = (n, c) => normName(n) + (c ? '|' + c : '');
+  for (const [osm, off, c] of [['Grande Journée', 'Mont-Gelé-Tortin (Grande Journée)', 'yellow'], ['La Grande Journée (Mt-Gelé - Tortin)', 'Mont-Gelé-Tortin (Grande Journée)', 'yellow'],
+    ['Mt-Gelé - La Chaux', 'Mont-Gelé-Chaux', 'yellow'], ['Grands Creux', 'Grand Creux', 'blue'], ['Moneyeu', 'Monneyeux', 'blue'], ['les Ottanes', 'Les Otanes', 'yellow'],
+    ['Itinéraire Bruson', 'La Côt-Bruson', 'yellow'], ['Itinéraire Le Châble', 'La Côt-Le Châble', 'yellow'], ['Alpage', 'Tracouet - Hte Nendaz par Alpage', 'red'],
+    ['Greppon Blanc 1&2 sup.', 'Greppon Blanc, piste des téléskis, partie supérieure (I et II)', 'black'], ['Greppon Blanc 3', 'Greppon Blanc, piste du télésiège (III)', 'black'],
+    ['Grande Jean-Pierre', 'Jean-Pierre-rouge', 'red'], ['Petite Jean-Pierre', 'La Jean-Pierre', 'blue'], ['Lac', 'Lacs', 'blue'], ['Lac', 'Lacs', 'red']]) o[k(osm, c)] = k(off, c);
+  return o; })();
 const COLOR_OF = { novice: 'blue', easy: 'blue', intermediate: 'red', advanced: 'black', expert: 'black', freeride: 'yellow', extreme: 'yellow' };
 let ST = null, stByFid = new Map();
 const statusFresh = () => ST && Date.now() - Date.parse(ST.fetched) < 36 * 3600000;
@@ -2035,14 +2052,18 @@ function applyStatus() {
   if (!ST || !DB.byId.size) return;
   const lifts = new Map(), runs = new Map(), add = (m, k, v) => (m.get(k) || m.set(k, []).get(k)).push(v);
   for (const l of ST.lifts) { const k = normName(l.name); add(lifts, STATUS_ALIAS[k] || k, l); }
-  for (const s of ST.slopes) add(runs, normName(s.name) + '|' + s.diff.toLowerCase(), s);
+  const runsByName = new Map();
+  for (const s of ST.slopes) { if (isLink(s)) continue; add(runs, normName(s.name) + '|' + s.diff.toLowerCase(), s); add(runsByName, normName(s.name), s); }
   for (const [fid, f] of DB.byId) {
     const t = f.tags;
     if (f.kind === 'lift') {
       const c = (lifts.get(normName(t.name)) || []).filter(l => TYPE_OK(l.type, f.ltype));
       if (c.length === 1 || (c.length > 1 && c.every(x => x.status === c[0].status))) stByFid.set(fid, c[0]);
     } else if (f.kind === 'piste') {
-      const c = runs.get(normName(t['piste:name'] || t.name) + '|' + (COLOR_OF[t['piste:difficulty']] || '?')) || [];
+      const nm = normName(t['piste:name'] || t.name); if (!nm) continue;
+      const key = nm + '|' + (COLOR_OF[t['piste:difficulty']] || '?');
+      let c = key === 'fis|black' ? ['FIS - inférieure', 'FIS - intermédiaire', 'FIS - supérieure'].flatMap(n => runs.get(normName(n) + '|black') || []) : runs.get(RUN_ALIAS[key] || key) || [];   // Verbier FIS: one line on the map, three sections in the list
+      if (!c.length) c = runsByName.get(RUN_ALIAS[nm] || nm) || [];   // same name, colour written differently: only if every entry agrees
       if (c.length && c.every(x => x.status === c[0].status)) stByFid.set(fid, c[0]);
     }
   }
