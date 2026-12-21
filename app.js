@@ -454,6 +454,7 @@ function applyData(els) {
   DB.byId.clear();
   DB.features = toFeatures(els);
   markSkiRestaurants();
+  if (typeof applyStatus === 'function' && ST) applyStatus();
   const fc = { type: 'FeatureCollection', features: DB.features };
   whenStyle(() => {
     if (map.getSource('osm')) { map.getSource('osm').setData(fc); return; }
@@ -464,15 +465,15 @@ function applyData(els) {
     L({ id: 'piste-other', type: 'line', source: 'osm', filter: ['all', ['==', ['get', 'kind'], 'piste'], ['==', ['get', 'down'], 0], ['==', ['get', 'area'], 0]],
       layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' }, paint: { 'line-color': '#7b4bb3', 'line-width': 2, 'line-dasharray': [2, 2] } });
     L({ id: 'piste-glow', type: 'line', source: 'osm', filter: isRun, layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': ['get', 'color'], 'line-blur': ['interpolate', ['linear'], ['zoom'], 10, 3, 15, 8], 'line-opacity': 0.3, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5, 14, 12, 16, 20] } });
+      paint: { 'line-color': ['get', 'color'], 'line-blur': ['interpolate', ['linear'], ['zoom'], 10, 3, 15, 8], 'line-opacity': ['case', ['==', ['get', 'closed'], 1], 0, 0.3], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5, 14, 12, 16, 20] } });
     L({ id: 'piste-casing', type: 'line', source: 'osm', filter: isRun, layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.6, 14, 6, 16, 9], 'line-opacity': 0.9 } });
     L({ id: 'piste', type: 'line', source: 'osm', filter: isRun, layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.5, 14, 3.6, 16, 6] } });
+      paint: { 'line-opacity': ['case', ['==', ['get', 'closed'], 1], 0.28, 1], 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.5, 14, 3.6, 16, 6] } });
     L({ id: 'lift-casing', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'lift'],
       paint: { 'line-color': '#fff', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['+', ['*', ['get', 'w'], 0.6], 2], 14, ['+', ['get', 'w'], 3], 16, ['+', ['*', ['get', 'w'], 1.5], 4]] } });
     L({ id: 'lift', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'lift'],
-      paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['*', ['get', 'w'], 0.6], 14, ['get', 'w'], 16, ['*', ['get', 'w'], 1.5]] } });
+      paint: { 'line-opacity': ['case', ['==', ['get', 'closed'], 1], 0.28, 1], 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['*', ['get', 'w'], 0.6], 14, ['get', 'w'], 16, ['*', ['get', 'w'], 1.5]] } });
     L({ id: 'lift-drag', type: 'line', source: 'osm', filter: ['all', ['==', ['get', 'kind'], 'lift'], ['==', ['get', 'drag'], 1]], paint: { 'line-color': '#fff', 'line-width': 1, 'line-dasharray': [1, 2] } });
     L({ id: 'station', type: 'circle', source: 'osm', filter: ['==', ['get', 'kind'], 'station'], minzoom: 12,
       paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 3.5, 16, 7], 'circle-color': '#fff', 'circle-stroke-color': '#0b1b2e', 'circle-stroke-width': 2.2 } });
@@ -624,7 +625,7 @@ async function showFeature(fid) {
     const line = f.area ? f.coords : chain(segs);
     const head = (d ? `<div class="pills"><span class="pill" style="background:${d.color}">${esc(d.ch)} · ${esc(d.name)}</span>${t['piste:ref'] || t.ref ? `<span class="pill soft">No. ${esc(t['piste:ref'] || t.ref)}</span>` : ''}${GROOM[t['piste:grooming']] ? `<span class="pill soft">${esc(GROOM[t['piste:grooming']])}</span>` : ''}${t['piste:lit'] === 'yes' ? '<span class="pill soft">Floodlit</span>' : ''}</div>` : `<div class="pills"><span class="pill soft">${esc(PISTE_TYPE[type] || type)}</span></div>`);
     const note = d && (t['piste:difficulty'] === 'freeride' || t['piste:difficulty'] === 'extreme') ? '<div class="explain warn"><b>Yellow ski route (itinéraire):</b> not groomed. Check the resort’s piste map and today’s conditions before skiing it.</div>' : '';
-    openSheet(name, head + `<div id="fstats">${statTiles([['Length', fmtM(lineLen(line))]])}<p class="note">Measuring the slope…</p></div>` + note + actions(line[Math.floor(line.length / 2)], name, line[0]), d ? 'Ski run · ' + (segs.length > 1 ? segs.length + ' connected sections' : 'one section') : '', 'feature');
+    openSheet(name, head + statusHtml(fid) + `<div id="fstats">${statTiles([['Length', fmtM(lineLen(line))]])}<p class="note">Measuring the slope…</p></div>` + note + actions(line[Math.floor(line.length / 2)], name, line[0]), d ? 'Ski run · ' + (segs.length > 1 ? segs.length + ' connected sections' : 'one section') : '', 'feature');
     if (!f.area) {
       let p = await profileOf(line);
       if (p && p.start < p.end) { line.reverse(); p = await profileOf(line); }   // runs go downhill
@@ -642,7 +643,7 @@ async function showFeature(fid) {
     const L = LIFT[f.ltype] || { name: 'Lift', fr: '', ex: '', speed: 4 };
     const a = f.coords[0], b = f.coords[f.coords.length - 1], h = lineLen(f.coords);
     const head = `<div class="pills"><span class="pill">${esc(L.name)}</span>${L.fr ? `<span class="pill soft">${esc(L.fr)}</span>` : ''}${t['aerialway:bubble'] === 'yes' ? '<span class="pill soft">Bubble</span>' : ''}${t['aerialway:heating'] === 'yes' ? '<span class="pill soft">Heated seats</span>' : ''}</div>`;
-    openSheet(t.name || L.name, head + `<div id="fstats">${statTiles([['Length', fmtM(h)]])}<p class="note">Measuring…</p></div><div class="explain">${esc(L.ex)}</div>` + actions(f.coords[Math.floor(f.coords.length / 2)], t.name || L.name, f.coords[0]), t.ref ? 'Lift no. ' + t.ref : (t.name ? L.name : ''), 'feature');
+    openSheet(t.name || L.name, head + statusHtml(fid) + `<div id="fstats">${statTiles([['Length', fmtM(h)]])}<p class="note">Measuring…</p></div><div class="explain">${esc(L.ex)}</div>` + actions(f.coords[Math.floor(f.coords.length / 2)], t.name || L.name, f.coords[0]), t.ref ? 'Lift no. ' + t.ref : (t.name ? L.name : ''), 'feature');
     const [ea, eb] = await Promise.all([elevAt(a), elevAt(b)]);
     if (!$('fstats')) return;
     const rise = ea != null && eb != null ? Math.abs(eb - ea) : null, slopeLen = rise != null ? Math.hypot(h, rise) : h;
@@ -1421,6 +1422,7 @@ async function buildGraph() {
 const SPEED = { novice: 5, easy: 7, intermediate: 8, advanced: 7, expert: 6, freeride: 5, extreme: 4 };
 function edgeCost(e) {
   if (e.kind === 'walk') return e.len / 1.2 + 5;
+  if (e.fid && isClosed(e.fid)) return Infinity;   // closed today (official status)
   if (e.kind === 'lift') { const f = DB.byId.get(e.fid), L = LIFT[f.ltype]; return e.len / ((L && L.speed) || 4) + (e.down ? 900 : 150); }   // + typical wait
   if (e.diff && !NAV_LEVELS[navLevel].includes(e.diff)) return Infinity;
   return e.len / (SPEED[e.diff] || 6) * (e.diff ? 1 : 1.4);
@@ -1501,7 +1503,7 @@ function showRoute() {
   if (!route) return;
   openSheet('Route to ' + route.label, `${statTiles([['Skiing', fmtM(route.ski)], ['Lifts', String(route.lifts)], ['Steps', String(route.steps.length)]])}
     ${levelSeg()}${route.steps.map((s, i) => `<button class="row" data-step="${i}">${stepHtml(s, i)}</button>`).join('')}
-    <p class="note">Follows the runs and lifts in OpenStreetMap. It doesn’t know which lifts or runs are closed today – always follow the signs on the mountain.</p>
+    <p class="note">${statusFresh() ? 'Skips lifts and runs the resort marked closed this morning (05:00). Things can change during the day' : 'Couldn’t get today’s official status, so closed lifts or runs may be included'} – always follow the signs on the mountain.</p>
     <div class="btns"><button class="btn alt" id="navEnd">End route</button></div>`, 'Using ' + { easy: 'blue runs only', intermediate: 'blue and red runs', all: 'all runs' }[navLevel], 'route');
   $('sheetBody').querySelectorAll('[data-step]').forEach(b => b.onclick = () => { const s = route.steps[+b.dataset.step], bb = new maplibregl.LngLatBounds(); s.coords.forEach(p => bb.extend(p)); closeSheet(); map.fitBounds(bb, { padding: 80, maxZoom: 15.5, pitch: is3d ? 55 : 0, duration: 1200 }); });
   bindLevel(() => planRoute(route.to, route.label, route.from));
@@ -1537,7 +1539,55 @@ function pickStart(to, label) {
 document.addEventListener('click', e => { const b = e.target.closest('[data-nav]'); if (!b) return; const [x, y] = b.dataset.nav.split(',').map(Number); planRoute([x, y], b.dataset.label || 'destination'); });
 $('navBar').onclick = e => { if (e.target.closest('#navX')) { route = null; drawRoute(); return; } showRoute(); };
 
-if (location.hostname === 'localhost') { window.__plan = planRoute; window.__DB = DB; }   // test hook (local only)
+if (location.hostname === 'localhost') { window.__plan = planRoute; window.__DB = DB;}   // test hook (local only)
+// ---------- official lift & run status (status/status.json, refreshed daily at 05:00 by GitHub) ----------
+const normName = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(la|le|les|de|du|des|l|d|piste)\b/g, ' ').replace(/[^a-z0-9]/g, '');
+// official name → name used on the map, where the two are written differently
+const STATUS_ALIAS = { chassoure: 'tortinchassoure', tortingentianes: 'tortincolgentianes', prariontracouet: 'tscd610prariontelemixt', siviezplanfou: 'siviez',
+  bambinoi: 'bambino1', bambinoii: 'bambino2', chottes: 'chottesmeinagrepponblanc', piguetgallandtelemixteplanardssavoleyres: 'tmxsavoleyres', tzoumazsavoleyres: 'tzoumaz', tapissiviez: 'thesiviezmagiccarpet' };
+const TYPE_OK = (off, lt) => { off = off.toLowerCase();
+  if (/chair/.test(off)) return lt === 'chair_lift'; if (/t[ée]l[ée]mixte/.test(off)) return lt === 'mixed_lift';
+  if (/magic carpet/.test(off)) return lt === 'magic_carpet'; if (/ski lift|pony/.test(off)) return /^(drag_lift|t-bar|j-bar|platter|rope_tow)$/.test(lt);
+  if (/cable car|aerial/.test(off)) return /^(gondola|cable_car)$/.test(lt); if (/funi/.test(off)) return lt === 'funicular'; return false; };
+const COLOR_OF = { novice: 'blue', easy: 'blue', intermediate: 'red', advanced: 'black', expert: 'black', freeride: 'yellow', extreme: 'yellow' };
+let ST = null, stByFid = new Map();
+const statusFresh = () => ST && Date.now() - Date.parse(ST.fetched) < 36 * 3600000;
+async function loadStatus() {
+  try { const r = await fetch('status/status.json', { cache: 'no-cache' }); if (!r.ok) throw 0; ST = await r.json(); store.set('status', ST); }
+  catch { ST = store.get('status', null); }
+  applyStatus();
+}
+function applyStatus() {
+  stByFid.clear();
+  if (!ST || !DB.byId.size) return;
+  const lifts = new Map(), runs = new Map(), add = (m, k, v) => (m.get(k) || m.set(k, []).get(k)).push(v);
+  for (const l of ST.lifts) { const k = normName(l.name); add(lifts, STATUS_ALIAS[k] || k, l); }
+  for (const s of ST.slopes) add(runs, normName(s.name) + '|' + s.diff.toLowerCase(), s);
+  for (const [fid, f] of DB.byId) {
+    const t = f.tags;
+    if (f.kind === 'lift') {
+      const c = (lifts.get(normName(t.name)) || []).filter(l => TYPE_OK(l.type, f.ltype));
+      if (c.length === 1 || (c.length > 1 && c.every(x => x.status === c[0].status))) stByFid.set(fid, c[0]);
+    } else if (f.kind === 'piste') {
+      const c = runs.get(normName(t['piste:name'] || t.name) + '|' + (COLOR_OF[t['piste:difficulty']] || '?')) || [];
+      if (c.length && c.every(x => x.status === c[0].status)) stByFid.set(fid, c[0]);
+    }
+  }
+  const closed = fid => statusFresh() && (stByFid.get(fid) || {}).status === 'closed' ? 1 : 0;
+  for (const ft of DB.features) ft.properties.closed = closed(ft.properties.fid);
+  whenStyle(() => { const src = map.getSource('osm'); if (src) src.setData({ type: 'FeatureCollection', features: DB.features }); });
+  G = null;   // navigation graph is rebuilt so it avoids closed lifts and runs
+}
+const isClosed = fid => statusFresh() && (stByFid.get(fid) || {}).status === 'closed';
+function statusHtml(fid) {
+  const s = stByFid.get(fid); if (!s || !ST) return '';
+  const when = ST.changed ? ST.changed.replace(/^(\d\d)\.(\d\d)\.\d{4} /, '$1.$2 ') : '';
+  const [cls, txt] = s.status === 'open' ? ['ok', 'Open'] : s.status === 'closed' ? ['bad', 'Closed'] : ['wait', 'In preparation'];
+  return `<div class="stat-row ${cls}"><span class="dot"></span><b>${txt}</b>${s.hours ? `<span>· Today ${esc(s.hours.replace('-', '–'))}</span>` : ''}
+    <small>${statusFresh() ? 'Official status' + (when ? ' at ' + esc(when) : '') : 'Old status – couldn’t update'}</small></div>`;
+}
+
+if (location.hostname === 'localhost') { window.stByFid = stByFid; window.showFeature = showFeature; }
 
 // ---- friends on the map ----
 const inRoster = id => !roster || !roster.members || !!roster.members[id];
@@ -1802,7 +1852,7 @@ map.once('load', () => {
 });
 setTimeout(() => { if (loadEl.textContent === 'Loading map…') status('', 0); }, 8000);
 (async () => {
-  loadData(false);
+  loadData(false); loadStatus();
   if (grp) { try { await setupKeys(); connect(); } catch (e) { console.error(e); } }
   if (grp && sharing) startGeo();
   else if (navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') startGeo(); }).catch(() => {});

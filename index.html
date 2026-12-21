@@ -161,6 +161,13 @@ details.more summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44
 /* toast */
 #load{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 76px);z-index:12;background:rgba(11,27,46,.92);color:#fff;border-radius:14px;padding:10px 16px;font-size:13.5px;font-weight:600;max-width:88vw;text-align:center;box-shadow:var(--shadow)}
 #load[hidden]{display:none}
+.stat-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:10px 12px;border-radius:14px;margin:4px 0 10px;font-size:14px;background:#f1f5f9}
+.stat-row .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.stat-row small{flex-basis:100%;color:var(--muted);font-size:11.5px;margin-left:16px}
+.stat-row.ok{background:#e9f9ef}.stat-row.ok .dot{background:#16a34a}
+.stat-row.wait{background:#fff6e5}.stat-row.wait .dot{background:#f59e0b}
+.stat-row.bad{background:#fdecec}.stat-row.bad .dot{background:#dc2626}
+
 #navBar{position:fixed;left:12px;right:12px;bottom:calc(var(--sb) + 84px);z-index:6;display:flex;align-items:center;gap:10px;border-radius:18px;padding:10px 10px 10px 14px;background:#0b1b2e;color:#fff;box-shadow:var(--shadow);max-width:520px;margin:0 auto}
 #navBar[hidden]{display:none}
 #navBar #navTxt{flex:1;font-size:14.5px;line-height:1.25;min-width:0}
@@ -234,6 +241,6 @@ details.more summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44
 <script src="maplibre-gl.js"></script>
 <script src="mqtt.min.js"></script>
 <script src="maplibre-contour.min.js"></script>
-<script src="app.js?v=29"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>
