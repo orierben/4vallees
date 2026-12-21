@@ -34,7 +34,7 @@ button{cursor:pointer}
 .maplibregl-ctrl-bottom-right{bottom:calc(var(--sb) + 84px)}
 .maplibregl-ctrl-bottom-left{bottom:calc(var(--sb) + 84px)}
 .maplibregl-ctrl-scale{border-color:#41536a;color:#41536a;background:rgba(255,255,255,.75)}
-.glass{background:var(--glass);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);box-shadow:var(--shadow);border:1px solid rgba(255,255,255,.6)}
+.glass{background:rgba(255,255,255,.95);box-shadow:var(--shadow);border:1px solid rgba(255,255,255,.6)}
 svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* top bar */
@@ -68,7 +68,7 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke
 @media(max-width:380px){#dock button{width:60px}}
 
 /* sheet */
-#sheet{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--glass-strong);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#fff;
   border-radius:24px 24px 0 0;box-shadow:0 -10px 40px rgba(9,30,66,.25);max-height:78vh;display:flex;flex-direction:column;
   transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);padding-bottom:var(--sb)}
 #sheet.open{transform:none}
@@ -161,6 +161,14 @@ details.more summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44
 /* toast */
 #load{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 76px);z-index:12;background:rgba(11,27,46,.92);color:#fff;border-radius:14px;padding:10px 16px;font-size:13.5px;font-weight:600;max-width:88vw;text-align:center;box-shadow:var(--shadow)}
 #load[hidden]{display:none}
+#speedo{position:fixed;left:12px;top:calc(var(--st) + 76px);z-index:5;border-radius:16px;padding:8px 12px 7px;min-width:78px;text-align:center;font-variant-numeric:tabular-nums}
+#speedo b{display:block;font-size:26px;line-height:1;font-weight:800;color:var(--ink);letter-spacing:-.5px}
+#speedo small{display:block;font-size:10.5px;font-weight:600;color:var(--muted);margin-top:3px}
+#speedo .top{color:var(--brand)}
+#speedo[hidden],#away[hidden]{display:none}
+#away{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 84px);z-index:6;display:flex;align-items:center;gap:10px;border-radius:16px;padding:8px 8px 8px 14px;font-size:13px;font-weight:600;color:var(--ink);max-width:92vw}
+#away button{border:0;border-radius:12px;background:var(--brand);color:#fff;font:inherit;font-weight:700;padding:8px 12px;white-space:nowrap}
+
 
 /* markers */
 .fm{display:flex;flex-direction:column;align-items:center;cursor:pointer}
@@ -203,6 +211,8 @@ details.more summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44
   <button id="btnStats"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>My day</button>
 </nav>
 
+<div id="speedo" class="glass" hidden aria-live="off"><b id="spNow">0</b><small>km/h · top <span class="top" id="spTop">0</span></small></div>
+<div id="away" class="glass" hidden><span id="awayTxt"></span><button id="awayBack">Go to the 4 Vallées</button></div>
 <div id="load">Loading map…</div>
 
 <div id="sheet" role="dialog" aria-modal="false" aria-labelledby="sheetTitle">
@@ -214,6 +224,6 @@ details.more summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44
 <script src="maplibre-gl.js"></script>
 <script src="mqtt.min.js"></script>
 <script src="maplibre-contour.min.js"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>

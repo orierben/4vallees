@@ -4,7 +4,7 @@
 const APP_CACHE = 'fv4-app-1';
 const TILE_CACHE = 'fv4-tiles-1';
 const TILE_HOSTS = ['fonts.gstatic.com', 'fonts.googleapis.com', 's3.amazonaws.com', 'tiles.openfreemap.org', 'tile.opentopomap.org', 'server.arcgisonline.com', 'tiles.opensnowmap.org'];
-const MAX_TILES = 9000;
+const MAX_TILES = 14000;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil((async () => {
@@ -20,7 +20,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin === self.location.origin) { e.respondWith(networkFirst(req)); return; }
   if (url.hostname === 'tiles.openfreemap.org' && url.pathname.endsWith('/planet')) { e.respondWith(networkFirst(req, TILE_CACHE)); return; }
-  if (isTile(url)) { e.respondWith(cacheFirst(req)); return; }
+  if (isTile(url)) { e.respondWith(cacheFirst(req, e)); return; }
 });
 
 async function networkFirst(req, name = APP_CACHE) {
@@ -37,12 +37,13 @@ async function networkFirst(req, name = APP_CACHE) {
 }
 
 let puts = 0;
-async function cacheFirst(req) {
+async function cacheFirst(req, ev) {
   const cache = await caches.open(TILE_CACHE);
   const hit = await cache.match(req);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok) { await cache.put(req, res.clone()); if (++puts % 200 === 0) trim(cache); }
+  // hand the tile to the map right away; save it in the background
+  if (res.ok) ev.waitUntil(cache.put(req, res.clone()).then(() => { if (++puts % 300 === 0) return trim(cache); }).catch(() => {}));
   return res;
 }
 async function trim(cache) {

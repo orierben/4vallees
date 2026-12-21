@@ -24,14 +24,14 @@ const COLORS = ['#e8432f','#1f6fe0','#12a150','#9b3fd1','#f08c00','#00a3b4','#d6
 // [name, subtitle, lon, lat, zoom, village used for Google searches]
 const PLACES = [
   ['Haute-Nendaz', 'Village · Tracouet gondola', 7.2912, 46.1798, 15, 'Haute-Nendaz'],
-  ['Tracouet', 'Top station · 2,200 m', 7.2833, 46.1618, 15, 'Nendaz'],
-  ['Plan du Fou', 'Top station · 2,430 m', 7.2940, 46.1403, 15, 'Nendaz'],
+  ['Tracouet', 'Top station', 7.2833, 46.1618, 15, 'Nendaz'],
+  ['Plan du Fou', 'Top station', 7.2940, 46.1403, 15, 'Nendaz'],
   ['Siviez', 'Base · Super-Nendaz', 7.3158, 46.1353, 15, 'Siviez'],
   ['Veysonnaz', 'Village · gondola', 7.3430, 46.1955, 15, 'Veysonnaz'],
-  ['Thyon 2000', 'Top of Veysonnaz gondola', 7.3661, 46.1803, 15, 'Thyon'],
-  ['Col des Gentianes', 'Cable car hub · 2,950 m', 7.3021, 46.0849, 14.6, 'Verbier'],
-  ['Mont-Fort', 'Summit station · 3,330 m', 7.3184, 46.0801, 14.6, 'Verbier'],
-  ['Mont Gelé', 'Cable car · 3,023 m', 7.2787, 46.0965, 14.6, 'Verbier'],
+  ['Thyon 2000', 'Resort', 7.3661, 46.1803, 15, 'Thyon'],
+  ['Col des Gentianes', 'Cable car hub', 7.3021, 46.0849, 14.6, 'Verbier'],
+  ['Mont-Fort', 'Summit station', 7.3184, 46.0801, 14.6, 'Verbier'],
+  ['Mont Gelé', 'Cable car top station', 7.2787, 46.0965, 14.6, 'Verbier'],
   ['Verbier · Médran', 'Village · Médran station', 7.2336, 46.0936, 15, 'Verbier'],
   ['La Tzoumaz', 'Village · gondola', 7.2331, 46.1448, 15, 'La Tzoumaz'],
   ['Bruson', 'Mayens de Bruson', 7.1964, 46.0604, 15, 'Bruson']
@@ -49,7 +49,6 @@ const DIFF = {
 };
 const DIFF_UNKNOWN = { name: 'Not rated', color: '#7a8796', ch: 'Grey' };
 
-// Typical line speeds (m/s) – only used to estimate a ride time when OpenStreetMap has none, and always labelled "est."
 const LIFT = {
   cable_car:   { name: 'Cable car', fr: 'Téléphérique', speed: 10, ex: 'One or two large cabins shuttle back and forth. You stand inside holding your skis or board; there is a timetable or a short wait for the next cabin.' },
   gondola:     { name: 'Gondola', fr: 'Télécabine', speed: 5, ex: 'Many small closed cabins (usually 4–10 people) that run continuously. Take your skis or board off, put them in the rack and sit down. Warm and comfortable in bad weather.' },
@@ -69,24 +68,9 @@ const PISTE_TYPE = { downhill: 'Ski run', nordic: 'Cross-country trail', skitour
 const GROOM = { classic: 'Groomed', skating: 'Groomed (skating)', 'classic+skating': 'Groomed', mogul: 'Moguls', backcountry: 'Not groomed', scooter: 'Lightly groomed' };
 const AMEN = { restaurant: 'Restaurant', cafe: 'Café', bar: 'Bar', pub: 'Pub', fast_food: 'Snack bar' };
 
-// Well-known mountain restaurants (facts from the official Nendaz / Switzerland Tourism listings).
-const OFFICIAL = [
-  [/tracouet/, { alt: 2200, phone: '+41 27 289 52 57', hours: 'Daily 08:45–16:30', text: 'At the top of the Tracouet gondola. Big sunny terrace, self-service and a kids’ playground.' }],
-  [/plan.?du.?fou/, { alt: 2430, phone: '+41 27 289 52 46', hours: 'Daily 08:45–16:15', text: 'At the top of the Plan du Fou gondola, with a 360° view over the Alps.' }],
-  [/combatseline/, { alt: 2200, text: 'At the top of the Combatseline chairlift – wide terrace and a kids’ menu.' }],
-  [/gentianes/, { alt: 2950, text: 'Between Verbier and Nendaz, on the way to Mont-Fort.' }],
-  [/igloo|igl[uo]/, { alt: 3330, text: 'The igloo bar at Mont-Fort, the highest in Europe.' }],
-  [/chottes/, { alt: 2210, text: 'Next to the Les Chottes lift (Veysonnaz / Thyon).' }],
-  [/carlsberg/, { text: 'On the Attelas slope (Verbier).' }],
-  [/caboulis/, { text: 'On the run down to Veysonnaz.' }],
-  [/mont.?rouge/, { alt: 2000, text: 'Thyon 2000, next to the lift to Veysonnaz. Huge sun deck over the Rhône valley.' }],
-  [/tipi/, { text: 'Halfway down the run from Plan du Fou to Siviez.' }],
-  [/t[eé]tine/, { text: 'Ski bar in Siviez.' }],
-  [/caroline/, { text: 'In Siviez, at the bottom of the slopes.' }],
-  [/hameau/, { text: 'Le Hameau de Tortin, at Tortin.' }],
-  [/bar du lac/, { text: 'Bar by the lake at Tracouet.' }],
-  [/magrapp/, {}], [/remointze/, {}], [/novelly/, {}], [/ice ?cube/, {}], [/buvette de la chaux|la chaux/, {}], [/chez dany/, {}], [/cabane de tortin/, {}]
-];
+// Well-known mountain restaurants (marked with a star). Details shown come from OpenStreetMap only.
+const OFFICIAL = [/tracouet/, /plan.?du.?fou/, /combatseline/, /gentianes/, /igloo/, /chottes/, /carlsberg/, /caboulis/, /mont.?rouge/, /tipi/, /t[eé]tine/, /caroline/, /hameau/, /bar du lac/,
+  /magrapp/, /remointze/, /novelly/, /ice ?cube/, /buvette de la chaux|la chaux/, /chez dany/, /cabane de tortin/].map(r => [r, {}]);
 const CUISINE = { regional: 'Local (Valais)', swiss: 'Swiss', french: 'French', italian: 'Italian', pizza: 'Pizza', burger: 'Burgers', international: 'International', fondue: 'Fondue', raclette: 'Raclette', cheese: 'Cheese', local: 'Local', steak_house: 'Steakhouse', grill: 'Grill', sandwich: 'Sandwiches', coffee_shop: 'Coffee', crepe: 'Crêpes', asian: 'Asian', thai: 'Thai', japanese: 'Japanese', sushi: 'Sushi', chinese: 'Chinese', indian: 'Indian', mexican: 'Mexican', kebab: 'Kebab', vegetarian: 'Vegetarian', fish: 'Fish', seafood: 'Seafood', ice_cream: 'Ice cream', bakery: 'Bakery' };
 // Neighbouring ski areas that fall inside the search box but are not part of the 4 Vallées
 const EXCLUDE = [[7.0, 46.10, 7.185, 46.30], [7.24, 46.0, 7.50, 46.055], [7.38, 46.0, 7.50, 46.11], [7.42, 46.215, 7.60, 46.30]];
@@ -191,9 +175,10 @@ try {
   if (window.mlcontour) {
     const demSource = new mlcontour.DemSource({ url: DEM_URL, encoding: 'terrarium', maxzoom: 13, worker: true, cacheSize: 120 });
     demSource.setupMaplibre(maplibregl);
-    contourUrl = demSource.contourProtocolUrl({ thresholds: { 11: [100, 500], 12: [50, 250], 13: [50, 250], 14: [20, 100], 15: [10, 50] }, contourLayer: 'contours', elevationKey: 'ele', levelKey: 'level' });
+    contourUrl = demSource.contourProtocolUrl({ thresholds: { 12: [50, 250], 13: [50, 250], 14: [20, 100], 15: [10, 50] }, contourLayer: 'contours', elevationKey: 'ele', levelKey: 'level' });
   }
 } catch (e) { console.warn('contours', e); }
+const TOUCH = matchMedia('(pointer: coarse)').matches;
 const FONT = ['Noto Sans Regular'], FONTB = ['Noto Sans Bold'];
 const wl = o => Object.assign(o, { metadata: { base: 'winter' }, layout: Object.assign({ visibility: 'visible' }, o.layout || {}) });
 const style = {
@@ -204,9 +189,9 @@ const style = {
     topo: { type: 'raster', tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png', 'https://b.tile.opentopomap.org/{z}/{x}/{y}.png', 'https://c.tile.opentopomap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 17, attribution: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)' },
     sat: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 18, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' },
     snowmap: { type: 'raster', tiles: ['https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 18, attribution: '© OpenSnowMap.org' },
-    dem: { type: 'raster-dem', tiles: [DEM_URL], tileSize: 256, maxzoom: 14, encoding: 'terrarium', attribution: 'Elevation: Mapzen Terrain Tiles (AWS Open Data)' },
-    demShade: { type: 'raster-dem', tiles: [DEM_URL], tileSize: 256, maxzoom: 14, encoding: 'terrarium' }
-  }, contourUrl ? { contours: { type: 'vector', tiles: [contourUrl], maxzoom: 15 } } : {}),
+    dem: { type: 'raster-dem', tiles: [DEM_URL], tileSize: 256, maxzoom: 13, encoding: 'terrarium', attribution: 'Elevation: Mapzen Terrain Tiles (AWS Open Data)' },
+    demShade: { type: 'raster-dem', tiles: [DEM_URL], tileSize: 256, maxzoom: 12, encoding: 'terrarium' }
+  }, contourUrl ? { contours: { type: 'vector', tiles: [contourUrl], maxzoom: 14 } } : {}),
   layers: [
     { id: 'bg', type: 'background', paint: { 'background-color': '#eef3f8' } },
     wl({ id: 'w-relief', type: 'color-relief', source: 'demShade', paint: { 'color-relief-opacity': 1, 'color-relief-color': ['interpolate', ['linear'], ['elevation'],
@@ -223,7 +208,7 @@ const style = {
     wl({ id: 'w-water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': '#5f9ad6' } }),
     wl({ id: 'w-river', type: 'line', source: 'omt', 'source-layer': 'waterway', minzoom: 11, paint: { 'line-color': '#5f9ad6', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 15, 2] } }),
     ...(contourUrl ? [
-      wl({ id: 'w-contour', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 11,
+      wl({ id: 'w-contour', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 12,
         paint: { 'line-color': '#5f7ea6', 'line-opacity': ['match', ['get', 'level'], 1, 0.4, 0.16], 'line-width': ['match', ['get', 'level'], 1, 0.9, 0.5] } }),
       wl({ id: 'w-contour-lbl', type: 'symbol', source: 'contours', 'source-layer': 'contours', minzoom: 13, filter: ['>', ['get', 'level'], 0],
         layout: { 'symbol-placement': 'line', 'text-field': ['number-format', ['get', 'ele'], {}], 'text-font': FONT, 'text-size': 10 },
@@ -232,7 +217,7 @@ const style = {
     wl({ id: 'w-road', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor']]],
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': ['match', ['get', 'class'], ['motorway', 'trunk'], '#93a0b4', '#b4bdca'], 'line-width': ['interpolate', ['linear'], ['zoom'], 9, ['match', ['get', 'class'], ['motorway', 'trunk'], 1.2, 0.3], 15, ['match', ['get', 'class'], ['motorway', 'trunk'], 4, 2]] } }),
-    wl({ id: 'w-bldg', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 14,
+    wl({ id: 'w-bldg', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: TOUCH ? 15 : 14,
       paint: { 'fill-extrusion-color': '#e2e6ed', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': 0.92 } }),
     { id: 'topo', type: 'raster', source: 'topo', metadata: { base: 'topo' }, layout: { visibility: 'none' }, paint: { 'raster-saturation': -0.25 } },
     { id: 'sat', type: 'raster', source: 'sat', metadata: { base: 'sat' }, layout: { visibility: 'none' }, paint: { 'raster-contrast': 0.08, 'raster-saturation': -0.05 } },
@@ -250,12 +235,11 @@ const style = {
 };
 
 const map = new maplibregl.Map({
-  container: 'map', style, ...START, maxPitch: 80, attributionControl: { compact: true },
-  pixelRatio: Math.min(window.devicePixelRatio || 1, 2), fadeDuration: 150,
+  container: 'map', style, ...START, maxPitch: 75, attributionControl: { compact: true },
+  pixelRatio: Math.min(window.devicePixelRatio || 1, TOUCH ? 1.5 : 2), fadeDuration: 0, minZoom: 2, renderWorldCopies: false,
   // We set the camera's target height ourselves (from the real elevation model). MapLibre's own
   // ground-clamping uses whatever terrain tile happens to be loaded and made fly-to targets miss.
-  centerClampedToGround: false,
-  maxBounds: [[BBOX.w - 0.25, BBOX.s - 0.18], [BBOX.e + 0.25, BBOX.n + 0.18]]
+  centerClampedToGround: false
 });
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 map.on('error', e => { if (e && e.error) console.warn('map', e.error.message || e.error); });
@@ -624,7 +608,7 @@ async function showFeature(fid) {
     highlight(segs);
     const line = f.area ? f.coords : chain(segs);
     const head = (d ? `<div class="pills"><span class="pill" style="background:${d.color}">${esc(d.ch)} · ${esc(d.name)}</span>${t['piste:ref'] || t.ref ? `<span class="pill soft">No. ${esc(t['piste:ref'] || t.ref)}</span>` : ''}${GROOM[t['piste:grooming']] ? `<span class="pill soft">${esc(GROOM[t['piste:grooming']])}</span>` : ''}${t['piste:lit'] === 'yes' ? '<span class="pill soft">Floodlit</span>' : ''}</div>` : `<div class="pills"><span class="pill soft">${esc(PISTE_TYPE[type] || type)}</span></div>`);
-    const note = d && (t['piste:difficulty'] === 'freeride' || t['piste:difficulty'] === 'extreme') ? '<div class="explain warn"><b>Itinéraire (yellow):</b> marked and avalanche-controlled, but not groomed or patrolled like a normal run. Only with experience and in good conditions.</div>' : '';
+    const note = d && (t['piste:difficulty'] === 'freeride' || t['piste:difficulty'] === 'extreme') ? '<div class="explain warn"><b>Yellow ski route (itinéraire):</b> not groomed. Check the resort’s piste map and today’s conditions before skiing it.</div>' : '';
     openSheet(name, head + `<div id="fstats">${statTiles([['Length', fmtM(lineLen(line))]])}<p class="note">Measuring the slope…</p></div>` + note + actions(line[Math.floor(line.length / 2)]), d ? 'Ski run · ' + (segs.length > 1 ? segs.length + ' connected sections' : 'one section') : '', 'feature');
     if (!f.area) {
       let p = await profileOf(line);
@@ -635,7 +619,7 @@ async function showFeature(fid) {
         ['Vertical', nf(p.drop) + ' m', `${nf(p.start)} → ${nf(p.end)} m`],
         ['Avg. slope', pct(p.avgG), deg(p.avgG)],
         ['Steepest', pct(p.maxG), deg(p.maxG) + ' · steepest 50 m']
-      ]) + profileSvg(p, d ? d.color : '#7b4bb3') + '<p class="note">Length is measured along the run’s centre line; slopes come from a 13 m elevation model and are smoothed, so a very short steep pitch can be steeper than shown.</p>'
+      ]) + profileSvg(p, d ? d.color : '#7b4bb3') + '<p class="note">Length is measured along the run’s centre line; slopes come from an elevation model and are smoothed, so a short steep pitch can be steeper than shown.</p>'
         : statTiles([['Length', fmtM(lineLen(line)), 'on the map']]) + '<p class="note">Elevation data unavailable right now (no connection?).</p>';
     }
   } else if (f.kind === 'lift') {
@@ -657,19 +641,19 @@ async function showFeature(fid) {
   } else if (f.kind === 'resto') {
     highlight([f.coords]);
     const ll = f.coords[0], off = f.off, site = t.website || t['contact:website'];
-    const phone = t.phone || t['contact:phone'] || (off && off.phone) || '';
+    const phone = t.phone || t['contact:phone'] || '';
     const cuisine = (t.cuisine || '').split(';').map(c => CUISINE[c.trim()] || c.trim().replace(/_/g, ' ')).filter(Boolean).join(', ');
     const head = `<div class="pills"><span class="pill" style="background:#ff5a3c">${esc(AMEN[t.amenity] || 'Restaurant')}</span>${off ? '<span class="pill" style="background:#f5b400;color:#3a2a00">★ Known mountain restaurant</span>' : ''}${!f.ski ? '<span class="pill soft">In the village</span>' : ''}</div>`;
-    openSheet(t.name || AMEN[t.amenity] || 'Restaurant', head + (off && off.text ? `<div class="explain">${esc(off.text)}</div>` : '') + `<div id="fstats"></div>` +
+    openSheet(t.name || AMEN[t.amenity] || 'Restaurant', head + `<div id="fstats"></div>` +
       kv([
         ['Cuisine', esc(cuisine)],
-        ['Hours', t.opening_hours ? esc(t.opening_hours) : off && off.hours ? esc(off.hours) + ' <span class="note">(tourist office)</span>' : ''],
+        ['Hours', t.opening_hours ? esc(t.opening_hours) + ' <span class="note">(OpenStreetMap)</span>' : ''],
         ['Phone', phone ? `<a href="tel:${esc(phone.replace(/\s/g, ''))}">${esc(phone)}</a>` : ''],
         ['Website', site ? `<a href="${esc(/^https?:/.test(site) ? site : 'https://' + site)}" target="_blank" rel="noopener">${esc(site.replace(/^https?:\/\//, '').slice(0, 40))}</a>` : ''],
         ['Terrace', t.outdoor_seating === 'yes' ? 'Yes' : '']
       ]) + actions(ll, t.name), nearestVillage(ll), 'feature');
-    const e = off && off.alt ? off.alt : await elevAt(ll);
-    if ($('fstats')) $('fstats').innerHTML = statTiles([['Altitude', e ? nf(e) + ' m' : ''], ['From you', myPos ? fmtM(dist([myPos.lon, myPos.lat], ll)) : '', myPos ? 'straight line' : '']]);
+    const e = await elevAt(ll);
+    if ($('fstats')) $('fstats').innerHTML = statTiles([['Altitude', e ? '≈ ' + nf(Math.round(e / 10) * 10) + ' m' : ''], ['From you', myPos ? fmtM(dist([myPos.lon, myPos.lat], ll)) : '', myPos ? 'straight line' : '']]);
   } else if (f.kind === 'station') {
     highlight([f.coords]);
     const ll = f.coords[0];
@@ -728,8 +712,9 @@ const liftGlyph = t => ({ cable_car: 'CC', gondola: 'G', mixed_lift: 'GM', chair
 // ---------- areas ----------
 $('btnPlaces').onclick = () => {
   if (sheetOpenFor('places')) return closeSheet();
-  openSheet('Jump to an area', PLACES.map(([n, sub, x, y, z]) => `<button class="row" data-fly="${x},${y},${z}"><span class="ico" style="background:linear-gradient(135deg,#1463ff,#00b3d6)"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M2 20 9 8l4 6 3-4 6 10z"/></svg></span><span class="grow"><b>${esc(n)}</b><div class="sub">${esc(sub)}</div></span></button>`).join('') +
+  openSheet('Jump to an area', PLACES.map(([n, sub, x, y, z]) => `<button class="row" data-fly="${x},${y},${z}"><span class="ico" style="background:linear-gradient(135deg,#1463ff,#00b3d6)"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M2 20 9 8l4 6 3-4 6 10z"/></svg></span><span class="grow"><b>${esc(n)}</b><div class="sub">${esc(sub)}<span data-alt="${x},${y}"></span></div></span></button>`).join('') +
     `<button class="row" id="allArea"><span class="ico" style="background:#0b1b2e">4V</span><span class="grow"><b>The whole 4 Vallées</b><div class="sub">Overview</div></span></button>`, '', 'places');
+  document.querySelectorAll('[data-alt]').forEach(async el => { const e = await elevAt(el.dataset.alt.split(',').map(Number)); if (e) el.textContent = ' · ≈ ' + nf(Math.round(e / 10) * 10) + ' m'; });
   $('allArea').onclick = async () => { closeSheet(); const e = is3d ? await groundAt(START.center) : null; map.flyTo(Object.assign({ ...START, pitch: is3d ? START.pitch : 0, duration: 1800 }, e != null ? { elevation: e } : {})); };
 };
 
@@ -739,11 +724,11 @@ $('btnLegend').onclick = () => {
   const d = ['easy', 'intermediate', 'advanced', 'freeride'].map(k => `<div class="row"><span class="sw" style="background:${DIFF[k].color};height:8px"></span><span class="grow"><b>${DIFF[k].ch}</b> · ${esc(DIFF[k].name)}</span></div>`).join('');
   const l = ['cable_car', 'gondola', 'chair_lift', 'mixed_lift', 'drag_lift', 't-bar', 'platter'].map(k => `<div class="row" style="align-items:flex-start"><span class="ico" style="background:#0b1b2e">${liftGlyph(k)}</span><span class="grow"><b>${esc(LIFT[k].name)}</b> <span class="sub">${esc(LIFT[k].fr)}</span><div class="sub">${esc(LIFT[k].ex)}</div></span></div>`).join('');
   openSheet('Guide', `<h3>Run colours in Switzerland</h3>${d}
-  <p class="note">Swiss resorts have no green runs – blue is the easiest.</p>
+  <p class="note">Swiss runs are blue, red and black – blue is the easiest. Yellow routes are not groomed.</p>
   <h3>Lift types</h3>${l}
   <h3>On the map</h3>
   <div class="row"><span class="ico" style="background:#ff5a3c">🍴</span><span class="grow">Restaurant, café or bar on the mountain – tap for details</span></div>
-  <div class="row"><span class="ico" style="background:#ff5a3c;box-shadow:0 0 0 3px #f5b400">★</span><span class="grow">Known mountain restaurant, with checked details</span></div>
+  <div class="row"><span class="ico" style="background:#ff5a3c;box-shadow:0 0 0 3px #f5b400">★</span><span class="grow">Well-known mountain restaurant</span></div>
   <div class="row"><span class="av" style="background:#1463ff">•</span><span class="grow">You</span></div>
   <div class="row"><span class="av emo" style="border-color:#12a150">🐧</span><span class="grow">A friend – tap to see where they are and when they were last seen</span></div>
   <h3>Gestures</h3>
@@ -773,7 +758,7 @@ $('btnLayers').onclick = () => {
   openSheet('Map', `<div class="basecards" id="baseSel">${cards.map(([k, v, g]) => `<button data-base="${k}" class="${layerPrefs.base === k ? 'sel' : ''}"><i style="background:${g}"></i><span>${v}</span></button>`).join('')}</div>` +
     tg('tResto', 'Mountain restaurants', layerPrefs.resto) + tg('tAllResto', 'Village restaurants too', layerPrefs.allResto) +
     tg('tOther', 'Touring, cross-country & sledging', layerPrefs.other) + tg('tSnow', 'Backup run layer', layerPrefs.snow, 'OpenSnowMap') +
-    `<h3>Use without signal</h3><p class="note">Saves the map, terrain and labels of the whole 4 Vallées on this phone (about 50–80 MB). Do it once on Wi-Fi before the trip.${store.get('offlineAt', 0) ? ' Last saved: ' + new Date(store.get('offlineAt', 0)).toLocaleDateString('en-GB') + '.' : ''}</p>
+    `<h3>Use without signal</h3><p class="note">Saves the map, terrain and labels of the whole 4 Vallées on this phone (about 80 MB). Do it once on Wi-Fi before the trip.${store.get('offlineAt', 0) ? ' Last saved: ' + new Date(store.get('offlineAt', 0)).toLocaleDateString('en-GB') + '.' : ''}</p>
     <div class="btns"><button class="btn brand" id="dlOff">${offlineBusy ? 'Saving map…' : 'Save map for offline use'}</button></div>
     <div class="btns"><button class="btn alt" id="reData">Refresh run & lift data</button></div>
     <p class="note">Runs, lifts and restaurants: OpenStreetMap${dataStamp ? ', updated ' + esc(new Date(dataStamp).toLocaleDateString('en-GB')) : ''}. Saved on the phone, so they show even without signal.</p>`, 'Style, layers and offline', 'layers');
@@ -800,7 +785,7 @@ async function downloadOffline(btn) {
   offlineBusy = true;
   const fill = (tpl, [z, x, y]) => tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y);
   const urls = [];
-  for (let z = 9; z <= 14; z++) for (const t of tilesFor(z)) urls.push(fill(DEM_URL, t));
+  for (let z = 9; z <= 13; z++) for (const t of tilesFor(z)) urls.push(fill(DEM_URL, t));
   try { const tj = await (await fetch('https://tiles.openfreemap.org/planet')).json(); for (let z = 9; z <= 14; z++) for (const t of tilesFor(z)) urls.push(fill(tj.tiles[0], t)); } catch (e) { console.warn('tilejson', e); }
   const own = [location.pathname, 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maplibre-gl.css', ...[...document.scripts].map(x => x.src).filter(Boolean)];
   for (const u of own) urls.push(new URL(u, location.href).href);
@@ -860,8 +845,31 @@ async function showMe() {
     '<p class="note">Measured only while the app is open on screen; resets every day. Friends in your group can see your stats.</p>' + (myPos ? actions([myPos.lon, myPos.lat]) : ''), 'Today · ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }), 'me');
 }
 $('btnStats').onclick = showMe;
+// live speedometer
+let spdPrev = null, spdShown = 0;
+function updateSpeed(c) {
+  const t = Date.now(), ll = [c.longitude, c.latitude];
+  let v = c.speed != null && c.speed >= 0 ? c.speed * 3.6 : null;
+  if (v == null && spdPrev && c.accuracy <= 25) { const dt = (t - spdPrev.t) / 1000; if (dt > 0.8) v = dist(spdPrev.ll, ll) / dt * 3.6; }
+  if (c.accuracy <= 25 || !spdPrev) spdPrev = { ll, t };
+  $('speedo').hidden = false; $('spTop').textContent = stats.max || 0;
+  if (v == null || v > 130) return;
+  spdShown = v < 3 ? 0 : spdShown ? spdShown * 0.35 + v * 0.65 : v;   // light smoothing, 0 when standing
+  $('spNow').textContent = Math.round(spdShown); $('spTop').textContent = stats.max || 0;
+  $('speedo').hidden = false;
+}
+// far from the ski area (e.g. testing at home)
+const inArea = ll => ll[0] > BBOX.w - 0.1 && ll[0] < BBOX.e + 0.1 && ll[1] > BBOX.s - 0.1 && ll[1] < BBOX.n + 0.1;
+let awayShown = null;
+function updateAway(ll) {
+  const away = !inArea(ll);
+  if (away === awayShown) { if (away) $('awayTxt').textContent = `You’re ${fmtM(dist(ll, START.center))} from the 4 Vallées`; return; }
+  awayShown = away; $('away').hidden = !away;
+  if (away) $('awayTxt').textContent = `You’re ${fmtM(dist(ll, START.center))} from the 4 Vallées`;
+}
+$('awayBack').onclick = async () => { follow = false; $('btnMe').classList.remove('on'); const e = is3d ? await groundAt(START.center) : null; map.flyTo(Object.assign({ ...START, pitch: is3d ? START.pitch : 0, duration: 2200 }, e != null ? { elevation: e } : {})); };
 function onPos(p) {
-  trackStats(p.coords);
+  trackStats(p.coords); updateSpeed(p.coords); updateAway([p.coords.longitude, p.coords.latitude]);
   const first = !myPos;
   myPos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, alt: p.coords.altitude, spd: p.coords.speed, t: Date.now() };
   if (!meMarker) {
@@ -871,8 +879,13 @@ function onPos(p) {
     meMarker = new maplibregl.Marker({ element: el, anchor: 'top' }).setLngLat([myPos.lon, myPos.lat]).addTo(map);
     styleMe();
   } else meMarker.setLngLat([myPos.lon, myPos.lat]);
-  if ((first && $('btnMe').dataset.want) || follow) flyTo([myPos.lon, myPos.lat], Math.max(map.getZoom(), 14.5));
+  if (first && $('btnMe').dataset.want) flyTo([myPos.lon, myPos.lat], Math.max(map.getZoom(), 14.5));
+  else if (follow && !map.isMoving()) followTo([myPos.lon, myPos.lat]);
   maybePublish();
+}
+async function followTo(ll) {   // gentle pan instead of a full fly-to on every GPS update
+  const e = is3d ? await groundAt(ll) : null;
+  map.easeTo(Object.assign({ center: ll, duration: 900, easing: t => t }, e != null ? { elevation: e } : {}));
 }
 function styleMe() {
   if (!meMarker) return;
