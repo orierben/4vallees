@@ -111,6 +111,146 @@ function ago(t) {
 }
 function elev(ll) { try { const e = map.queryTerrainElevation(ll); return e == null ? null : e / EXAG; } catch { return null; } }
 const nearestVillage = ll => { let best = PLACES[0], bd = Infinity; for (const p of PLACES) { const d = dist(ll, [p[2], p[3]]); if (d < bd) { bd = d; best = p; } } return best[5]; };
+// ---------- avalanche danger (official SLF bulletin, CC BY 4.0) ----------
+// The whole 4 Vallées lies in SLF warning region CH-4115 "Martigny - Verbier" (checked point by point:
+// Haute-Nendaz, Tracouet, Siviez, Tortin, Mont-Fort, Veysonnaz, Thyon 2000, Verbier, Attelas, La Tzoumaz, Bruson).
+const AVA_REGION = 'CH-4115';
+const AVA_LEVEL = { low: [1, 'Low', '#c8e66b', '#1a2e05'], moderate: [2, 'Moderate', '#ffe600', '#3a2f00'], considerable: [3, 'Considerable', '#ff9a1f', '#3a1a00'], high: [4, 'High', '#ef2b2b', '#fff'], very_high: [5, 'Very high', '#7f0000', '#fff'] };
+const AVA_PROBLEM = { new_snow: 'New snow', wind_slab: 'Wind-drifted snow', persistent_weak_layers: 'Old snow (weak layers)', wet_snow: 'Wet snow', gliding_snow: 'Gliding snow', favourable_situation: 'Favourable situation', no_distinct_avalanche_problem: 'No distinct problem' };
+let ava = store.get('ava', null);
+async function loadAva(force) {
+  if (!force && ava && Date.now() - ava.t < 90 * 60e3) return ava;
+  try {
+    const r = await fetch('https://aws.slf.ch/api/bulletin/caaml/en/json', { cache: 'no-cache' }); if (!r.ok) throw 0;
+    const j = await r.json(), b = (j.bulletins || []).find(x => (x.regions || []).some(g => g.regionID === AVA_REGION)); if (!b) throw 0;
+    ava = { t: Date.now(), region: (b.regions.find(g => g.regionID === AVA_REGION) || {}).name || 'Martigny - Verbier',
+      dr: (b.dangerRatings || []).map(d => ({ v: d.mainValue, p: d.validTimePeriod || 'all_day', sub: ((d.customData || {}).CH || {}).subdivision || '' })),
+      probs: (b.avalancheProblems || []).map(p => ({ type: p.problemType, el: p.elevation || {}, asp: p.aspects || [], p: p.validTimePeriod || 'all_day' })),
+      tend: (b.tendency || []).map(x => x.comment).filter(Boolean).join(' '), from: (b.validTime || {}).startTime, to: (b.validTime || {}).endTime, next: b.nextUpdate, pub: b.publicationTime };
+    store.set('ava', ava);
+  } catch { /* keep the last saved bulletin */ }
+  return ava;
+}
+function avaWorst(a) {   // highest level for the day, with its +/- and the time of day it applies to
+  let best = null;
+  for (const d of a.dr) { const L = AVA_LEVEL[d.v]; if (L && (!best || L[0] > AVA_LEVEL[best.v][0])) best = d; }
+  return best;
+}
+const avaValid = a => a && a.to && Date.now() < Date.parse(a.to);
+function avaBadge(a) {
+  const w = a && avaWorst(a); if (!w) return '';
+  const L = AVA_LEVEL[w.v], sub = w.sub === 'plus' ? '+' : w.sub === 'minus' ? '−' : '';
+  return `<span class="ava-lvl" style="background:${L[2]};color:${L[3]}">${L[0]}${sub}</span>`;
+}
+function avaHtml() {
+  const a = ava;
+  if (!a) return `<div id="avaBox"><h3>Avalanche danger</h3><p class="note">Loading the official bulletin…</p></div>`;
+  const w = avaWorst(a), L = w ? AVA_LEVEL[w.v] : null, old = !avaValid(a);
+  const when = d => new Date(d).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  const asp = list => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].filter(x => list.includes(x)).join(' ');
+  const elev = e => e.lowerBound && e.upperBound ? `${e.lowerBound}–${e.upperBound} m` : e.lowerBound ? `above ${e.lowerBound === 'treeline' ? 'the tree line' : e.lowerBound + ' m'}` : e.upperBound ? `below ${e.upperBound === 'treeline' ? 'the tree line' : e.upperBound + ' m'}` : 'all elevations';
+  const split = a.dr.length > 1 && a.dr.some(d => d.p !== 'all_day') ? a.dr.map(d => `${d.p === 'earlier' ? 'Morning' : d.p === 'later' ? 'Afternoon' : 'All day'}: ${AVA_LEVEL[d.v] ? AVA_LEVEL[d.v][0] + ' ' + AVA_LEVEL[d.v][1] : d.v}`).join(' · ') : '';
+  return `<div id="avaBox"><h3>Avalanche danger · off-piste</h3>
+    ${L ? `<div class="ava${old ? ' old' : ''}">${avaBadge(a)}<div class="grow"><b>${L[1]}${w.sub === 'plus' ? ' – upper range' : w.sub === 'minus' ? ' – lower range' : ''}</b><div class="sub">${esc(a.region)} · ${old ? 'old bulletin – no newer one saved' : 'valid until ' + when(a.to)}</div></div></div>` : ''}
+    ${split ? `<p class="note" style="margin:4px 0">${esc(split)}</p>` : ''}
+    ${a.probs.length ? a.probs.map(p => `<div class="row"><span class="grow"><b>${esc(AVA_PROBLEM[p.type] || p.type)}</b><div class="sub">${esc(elev(p.el))}${p.asp.length && p.asp.length < 8 ? ' · slopes facing ' + esc(asp(p.asp)) : ''}</div></span></div>`).join('') : ''}
+    ${a.tend ? `<p class="note">${esc(a.tend)}</p>` : ''}
+    <p class="note">Open, marked runs are protected by the resort. The level matters off-piste and on yellow itinéraires (ski routes that are marked but not prepared or patrolled).</p>
+    <p class="note">Avalanche bulletin: <a href="https://www.slf.ch/en/" target="_blank" rel="noopener">WSL Institute for Snow and Avalanche Research SLF</a>${a.next ? ' · next update ' + when(a.next) : ''}.</p></div>`;
+}
+async function refreshAvaBox() { const had = ava && ava.t; await loadAva(); if ($('avaBox') && (!had || ava && ava.t !== had || !$('avaBox').querySelector('.ava'))) $('avaBox').outerHTML = avaHtml(); }
+
+// ---------- webcams (official pages on valais.ch – opened, not copied) ----------
+const WEBCAMS = [
+  ['Nendaz', [['Mont-Fort', 'https://www.valais.ch/fr/lieux/nendaz-region/nendaz/webcams/mont-fort'], ['Col des Gentianes', 'https://www.valais.ch/fr/lieux/nendaz-region/nendaz/webcams/col-des-gentianes'], ['Tracouet', 'https://www.valais.ch/fr/lieux/nendaz-region/nendaz/webcams/tracouet-arrivee'], ['Combatseline', 'https://www.valais.ch/fr/lieux/nendaz-region/nendaz/webcams/combatseline'], ['Greppon Blanc', 'https://www.valais.ch/fr/lieux/nendaz-region/nendaz/webcams/greppon-blanc']]],
+  ['Veysonnaz · Thyon', [['Top of the Piste de l’Ours', 'https://www.valais.ch/fr/lieux/thyon-region/thyon/webcams/sommet-de-la-piste-de-lours-veysonnaz'], ['Veysonnaz', 'https://www.valais.ch/en/destinations/veysonnaz-region/veysonnaz/webcams']]],
+  ['Verbier · Bruson', [['Les Attelas', 'https://www.valais.ch/en/destinations/verbier-val-de-bagnes/verbier/webcams/les-attelas'], ['Le Carrefour', 'https://www.valais.ch/en/destinations/verbier-val-de-bagnes/verbier/webcams/le-carrefour'], ['Savoleyres', 'https://www.valais.ch/en/destinations/verbier-val-de-bagnes/le-chable/webcams/savoleyres'], ['Bruson La Pasay', 'https://www.valais.ch/en/destinations/verbier-val-de-bagnes/volleges/webcams/bruson-la-pasay']]]
+];
+const webcamHtml = () => `<h3>Webcams</h3>` + WEBCAMS.map(([area, cams]) => `<div class="cams"><small>${esc(area)}</small><div class="chips">${cams.map(([n, u]) => `<a class="chip" href="${u}" target="_blank" rel="noopener">📷 ${esc(n)}</a>`).join('')}</div></div>`).join('') + '<p class="note">Live pictures on the official Valais tourism site (valais.ch).</p>';
+
+// ---------- quick status for the group ----------
+const STATUSES = { ski: ['⛷️', 'Skiing'], lunch: ['🍽️', 'Having lunch'], coffee: ['☕', 'Coffee break'], lift: ['⏳', 'Waiting at the lift'], bottom: ['📍', 'Waiting at the bottom'], where: ['🧭', 'Where is everyone?'], done: ['🏠', 'Done for today'] };
+const STATUS_TTL = 3 * 3600e3;
+let myStat = store.get('myStat', null);
+function myStatus() { return myStat && Date.now() - myStat.t < STATUS_TTL ? { k: myStat.k, t: myStat.t } : null; }
+function okStatus(s) { return s && STATUSES[s.k] && typeof s.t === 'number' && Date.now() - s.t < STATUS_TTL ? { k: s.k, t: s.t } : null; }
+const statusText = s => s && STATUSES[s.k] ? STATUSES[s.k][0] + ' ' + STATUSES[s.k][1] : '';
+const statusSection = () => !approved() ? '' : `<h3>Tell the group</h3><div class="chips" id="statSel">${Object.entries(STATUSES).map(([k, [i, t]]) => `<button class="chip${myStatus() && myStatus().k === k ? ' sel' : ''}" data-st="${k}">${i} ${t}</button>`).join('')}</div>
+  <p class="note" style="margin-top:4px">Shows under your name on everyone’s map for 3 hours${myStatus() ? ' · tap it again to clear' : ''}.</p>`;
+function bindStatus() {
+  const el = $('statSel'); if (!el) return;
+  el.onclick = e => {
+    const b = e.target.closest('[data-st]'); if (!b) return;
+    myStat = myStatus() && myStatus().k === b.dataset.st ? null : { k: b.dataset.st, t: Date.now() }; store.set('myStat', myStat);
+    el.querySelectorAll('[data-st]').forEach(x => x.classList.toggle('sel', !!myStat && x.dataset.st === myStat.k));
+    if (myPos && sharing) publishLoc(true); else if (!sharing) status('Turn on “Share my location” so friends see it', 3500);
+    status(myStat ? 'Sent: ' + statusText(myStat) : 'Status cleared', 2500); buzz(15);
+  };
+}
+
+// ---------- "Let's meet" straight from the Friends screen ----------
+function meetFromFriends() {
+  const restos = [...DB.byId.values()].filter(f => f.kind === 'resto' && f.tags.name && inArea(f.coords[0])).sort((a, b) => a.tags.name.localeCompare(b.tags.name));
+  const opts = [];
+  if (myPos) opts.push(['📍 Where I am now', [myPos.lon, myPos.lat], nearestNamed([myPos.lon, myPos.lat]) ? 'near ' + nearestNamed([myPos.lon, myPos.lat]) : 'my position']);
+  if (pin) { const ll = pin.getLngLat().toArray(); opts.push(['📌 My dropped pin', ll, nearestNamed(ll) ? 'the pin near ' + nearestNamed(ll) : 'the pin']); }
+  openSheet('Let’s meet – where?', `${opts.map((o, i) => `<button class="row" data-mopt="${i}"><span class="grow"><b>${o[0]}</b></span><span class="chev">›</span></button>`).join('')}
+    <h3>At a restaurant</h3><div class="search"><input class="t" id="mq" type="search" placeholder="Restaurant…" autocomplete="off"></div><div id="mres"></div>
+    <p class="note">Or long-press anywhere on the map to drop a pin, then tap “👋 Let’s meet”.</p>`, '', 'meetwhere');
+  setBack(groupSheet);
+  const draw = () => { const q = norm($('mq').value.trim()); $('mres').innerHTML = restos.filter(f => !q || norm(f.tags.name).includes(q)).slice(0, 40).map(f => `<button class="row" data-mres="${f.coords[0][0]},${f.coords[0][1]}" data-n="${esc(f.tags.name)}"><span class="grow"><b>${esc(f.tags.name)}</b><div class="sub">${esc(nearestNamed(f.coords[0]) || '')}</div></span></button>`).join('') || '<p class="note">No match</p>'; };
+  $('mq').oninput = draw; draw();
+  $('sheetBody').onclick = e => {
+    const o = e.target.closest('[data-mopt]'); if (o) { const [, ll, name] = opts[+o.dataset.mopt]; pickMeetTime(ll, name); setBack(meetFromFriends); return; }
+    const r = e.target.closest('[data-mres]'); if (r) { pickMeetTime(r.dataset.mres.split(',').map(Number), r.dataset.n); setBack(meetFromFriends); }
+  };
+}
+
+// ---------- whole trip (all days in this phone) ----------
+function tripStats() {
+  const days = savedDays().map(d => ({ d, st: d === todayKey() ? stats : (store.get('stats_' + d, null) || {}) })).filter(x => x.st && (x.st.dist > 200 || x.st.desc > 50));
+  const sum = days.reduce((a, x) => ({ desc: a.desc + (x.st.desc || 0), dist: a.dist + (x.st.dist || 0), max: Math.max(a.max, x.st.max || 0), top: Math.max(a.top, x.st.top || 0) }), { desc: 0, dist: 0, max: 0, top: 0 });
+  return { days, sum };
+}
+function tripSection() {
+  const { days, sum } = tripStats(); if (days.length < 2) return '';
+  return `<h3>Whole trip · ${days.length} days</h3>` + statTiles([['Vertical down', nf(Math.round(sum.desc)) + ' m'], ['Distance', (sum.dist / 1000).toFixed(1) + ' km'], ['Top speed', sum.max + ' km/h'], ['Highest point', sum.top ? nf(sum.top) + ' m' : '—']]) +
+    `<div class="btns"><button class="btn alt" id="bShareTrip">📤 Share my trip</button></div>`;
+}
+function bindTrip() { if ($('bShareTrip')) $('bShareTrip').onclick = () => shareDay($('bShareTrip'), true); }
+
+// ---------- "blue runs only" view ----------
+let blueOnly = store.get('blueOnly', false);
+function applyBlueOnly() {
+  whenStyle(() => {
+    if (!map.getLayer('piste')) return;
+    const hard = ['!', ['in', ['get', 'diff'], ['literal', ['novice', 'easy', '']]]];
+    const closed = ['==', ['get', 'closed'], 1];
+    map.setPaintProperty('piste', 'line-opacity', blueOnly ? ['case', closed, 0.2, hard, 0.15, 1] : ['case', closed, 0.28, 1]);
+    map.setPaintProperty('piste-glow', 'line-opacity', blueOnly ? ['case', closed, 0, hard, 0, 0.3] : ['case', closed, 0, 0.3]);
+    map.setPaintProperty('piste-casing', 'line-opacity', blueOnly ? ['case', hard, 0.25, 0.9] : 0.9);
+  });
+}
+
+// ---------- links between areas (from the official status list) ----------
+const isLink = x => /connection/i.test(x.diff || '');
+function linksHtml() {
+  if (!ST || !ST.slopes) return '';
+  const L = ST.slopes.filter(isLink); if (!L.length) return '';
+  const open = L.filter(x => x.status !== 'closed').length;
+  return `<h3>Links between areas · ${open} of ${L.length} open</h3>` + L.map(x => `<div class="row"><span class="dotst ${x.status === 'closed' ? 'bad' : 'ok'}"></span><span class="grow"><b>${esc(x.name.replace(/\s+-\s+/g, ' → ').replace(/^([A-Z][a-zé]+)-(?=[A-Z])/, '$1 → ').replace(/\((par|via) /i, '(via ').replace(/ par /i, ' via ').replace(/plan du fou/i, 'Plan du Fou').replace(/Greppon blanc/i, 'Greppon Blanc'))}</b><div class="sub">${x.status === 'closed' ? 'Closed today' : 'Open today'}</div></span></div>`).join('') +
+    `<p class="note" style="margin-top:4px">A link is a whole chain of runs and lifts between two areas – if it’s closed you can’t ski from one area to the other that way.</p>`;
+}
+
+// ---------- iPhone: add to the Home Screen first ----------
+function a2hsBar() {
+  if (!isIOS || isStandalone || store.get('a2hsDone', false) || grp) return;
+  const el = document.createElement('div'); el.id = 'a2hs'; el.className = 'glass';
+  el.innerHTML = '<span class="grow"><b>Add the app to your Home Screen</b><br><small>Share <span class="shareico">⬆︎</span> → “Add to Home Screen”, then open it from there – it keeps your group and works full-screen.</small></span><button aria-label="Close">✕</button>';
+  el.querySelector('button').onclick = () => { store.set('a2hsDone', true); el.remove(); };
+  document.body.appendChild(el);
+}
+setTimeout(a2hsBar, 2500);
 
 // ---------- elevation model (decoded directly from the terrain tiles, independent of what is on screen) ----------
 const DEM_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
@@ -388,7 +528,7 @@ function toFeatures(els) {
       const type = t['piste:type'], d = DIFF[t['piste:difficulty']] || DIFF_UNKNOWN;
       const isArea = closed && (t.area === 'yes' || type === 'snow_park' || type === 'playground');
       out.push({ type: 'Feature', id: out.length, geometry: isArea ? { type: 'Polygon', coordinates: [c] } : { type: 'LineString', coordinates: c },
-        properties: { fid: 'w' + el.id, kind: 'piste', ptype: type, down: type === 'downhill' ? 1 : 0, color: type === 'downhill' ? d.color : '#7b4bb3',
+        properties: { fid: 'w' + el.id, kind: 'piste', ptype: type, diff: t['piste:difficulty'] || '', down: type === 'downhill' ? 1 : 0, color: type === 'downhill' ? d.color : '#7b4bb3',
           label: t['piste:name'] || t.name || '', ref: t['piste:ref'] || t.ref || '', area: isArea ? 1 : 0 } });
       DB.byId.set('w' + el.id, { kind: 'piste', tags: t, coords: c, area: isArea });
       continue;
@@ -493,7 +633,7 @@ function applyData(els) {
         'icon-size': ['interpolate', ['linear'], ['zoom'], 11.5, 0.62, 15, 1], 'icon-allow-overlap': true,
         'text-field': ['step', ['zoom'], '', 14, ['get', 'label']], 'text-font': F, 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 1.25], 'text-optional': true },
       paint: { 'text-color': '#b4321b', 'text-halo-color': '#fff', 'text-halo-width': 1.6 } });
-    applyLayerPrefs();
+    applyLayerPrefs(); applyBlueOnly();
   });
 }
 
@@ -835,7 +975,7 @@ $('btnLayers').onclick = () => {
   const cards = [['winter', 'Winter', 'linear-gradient(160deg,#ffffff,#c8d8ee 55%,#5f7ea6)'], ['sat', 'Satellite', 'linear-gradient(160deg,#6b7f5d,#3c4a36 50%,#d9dde3)'], ['topo', 'Topo', 'linear-gradient(160deg,#f4f1e6,#d9e5c9 55%,#a7b98f)']];
   openSheet('Map', `<div class="basecards" id="baseSel">${cards.map(([k, v, g]) => `<button data-base="${k}" class="${layerPrefs.base === k ? 'sel' : ''}"><i style="background:${g}"></i><span>${v}</span></button>`).join('')}</div>` +
     tg('tResto', 'Mountain restaurants', layerPrefs.resto) + tg('tAllResto', 'Village restaurants too', layerPrefs.allResto) +
-    tg('tOther', 'Touring, cross-country & sledging', layerPrefs.other) +
+    tg('tBlue', 'Blue runs only', blueOnly, 'Fades red and black runs') + tg('tOther', 'Touring, cross-country & sledging', layerPrefs.other) +
     `<h3>Use without signal</h3><p class="note">Saves the map, terrain and labels of the whole 4 Vallées on this phone (about 80 MB). Do it once on Wi-Fi before the trip.${store.get('offlineAt', 0) ? ' Last saved: ' + new Date(store.get('offlineAt', 0)).toLocaleDateString('en-GB') + '.' : ''}</p>
     <div class="btns"><button class="btn brand" id="dlOff">${offlineBusy ? 'Saving map…' : 'Save map for offline use'}</button></div>
     <div class="btns"><button class="btn alt" id="reData">Refresh run & lift data</button></div>
@@ -843,6 +983,7 @@ $('btnLayers').onclick = () => {
   $('baseSel').onclick = e => { const b = e.target.closest('[data-base]'); if (!b) return; layerPrefs.base = b.dataset.base; store.set('layers', layerPrefs); for (const x of $('baseSel').children) x.classList.toggle('sel', x === b); applyLayerPrefs(); };
   const bind = (id, k) => $(id).onchange = e => { layerPrefs[k] = e.target.checked; store.set('layers', layerPrefs); applyLayerPrefs(); };
   bind('tResto', 'resto'); bind('tAllResto', 'allResto'); bind('tOther', 'other');
+  $('tBlue').onchange = e => { blueOnly = e.target.checked; store.set('blueOnly', blueOnly); applyBlueOnly(); };
   $('reData').onclick = () => { closeSheet(); loadData(true); };
   $('dlOff').onclick = () => downloadOffline($('dlOff'));
 };
@@ -921,8 +1062,8 @@ async function showMe() {
     ['Distance', stats.dist ? (stats.dist / 1000).toFixed(1) + ' km' : '—'],
     ['Highest point', stats.top ? nf(stats.top) + ' m' : '—']
   ]) + (myPos ? kv([['Altitude now', here ? '≈ ' + nf(here) + ' m' : ''], ['GPS accuracy', '± ' + Math.round(myPos.acc || 0) + ' m']]) : '<div class="explain">Turn on location (the target button) to start measuring your day.</div>') +
-    trackSection() + sportSection() + homeSection() + '<p class="note">Measured only while the app is open on screen; resets every day. Friends in your group can see your stats, but not your route.</p>' + (myPos ? actions([myPos.lon, myPos.lat]) : ''), 'Today · ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }), 'me');
-  bindTrackSection(); bindHome(); bindSportSeg('mySport', () => { closeSheet(); showMe(); });
+    trackSection() + tripSection() + sportSection() + homeSection() + '<p class="note">Measured only while the app is open on screen; resets every day. Friends in your group can see your stats, but not your route.</p>' + (myPos ? actions([myPos.lon, myPos.lat]) : ''), 'Today · ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }), 'me');
+  bindTrackSection(); bindTrip(); bindHome(); bindSportSeg('mySport', () => { closeSheet(); showMe(); });
 }
 function showPastDay() {
   const st = store.get('stats_' + viewDay, {}) || {};
@@ -1119,7 +1260,7 @@ async function onMessage(t, payload) {
     const old = friends.get(id);
     if (old && old.t >= m.t) return;
     if (Date.now() - m.t > GONE_HOURS * 3600e3) return;
-    const f = Object.assign(old || {}, { id, name: okName(m.name), emoji: okEmoji(m.emoji) ? m.emoji : '', color: okColor(m.color), sport: typeof okSport === 'function' ? okSport(m.sport) : '', lat: m.lat, lon: m.lon, alt: m.alt, acc: m.acc, t: m.t, spd: m.spd,
+    const f = Object.assign(old || {}, { id, name: okName(m.name), emoji: okEmoji(m.emoji) ? m.emoji : '', color: okColor(m.color), sport: typeof okSport === 'function' ? okSport(m.sport) : '', ms: typeof okStatus === 'function' ? okStatus(m.ms) : null, lat: m.lat, lon: m.lon, alt: m.alt, acc: m.acc, t: m.t, spd: m.spd,
       st: m.st && m.st.day === todayKey() ? { max: +m.st.max || 0, desc: +m.st.desc || 0, dist: +m.st.dist || 0 } : null });
     friends.set(id, f);
     refreshFriends();
@@ -1284,7 +1425,7 @@ function maybePublish() {
 async function publishLoc(force) {
   if (!myPos || !approved() || !live().length) return;
   if (!force && lastPub && Date.now() - lastPub.t < PUB_MIN_MS) return;
-  const msg = { id: me.id, epoch: K.epoch, name: me.name || 'No name', color: me.color, emoji: me.emoji, sport: me.sport, lat: +myPos.lat.toFixed(6), lon: +myPos.lon.toFixed(6), alt: myPos.alt ? Math.round(myPos.alt) : null, acc: Math.round(myPos.acc || 0), spd: myPos.spd != null ? Math.round(myPos.spd * 3.6) : null, st: { max: stats.max, desc: Math.round(stats.desc), dist: Math.round(stats.dist), day: stats.day }, t: Date.now() };
+  const msg = { id: me.id, epoch: K.epoch, name: me.name || 'No name', color: me.color, emoji: me.emoji, sport: me.sport, ms: typeof myStatus === 'function' ? myStatus() : null, lat: +myPos.lat.toFixed(6), lon: +myPos.lon.toFixed(6), alt: myPos.alt ? Math.round(myPos.alt) : null, acc: Math.round(myPos.acc || 0), spd: myPos.spd != null ? Math.round(myPos.spd * 3.6) : null, st: { max: stats.max, desc: Math.round(stats.desc), dist: Math.round(stats.dist), day: stats.day }, t: Date.now() };
   if (pub(K.base + '/l/' + me.id, await seal(K.G, msg))) lastPub = { lat: myPos.lat, lon: myPos.lon, t: msg.t };
 }
 function setSharing(on) {
@@ -1409,7 +1550,7 @@ async function showWx() {
   if (sheetOpenFor('wx')) return closeSheet();
   openSheet('Weather', wx ? '' : '<p class="note">Loading forecast…</p>', '4 Vallées', 'wx');
   await loadWx(); if (!sheetOpenFor('wx')) return;
-  if (!wx) { $('sheetBody').innerHTML = '<p class="empty">No forecast right now – check your connection.</p>'; return; }
+  if (!wx) { $('sheetBody').innerHTML = '<p class="empty">No forecast right now – check your connection.</p>' + avaHtml() + webcamHtml(); refreshAvaBox(); return; }
   const [vil, mid, top] = wx.lv, h = mid.hourly, now = Date.now();
   let fz = null; if (h && h.time) { const i = h.time.findIndex(t => new Date(t).getTime() > now); fz = h.freezing_level_height[Math.max(0, i - 1)]; }
   // daily arrays start with yesterday (past_days=1)
@@ -1431,9 +1572,10 @@ async function showWx() {
     return `<div class="row" style="align-items:center"><span style="width:76px"><b>${dayName(d, j)}</b></span><span style="font-size:22px;width:34px">${ic}</span>
       <span class="grow"><b>${Math.round(top.daily.temperature_2m_max[i])}° / ${Math.round(vil.daily.temperature_2m_max[i])}°</b><div class="sub">${esc(txt)}${sn >= 0.5 ? ' · ❄️ ' + Math.round(sn) + ' cm new snow' : ''} · ☀️ ${sun.toFixed(sun < 10 ? 1 : 0)} h · wind ${Math.round(mid.daily.wind_speed_10m_max[i])} km/h</div></span></div>`;
   }).join('');
-  $('sheetBody').innerHTML = '<h3>Fresh snow · mid-mountain 2,200 m</h3>' + statTiles(snowTiles) + '<h3>Right now</h3>' + statTiles(cur) + (fz != null ? kv([['Freezing level now', nf(Math.round(fz / 50) * 50) + ' m']]) : '') +
+  $('sheetBody').innerHTML = avaHtml() + '<h3>Fresh snow · mid-mountain 2,200 m</h3>' + statTiles(snowTiles) + '<h3>Right now</h3>' + statTiles(cur) + (fz != null ? kv([['Freezing level now', nf(Math.round(fz / 50) * 50) + ' m']]) : '') +
     '<h3>Next days</h3><p class="note" style="margin-top:-4px">Max temperature: summits (3,000 m) / village (1,400 m). Snow, sun and wind for mid-mountain (2,200 m).</p>' + days +
-    `<p class="note">Forecast: Open-Meteo (weather models, not the resort’s own report) · updated ${ago(wx.t)}. Wind gusts on the summits can close lifts.</p>`;
+    `<p class="note">Forecast: Open-Meteo (weather models, not the resort’s own report) · updated ${ago(wx.t)}. Wind gusts on the summits can close lifts.</p>` + webcamHtml();
+  refreshAvaBox();
 }
 $('btnWx').onclick = showWx;
 paintWxBtn(); loadWx();
@@ -1923,18 +2065,19 @@ function statusHtml(fid) {
 const runningToday = x => x.status !== 'closed';
 function openTodayRow() {
   if (!ST || !ST.lifts) return '';
-  const L = ST.lifts.filter(runningToday).length, R = (ST.slopes || []).filter(runningToday).length;
-  return `<button class="row" id="openToday"><span class="ico" style="background:#16a34a">✓</span><span class="grow"><b>Open today</b><div class="sub">${statusFresh() ? `${L} of ${ST.lifts.length} lifts · ${R} of ${(ST.slopes || []).length} runs` : 'Old info – couldn’t update today'}</div></span><span class="chev">›</span></button>`;
+  const L = ST.lifts.filter(runningToday).length, rs = (ST.slopes || []).filter(x => !isLink(x)), R = rs.filter(runningToday).length, lk = (ST.slopes || []).filter(isLink), lo = lk.filter(runningToday).length;
+  return `<button class="row" id="openToday"><span class="ico" style="background:#16a34a">✓</span><span class="grow"><b>Open today</b><div class="sub">${statusFresh() ? `${L} of ${ST.lifts.length} lifts · ${R} of ${rs.length} runs${lk.length ? ` · links ${lo}/${lk.length}` : ''}` : 'Old info – couldn’t update today'}</div></span><span class="chev">›</span></button>`;
 }
 function showOpenToday() {
   if (!ST) return;
   const fidOf = new Map(); for (const [fid, s] of stByFid) if (!fidOf.has(s)) fidOf.set(s, fid);
   const when = ST.changed ? ST.changed.replace(/^(\d\d)\.(\d\d)\.\d{4} /, '$1.$2 ') : '';
   const row = (x, kind) => { const fid = fidOf.get(x); return `<${fid ? `button class="row" data-feat="${fid}"` : 'div class="row"'}><span class="grow"><b>${esc(x.name)}</b><div class="sub">${esc(x.sector)}${kind === 'lift' && x.type ? ' · ' + esc(x.type) : x.diff ? ' · ' + esc(x.diff) : ''}</div></span></${fid ? 'button' : 'div'}>`; };
-  const cl = ST.lifts.filter(x => !runningToday(x)), cr = (ST.slopes || []).filter(x => !runningToday(x));
-  const L = ST.lifts.length - cl.length, R = (ST.slopes || []).length - cr.length;
-  openSheet('Open today', `${statTiles([['Lifts running', `${L} / ${ST.lifts.length}`], ['Runs open', `${R} / ${(ST.slopes || []).length}`]])}
+  const cl = ST.lifts.filter(x => !runningToday(x)), cr = (ST.slopes || []).filter(x => !runningToday(x) && !isLink(x));
+  const nR = (ST.slopes || []).filter(x => !isLink(x)).length, L = ST.lifts.length - cl.length, R = nR - cr.length;
+  openSheet('Open today', `${statTiles([['Lifts running', `${L} / ${ST.lifts.length}`], ['Runs open', `${R} / ${nR}`]])}
     <p class="note" style="margin-top:4px">On the map, closed lifts and runs are faded and navigation avoids them.</p>
+    ${linksHtml()}
     <h3>Lifts closed today${cl.length ? ' · ' + cl.length : ''}</h3>${cl.length ? cl.map(x => row(x, 'lift')).join('') : '<p class="note">None</p>'}
     <h3>Runs closed today${cr.length ? ' · ' + cr.length : ''}</h3>${cr.length ? cr.map(x => row(x, 'run')).join('') : '<p class="note">None</p>'}
     <p class="note">${statusFresh() ? 'Official resort info' + (when ? ', updated ' + esc(when) : '') : 'Old info – couldn’t update today'}. Checked every morning at 7:30.</p>
@@ -2310,18 +2453,24 @@ async function openFrom(from, box) {
   return unseal(await pairKey(myPriv(), p, 'meet:' + from + '>' + me.id + ':' + K.epoch), unb64u(box)).catch(() => null);
 }
 // ---------- shareable day card (an image made on the phone – nothing is uploaded) ----------
-async function dayCard() {
-  const day = viewDay, P = viewed().pts, sd = store.get('stats_' + day, {}) || {}, st = day === todayKey() && (stats.dist || 0) >= (sd.dist || 0) ? stats : sd;
+async function dayCard(trip) {
+  const day = viewDay; let P, st;
+  if (trip) {   // every saved day together
+    const ts = tripStats(); st = ts.sum; P = [];
+    for (const x of ts.days) { const t = x.d === track.day ? track : store.get(trackKey(x.d), null); if (t && t.pts) P.push(...t.pts); }
+    P.sort((a, b) => a[2] - b[2]);
+  } else { P = viewed().pts; const sd = store.get('stats_' + day, {}) || {}; st = day === todayKey() && (stats.dist || 0) >= (sd.dist || 0) ? stats : sd; }
   const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
   const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0b1e3a'); bg.addColorStop(.6, '#163a7a'); bg.addColorStop(1, '#2b5cb8');
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
   const font = (w, s) => `${w} ${s}px -apple-system, "SF Pro Display", "Segoe UI", Roboto, system-ui, sans-serif`;
   g.fillStyle = 'rgba(255,255,255,.7)'; g.font = font(700, 30); g.fillText('4 VALLÉES · NENDAZ · VERBIER', 72, 104);
-  g.fillStyle = '#fff'; g.font = font(800, 76); g.fillText(`${me.emoji ? me.emoji + ' ' : ''}${me.name || 'My day'}`.slice(0, 26), 72, 196);
+  g.fillStyle = '#fff'; g.font = font(800, 76); g.fillText(`${me.emoji ? me.emoji + ' ' : ''}${me.name || (trip ? 'My trip' : 'My day')}`.slice(0, 26), 72, 196);
   g.fillStyle = 'rgba(255,255,255,.85)'; g.font = font(600, 36);
-  const when = new Date(day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  g.fillText(when + (P.length > 1 ? ' · ' + hm(new Date(P[0][2])) + '–' + hm(new Date(P[P.length - 1][2])) : ''), 72, 252);
+  if (trip) { const ds = tripStats().days.map(x => x.d).sort(), f = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); g.fillText(`My trip · ${ds.length} days · ${f(ds[0])} – ${f(ds[ds.length - 1])}`, 72, 252); }
+  else { const when = new Date(day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    g.fillText(when + (P.length > 1 ? ' · ' + hm(new Date(P[0][2])) + '–' + hm(new Date(P[P.length - 1][2])) : ''), 72, 252); }
   // map panel
   const X0 = 60, Y0 = 300, PW = 960, PH = 640, R = 36;
   g.save(); g.beginPath(); g.roundRect(X0, Y0, PW, PH, R); g.fillStyle = 'rgba(255,255,255,.08)'; g.fill(); g.clip();
@@ -2369,13 +2518,14 @@ async function dayCard() {
   g.fillStyle = 'rgba(255,255,255,.5)'; g.font = font(500, 22); g.fillText('Runs & lifts © OpenStreetMap contributors', 72, H - 26);
   return new Promise(r => cv.toBlob(r, 'image/png'));
 }
-async function shareDay(btn) {
+async function shareDay(btn, trip) {
+  const label = btn ? btn.textContent : '';
   if (btn) btn.textContent = 'Making your card…';
-  const blob = await dayCard(), name = `4vallees-${viewDay}.png`;
-  if (btn) btn.textContent = 'Share my day';
+  const blob = await dayCard(trip), name = trip ? '4vallees-trip.png' : `4vallees-${viewDay}.png`;
+  if (btn) btn.textContent = label;
   const file = new File([blob], name, { type: 'image/png' });
   try {
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'My day in the 4 Vallées' }); return; }
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: trip ? 'My trip in the 4 Vallées' : 'My day in the 4 Vallées' }); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; }
   const url = URL.createObjectURL(blob);
   openSheet('My day', `<img src="${url}" alt="Day summary" style="width:100%;border-radius:18px;display:block">
@@ -2399,7 +2549,7 @@ function drawFriend(f) {
   b.style.background = f.emoji ? '' : f.color;
   b.style.borderColor = f.emoji ? f.color : '';
   b.textContent = f.emoji || (f.name.trim()[0] || '?').toUpperCase();
-  el.querySelector('.n').textContent = f.name + (stale ? ' · ' + ago(f.t) : '');
+  el.querySelector('.n').textContent = (f.ms && okStatus(f.ms) ? STATUSES[f.ms.k][0] + ' ' : '') + f.name + (stale ? ' · ' + ago(f.t) : '');
   el.classList.toggle('stale', stale);
   glide(f.marker, [f.lon, f.lat]);
 }
@@ -2459,7 +2609,7 @@ async function showFriend(id) {
   }
   openSheet((f.emoji ? f.emoji + ' ' : '') + f.name, statTiles([
     ['From you', rel, relSub], ['Altitude', e ? nf(e) + ' m' : (f.alt ? f.alt + ' m' : '')], ['Speed', f.spd != null && f.spd > 3 ? f.spd + ' km/h' : '']
-  ]) + kv([['Rides', f.sport && SPORTS[f.sport] ? SPORTS[f.sport].join(' ') : ''], ['Last seen', ago(f.t)], ['Near', esc(nearestNamed(ll) || '')], ['Today', esc(statsLine(f.st))], ['GPS accuracy', f.acc ? '± ' + f.acc + ' m' : '']]) + actions(ll, f.name, ll), 'Friend · ' + ago(f.t), 'friend');
+  ]) + kv([['Status', esc(statusText(okStatus(f.ms)))], ['Rides', f.sport && SPORTS[f.sport] ? SPORTS[f.sport].join(' ') : ''], ['Last seen', ago(f.t)], ['Near', esc(nearestNamed(ll) || '')], ['Today', esc(statsLine(f.st))], ['GPS accuracy', f.acc ? '± ' + f.acc + ' m' : '']]) + actions(ll, f.name, ll), 'Friend · ' + ago(f.t), 'friend');
 }
 function nearestNamed(ll) {
   let best = null, bd = 400;
@@ -2498,6 +2648,8 @@ async function groupSheet() {
   const backed = store.get('backedUp', false);
   openSheet(isAdm ? 'My group' : 'Friends', pendHtml + `
     ${isAdm && !backed ? `<div class="explain warn"><b>Save your admin backup code.</b> The admin key lives only on this device – without it you can’t approve new friends if the phone is lost. <div class="btns" style="margin:8px 0 0"><button class="btn sm" id="bBackup2">Show backup code</button></div></div>` : ''}
+    ${approved() ? `<div class="btns"><button class="btn brand" id="bMeet">👋 Let’s meet</button></div>` : ''}
+    ${statusSection()}
     ${leaderboard()}
     <h3>On the map</h3><div id="friendList"></div>
     <label class="tog"><span><b>Share my location</b><div class="sub note" style="margin:0">Only approved friends see it · encrypted</div></span><input type="checkbox" id="tShare" ${sharing ? 'checked' : ''}></label>
@@ -2507,7 +2659,7 @@ async function groupSheet() {
     <div class="btns"><button class="btn brand" id="bShare">Share invite link</button><a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Our 4 Vallées ski map 🏔️ Open the link, pick a nickname and emoji, and I’ll approve you: ' + joinLink())}">WhatsApp</a></div>` : ''}
     <div class="explain"><b>Good to know:</b> your location updates while the app is open on screen. When the phone is locked, friends see your last position and when it was updated.</div>
     <div class="btns"><button class="btn alt" id="bEdit">Edit name & emoji</button>${isAdm ? '<button class="btn alt" id="bBackup">Admin backup code</button>' : ''}<button class="btn alt" id="bLeave">${isAdm ? 'Close group' : 'Leave group'}</button></div>`, isAdm ? 'You’re the admin' : 'Group', 'group');
-  renderFriendList();
+  renderFriendList(); bindStatus(); if ($('bMeet')) $('bMeet').onclick = meetFromFriends;
   $('tShare').onchange = e => { setSharing(e.target.checked); status(e.target.checked ? 'Sharing your location ✓' : 'Location sharing stopped', 2000); };
   $('tWake').onchange = e => { store.set('wake', e.target.checked); setWake(e.target.checked); };
   if ($('bShare')) $('bShare').onclick = async () => {
