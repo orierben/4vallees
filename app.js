@@ -547,7 +547,7 @@ function gmapsUrl(ll, name) {
 }
 function actions(ll, name, nav, runFid) {
   return `${nav ? `<div class="btns"><button class="btn brand" data-nav="${nav[0]},${nav[1]}"${runFid ? ` data-run="${runFid}"` : ''} data-label="${esc(name || 'destination')}"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></svg>Take me here</button></div>` : ''}<div class="btns"><button class="btn alt" data-fly="${ll[0]},${ll[1]}"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Show on map</button>
-  <a class="btn alt" href="${gmapsUrl(ll, name)}" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>Google Maps</a></div>${nav && approved() ? `<div class="btns"><button class="btn alt" data-meet="${ll[0]},${ll[1]}" data-label="${esc(name || 'here')}">👋 Meet my friends here</button></div>` : ''}`;
+  <a class="btn alt" href="${gmapsUrl(ll, name)}" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>Google Maps</a></div>${nav && approved() ? `<div class="btns"><button class="btn alt" data-meet="${ll[0]},${ll[1]}" data-label="${esc(name || 'here')}">👋 Let’s meet</button></div>` : ''}`;
 }
 function profileSvg(p, color) {
   const W = 340, H = 110, pad = 4, n = p.els.length, max = p.top, min = p.bottom, span = Math.max(20, max - min), Ht = p.hd[n - 1] || 1;
@@ -1998,7 +1998,9 @@ async function onGroupExtra(kind, id, m) {
     if (!m) { meets.delete(id); paintMeet(); return; }
     if (m.by !== id || m.epoch !== K.epoch || !Array.isArray(m.ll) || typeof m.at !== 'number') return;
     const was = currentMeet();
-    meets.set(id, { ll: [+m.ll[0], +m.ll[1]], name: String(m.name || 'Meeting point').slice(0, 60), at: m.at, by: id, byName: okName(m.byName), t: m.t });
+    const to = Array.isArray(m.to) ? m.to.map(String).slice(0, 60) : null;
+    if (to && id !== me.id && !to.includes(me.id)) { meets.delete(id); paintMeet(); return; }   // not invited
+    meets.set(id, { ll: [+m.ll[0], +m.ll[1]], name: String(m.name || 'Meeting point').slice(0, 60), at: m.at, by: id, byName: okName(m.byName), t: m.t, to });
     paintMeet();
     const now = currentMeet();
     if (now && now.by !== me.id && now.by === id && (!was || was.t !== now.t) && now.t > meetDone && Date.now() - now.t < 3 * 3600e3) { buzz([80, 60, 80]); status(`${now.byName} set a meet-up: ${now.name} at ${hm(new Date(now.at))}`, 6000); }
@@ -2072,25 +2074,36 @@ $('meetBar').onclick = e => { if (e.target.closest('#meetX')) { $('meetBar').hid
 
 function pickMeetTime(ll, name) {
   if (!approved()) { status('Join a group to set a meet-up', 3000); return; }
+  const people = groupPeople();
   const base = Math.ceil((Date.now() + 15 * 60e3) / (5 * 60e3)) * 5 * 60e3;
   const opts = [0, 15, 30, 45, 60, 90].map(k => base + k * 60e3);
-  openSheet('Meet up', `<p class="note" style="margin-top:0">Everyone in your group sees the meeting point on their map, with the way there and when they’ll arrive.</p>
+  openSheet('Let’s meet', `<p class="note" style="margin-top:0">The friends you invite see the meeting point on their map, with the way there and when they’ll arrive.</p>
     <h3>Where</h3><div class="row"><span class="grow"><b>${esc(name)}</b></span></div>
     <h3>When</h3><div class="seg wrap" id="meetWhen">${opts.map((t, i) => `<button data-t="${t}" class="${i === 1 ? 'sel' : ''}">${hm(new Date(t))}</button>`).join('')}</div>
-    <div class="btns"><button class="btn brand" id="meetSend">Send to my group</button></div>`, '', 'meetset');
+    <h3>Who</h3>${people.length ? `<div class="seg wrap" id="meetWho2"><button data-all class="sel">Everyone</button>${people.map(p => `<button data-id="${esc(p.id)}">${esc(p.emoji || '🙂')} ${esc(p.name)}</button>`).join('')}</div>
+    <p class="note" style="margin-top:4px" id="meetWhoNote">The whole group is invited.</p>` : '<p class="note">Nobody else in the group yet.</p>'}
+    <div class="btns"><button class="btn brand" id="meetSend">Send invite</button></div>`, '', 'meetset');
+  const pick = new Set();
+  if ($('meetWho2')) $('meetWho2').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.all !== undefined) pick.clear(); else pick.has(b.dataset.id) ? pick.delete(b.dataset.id) : pick.add(b.dataset.id);
+    $('meetWho2').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x.dataset.all !== undefined ? !pick.size : pick.has(x.dataset.id)));
+    $('meetWhoNote').textContent = pick.size ? `Only ${pick.size === 1 ? 'this friend sees' : `these ${pick.size} friends see`} it.` : 'The whole group is invited.';
+  };
   let at = opts[1];
   $('meetWhen').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; at = +b.dataset.t; $('meetWhen').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); };
   $('meetSend').onclick = async () => {
-    const msg = { by: me.id, byName: me.name || 'No name', epoch: K.epoch, ll: [+ll[0].toFixed(6), +ll[1].toFixed(6)], name: String(name).slice(0, 60), at, t: Date.now() };
+    const to = pick.size ? [...pick] : null;
+    const msg = { by: me.id, byName: me.name || 'No name', epoch: K.epoch, ll: [+ll[0].toFixed(6), +ll[1].toFixed(6)], name: String(name).slice(0, 60), at, t: Date.now(), to };
     const ok = pub(K.base + '/p/' + me.id, await seal(K.G, msg));
     meets.set(me.id, { ...msg, byName: me.name || 'You' }); paintMeet();
-    closeSheet(); status(ok ? `Meet-up sent: ${name} at ${hm(new Date(at))}` : 'No connection – friends will get it when you’re back online', 4000);
+    closeSheet(); status(ok ? `Invite sent${to ? ` to ${to.length} friend${to.length > 1 ? 's' : ''}` : ''}: ${name} at ${hm(new Date(at))}` : 'No connection – friends will get it when you’re back online', 4000);
   };
 }
 async function showMeet() {
   const m = currentMeet(); if (!m) return;
   const mine = m.by === me.id, when = new Date(m.at);
-  openSheet(`Meet at ${m.name}`, `<div class="row"><span class="grow"><b>${hm(when)}</b><div class="sub">Set by ${mine ? 'you' : esc(m.byName)}</div></span><button class="btn alt sm" data-fly="${m.ll[0]},${m.ll[1]},16">Show</button></div>
+  openSheet(`Meet at ${m.name}`, `<div class="row"><span class="grow"><b>${hm(when)}</b><div class="sub">Set by ${mine ? 'you' : esc(m.byName)} · ${m.to ? `${m.to.length + 1} people` : 'whole group'}</div></span><button class="btn alt sm" data-fly="${m.ll[0]},${m.ll[1]},16">Show</button></div>
     <div class="btns"><button class="btn brand" data-nav="${m.ll[0]},${m.ll[1]}" data-label="${esc(m.name)}">Take me there</button></div>
     <h3>Who gets there when</h3><div id="meetWho"><p class="note">Working out the routes…</p></div>
     <p class="note">Times are estimates from the runs and lifts on the way.</p>
@@ -2099,7 +2112,7 @@ async function showMeet() {
   $('meetHide').onclick = () => { meetDone = m.t; store.set('meetDone', m.t); meets.delete(m.by); paintMeet(); closeSheet(); };
   const people = [];
   if (myPos) people.push({ name: 'You', emoji: me.emoji, ll: [myPos.lon, myPos.lat] });
-  for (const f of friends.values()) if (f.t && Date.now() - f.t < 30 * 60e3) people.push({ name: f.name, emoji: f.emoji, ll: [f.lon, f.lat] });
+  for (const f of friends.values()) if (f.t && Date.now() - f.t < 30 * 60e3 && (!m.to || m.to.includes(f.id) || f.id === m.by)) people.push({ name: f.name, emoji: f.emoji, ll: [f.lon, f.lat] });
   const rows = [];
   for (const p of people) {
     let txt = inArea(p.ll) ? 'No route found' : 'Not on the ski area', cls = '';
@@ -2122,6 +2135,13 @@ async function showMeet() {
 document.addEventListener('click', e => { const b = e.target.closest('[data-meet]'); if (!b) return; const [x, y] = b.dataset.meet.split(',').map(Number); pickMeetTime([x, y], b.dataset.label || 'here'); });
 setInterval(() => { if (meets.size) paintMeet(); if (sosIn.size) paintSos(); }, 60000);
 if (location.hostname === 'localhost') window.__grp = { onGroupExtra, sosIn, meets, pickMeetTime, showMeet };
+
+function groupPeople() {   // everyone in the group except me: roster names, plus anyone sharing a location
+  const out = new Map();
+  if (roster && roster.members) for (const [id, p] of Object.entries(roster.members)) if (id !== me.id) out.set(id, { id, name: okName(p.name), emoji: p.emoji });
+  for (const f of friends.values()) if (!out.has(f.id)) out.set(f.id, { id: f.id, name: f.name, emoji: f.emoji });
+  return [...out.values()];
+}
 // ---------- shareable day card (an image made on the phone – nothing is uploaded) ----------
 async function dayCard() {
   const day = viewDay, P = viewed().pts, sd = store.get('stats_' + day, {}) || {}, st = day === todayKey() && (stats.dist || 0) >= (sd.dist || 0) ? stats : sd;
