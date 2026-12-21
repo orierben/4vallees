@@ -859,8 +859,8 @@ async function showMe() {
     ['Distance', stats.dist ? (stats.dist / 1000).toFixed(1) + ' km' : '—'],
     ['Highest point', stats.top ? nf(stats.top) + ' m' : '—']
   ]) + (myPos ? kv([['Altitude now', here ? '≈ ' + nf(here) + ' m' : ''], ['GPS accuracy', '± ' + Math.round(myPos.acc || 0) + ' m']]) : '<div class="explain">Turn on location (the target button) to start measuring your day.</div>') +
-    trackSection() + '<p class="note">Measured only while the app is open on screen; resets every day. Friends in your group can see your stats, but not your route.</p>' + (myPos ? actions([myPos.lon, myPos.lat]) : ''), 'Today · ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }), 'me');
-  bindTrackSection();
+    trackSection() + sportSection() + '<p class="note">Measured only while the app is open on screen; resets every day. Friends in your group can see your stats, but not your route.</p>' + (myPos ? actions([myPos.lon, myPos.lat]) : ''), 'Today · ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }), 'me');
+  bindTrackSection(); bindSportSeg('mySport', () => { closeSheet(); showMe(); });
 }
 function showPastDay() {
   const st = store.get('stats_' + viewDay, {}) || {};
@@ -1052,7 +1052,7 @@ async function onMessage(t, payload) {
     const old = friends.get(id);
     if (old && old.t >= m.t) return;
     if (Date.now() - m.t > GONE_HOURS * 3600e3) return;
-    const f = Object.assign(old || {}, { id, name: okName(m.name), emoji: okEmoji(m.emoji) ? m.emoji : '', color: okColor(m.color), lat: m.lat, lon: m.lon, alt: m.alt, acc: m.acc, t: m.t, spd: m.spd,
+    const f = Object.assign(old || {}, { id, name: okName(m.name), emoji: okEmoji(m.emoji) ? m.emoji : '', color: okColor(m.color), sport: typeof okSport === 'function' ? okSport(m.sport) : '', lat: m.lat, lon: m.lon, alt: m.alt, acc: m.acc, t: m.t, spd: m.spd,
       st: m.st && m.st.day === todayKey() ? { max: +m.st.max || 0, desc: +m.st.desc || 0, dist: +m.st.dist || 0 } : null });
     friends.set(id, f);
     refreshFriends();
@@ -1217,7 +1217,7 @@ function maybePublish() {
 async function publishLoc(force) {
   if (!myPos || !approved() || !live().length) return;
   if (!force && lastPub && Date.now() - lastPub.t < PUB_MIN_MS) return;
-  const msg = { id: me.id, epoch: K.epoch, name: me.name || 'No name', color: me.color, emoji: me.emoji, lat: +myPos.lat.toFixed(6), lon: +myPos.lon.toFixed(6), alt: myPos.alt ? Math.round(myPos.alt) : null, acc: Math.round(myPos.acc || 0), spd: myPos.spd != null ? Math.round(myPos.spd * 3.6) : null, st: { max: stats.max, desc: Math.round(stats.desc), dist: Math.round(stats.dist), day: stats.day }, t: Date.now() };
+  const msg = { id: me.id, epoch: K.epoch, name: me.name || 'No name', color: me.color, emoji: me.emoji, sport: me.sport, lat: +myPos.lat.toFixed(6), lon: +myPos.lon.toFixed(6), alt: myPos.alt ? Math.round(myPos.alt) : null, acc: Math.round(myPos.acc || 0), spd: myPos.spd != null ? Math.round(myPos.spd * 3.6) : null, st: { max: stats.max, desc: Math.round(stats.desc), dist: Math.round(stats.dist), day: stats.day }, t: Date.now() };
   if (pub(K.base + '/l/' + me.id, await seal(K.G, msg))) lastPub = { lat: myPos.lat, lon: myPos.lon, t: msg.t };
 }
 function setSharing(on) {
@@ -1426,9 +1426,11 @@ async function buildGraph() {
 }
 const SPEED = { novice: 5, easy: 7, intermediate: 8, advanced: 7, expert: 6, freeride: 5, extreme: 4 };
 function edgeCost(e) {
-  if (e.kind === 'walk') return e.len / 1.2 + 5;
+  if (e.kind === 'walk') return (e.len / 1.2 + 5) * (me.sport === 'snowboard' ? 2 : 1);
   if (e.fid && isClosed(e.fid)) return Infinity;   // closed today (official status)
-  if (e.kind === 'lift') { const f = DB.byId.get(e.fid), L = LIFT[f.ltype]; return e.len / ((L && L.speed) || 4) + (e.down ? 900 : 150); }   // + typical wait
+  if (e.kind === 'lift') { const f = DB.byId.get(e.fid), L = LIFT[f.ltype];
+    const drag = /^(drag_lift|t-bar|j-bar|platter|rope_tow)$/.test(f.ltype) && (me.sport === 'snowboard' || me.sport === 'snowbike') ? 3 : 1;   // boarders and snowbikes: avoid drag lifts when possible
+    return (e.len / ((L && L.speed) || 4) + (e.down ? 900 : 150)) * drag; }   // + typical wait
   if (e.diff && !NAV_LEVELS[navLevel].includes(e.diff)) return Infinity;
   return e.len / (SPEED[e.diff] || 6) * (e.diff ? 1 : 1.4);
 }
@@ -1503,12 +1505,12 @@ function updateNavBar(k, toNext) {
   $('navFF').hidden = !simOn; $('navFF').textContent = '⏩ ' + simMul + '×';
   if (!s) { $('navTxt').innerHTML = `<b>${esc(route.label)}</b>`; return; }
   const tmp = document.createElement('div'); tmp.innerHTML = stepHtml(s);
-  const lead = (simOn ? 'SIMULATION · ' : '') + (navOn && toNext != null ? (toNext > 30 ? 'In ' + fmtM(Math.round(toNext / 10) * 10) : 'Now') : navOn ? 'Now' : 'Route ready · tap for steps');
+  const lead = (simOn ? 'SIMULATION · ' : '') + (navOn && toNext != null ? (toNext > 30 ? 'In ' + fmtM(Math.round(toNext / 10) * 10) : 'Now') : navOn ? 'Now' : 'Route ready · tap for steps') + (navOn ? ' · ' + etaText(navHere) : '');
   $('navTxt').innerHTML = `<small>${lead}</small><br><b>${tmp.querySelector('b').innerHTML}</b>`;
 }
 function showRoute() {
   if (!route) return;
-  openSheet('Route to ' + route.label, `${statTiles([['Skiing', fmtM(route.ski)], ['Lifts', String(route.lifts)], ['Steps', String(route.steps.length)]])}
+  openSheet('Route to ' + route.label, `${statTiles([['Time', etaText().split(' · ')[0], 'estimate'], ['Skiing', fmtM(route.ski)], ['Lifts', String(route.lifts)]])}
     ${route.joinedLow ? `<div class="explain warn">The top of this run can’t be reached by lift (it starts off-piste). This route takes you to the lowest part you can get to.</div>` : ''}
     ${route.partial ? `<div class="explain warn">No lift or run reaches this exact spot. This route takes you as close as possible – ${fmtM(route.partial)} away.</div>` : route.harder ? `<div class="explain warn">There’s no way using only the runs you chose, so this route includes harder runs (black or yellow).</div>` : ''}
     <button class="row" id="navFrom"><span class="grow"><div class="sub">From</div><b>${route.from ? esc(route.fromLabel || 'chosen spot') : 'My location'}</b></span><span class="sub">Change</span></button>
@@ -1588,7 +1590,7 @@ function pickStart(target, label, why) {
 document.addEventListener('click', e => { const b = e.target.closest('[data-nav]'); if (!b) return; const [x, y] = b.dataset.nav.split(',').map(Number); planRoute({ ll: [x, y], runFid: b.dataset.run || null }, b.dataset.label || 'destination'); });
 
 // ---------- turn-by-turn guidance (voice) ----------
-let navOn = false, voiceOn = store.get('voice', true), navIdx = 0, said = new Set(), offCount = 0, lastReroute = 0, navPrev = null, heading = null;
+let navHere = 0, navOn = false, voiceOn = store.get('voice', true), navIdx = 0, said = new Set(), offCount = 0, lastReroute = 0, navPrev = null, heading = null;
 function buildLine() {   // one polyline over all steps, with the step index and distance from start for every point
   const pts = []; let cum = 0;
   (route ? route.steps : []).forEach((s, k) => s.coords.forEach((p, i) => { if (pts.length) cum += dist(pts[pts.length - 1].p, p); if (i || !pts.length || k) pts.push({ p, k, cum }); }));
@@ -1686,7 +1688,7 @@ function navTick() {   // called on every GPS fix while a route is shown
       else if (toNext <= 180 && toNext > 45 && !said.has('soon' + (k + 1))) { said.add('soon' + (k + 1)); say(`In ${Math.max(50, Math.round(toNext / 50) * 50)} metres, ${stepSpeech(next)}${sideOf(ahead)}.`); }
     }
   }
-  updateNavBar(k, next ? route.stepStart[k + 1] - here : null);
+  navHere = here; updateNavBar(k, next ? route.stepStart[k + 1] - here : null);
 }
 
 $('navBar').onclick = e => {
@@ -1798,6 +1800,71 @@ function statusHtml(fid) {
 }
 
 if (location.hostname === 'localhost') { window.stByFid = stByFid; window.showFeature = showFeature; }
+// ---------- what I ride ----------
+const SPORTS = { ski: ['⛷️', 'Ski'], snowboard: ['🏂', 'Snowboard'], snowbike: ['🚲', 'Snowbike'], telemark: ['🎿', 'Telemark'], other: ['❄️', 'Other'] };
+const okSport = s => Object.prototype.hasOwnProperty.call(SPORTS, s) ? s : '';
+if (!okSport(me.sport)) me.sport = 'ski';
+const sportSeg = id => `<div class="seg sport" id="${id}">${Object.entries(SPORTS).map(([k, [i, n]]) => `<button type="button" data-sport="${k}" class="${me.sport === k ? 'sel' : ''}">${i}<br><small>${n}</small></button>`).join('')}</div>`;
+function bindSportSeg(id, after) {
+  const el = $(id); if (!el) return;
+  el.onclick = e => { const b = e.target.closest('[data-sport]'); if (!b) return; me.sport = b.dataset.sport; store.set('me', me); G = null;
+    el.querySelectorAll('[data-sport]').forEach(x => x.classList.toggle('sel', x === b)); if (sharing && myPos) publishLoc(true); after && after(); };
+}
+const sportSection = () => `<h3>I ride</h3>${sportSeg('mySport')}<p class="note" style="margin-top:4px">${{ snowboard: 'Routes avoid T-bars and button lifts where there’s another way, and long flat sections.', snowbike: 'Routes avoid T-bars and button lifts where there’s another way.' }[me.sport] || 'Shown to your friends on the map.'}</p>`;
+
+// ---------- arrival time (an estimate – shown with ≈) ----------
+const RUN_KMH = { novice: 16, easy: 20, intermediate: 22, advanced: 18, expert: 15, freeride: 14, extreme: 10 };
+const SPORT_F = { ski: 1, snowboard: 0.9, snowbike: 0.85, telemark: 0.85, other: 0.85 };
+const LIFT_WAIT = { cable_car: 300, gondola: 120, mixed_lift: 120, chair_lift: 120, funicular: 300, magic_carpet: 30 };   // seconds, a typical wait incl. boarding
+function stepSeconds(s) {
+  if (s.kind === 'walk') return s.len / 1.2;
+  if (s.kind === 'lift') { const L = LIFT[s.ltype] || {}; return s.len / (L.speed || 3) + (LIFT_WAIT[s.ltype] ?? 90); }
+  return s.len / ((RUN_KMH[s.diff] || 18) * (SPORT_F[me.sport] || 1) / 3.6);
+}
+function etaText(fromCum) {   // remaining time from a point along the route (metres from the start)
+  if (!route || !route.steps.length) return '';
+  let sec = 0;
+  route.steps.forEach((s, k) => {
+    const a = route.stepStart ? route.stepStart[k] : 0, b = a + s.len, done = fromCum == null ? 0 : Math.max(0, Math.min(1, (fromCum - a) / Math.max(1, b - a)));
+    if (done < 1) sec += stepSeconds(s) * (1 - done) - (done > 0 && s.kind === 'lift' ? (LIFT_WAIT[s.ltype] ?? 90) : 0);
+  });
+  sec = Math.max(60, sec);
+  const m = Math.round(sec / 60), at = new Date(Date.now() + sec * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return `≈ ${m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'} · arrive ≈ ${at}`;
+}
+
+// ---------- emergency ----------
+const EMERGENCY = [
+  ['144', 'Ambulance – any accident on the slopes', 'In Valais this also calls rescue helicopters'],
+  ['112', 'European emergency number', 'Works from any phone, also foreign SIM cards'],
+  ['1414', 'Rega – Swiss air rescue', ''],
+  ['1415', 'Air-Glaciers – mountain air rescue (Valais)', ''],
+  ['117', 'Police', ''], ['118', 'Fire brigade', ''], ['145', 'Poisoning (Tox Info)', ''],
+  ['0900144033', 'Doctor on duty (Valais, not life-threatening)', 'Paid call']
+];
+const CLINICS = [
+  ['Centre médical de Nendaz', 'Route des Ecluses 32, 1997 Haute-Nendaz', '+41272887088'],
+  ['Centre médical de Verbier (Dr Popescu)', 'Route des Creux 3, 1936 Verbier', '+41277716677'],
+  ['Centre médical Les Arcades', 'Route de Verbier-Station 28, 1936 Verbier', '+41277717020'],
+  ['Pharmacie de Nendaz', 'Haute-Nendaz', '+41272881666'],
+  ['Pharmacie Internationale', 'Place Centrale 4, 1936 Verbier', '+41277716622']
+];
+const telFmt = n => n.startsWith('+41') ? '0' + n.slice(3).replace(/(\d{2})(\d{3})(\d{2})(\d{2})/, '$1 $2 $3 $4') : n.length > 6 ? n.replace(/(\d{4})(\d{3})(\d{3})/, '$1 $2 $3') : n;
+async function showEmergency() {
+  if (sheetOpenFor('sos')) return closeSheet();
+  const pos = myPos ? `${myPos.lat.toFixed(5)}, ${myPos.lon.toFixed(5)}` : '';
+  openSheet('Emergency', `
+    <div class="explain warn"><b>Accident on the slopes? Call 144.</b> Say where you are (run name, lift, the number on the nearest piste marker) and what happened. Mark the spot above the injured person with crossed skis.</div>
+    ${pos ? `<div class="sos-pos"><div><small>Your position</small><b id="sosPos">${pos}</b><small id="sosAlt"></small></div><button class="btn alt" id="sosCopy">Copy</button></div>` : `<button class="row" id="sosLoc"><span class="grow"><b>📍 Show my exact position</b><div class="sub">To read out to rescuers</div></span></button>`}
+    ${EMERGENCY.map(([n, t, sub], i) => `<a class="row sos-row${i === 0 ? ' main' : ''}" href="tel:${n}"><span class="num">${telFmt(n)}</span><span class="grow"><b>${esc(t)}</b>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</span><span class="call">Call</span></a>`).join('')}
+    <h3>Doctors & pharmacies</h3>
+    ${CLINICS.map(([n, a, p]) => `<div class="row"><span class="grow"><b>${esc(n)}</b><div class="sub">${esc(a)}</div></span><a class="btn alt sm" href="tel:${p}">${telFmt(p)}</a><a class="btn alt sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(n + ', ' + a)}">Map</a></div>`).join('')}
+    <p class="note">Numbers and addresses from the official Swiss, Rega and 4 Vallées tourist office lists. Opening hours change – call first if it isn’t urgent.</p>`, 'Switzerland · free from any phone', 'sos');
+  if ($('sosCopy')) $('sosCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('sosPos').textContent).then(() => status('Position copied', 2000)); };
+  if ($('sosLoc')) $('sosLoc').onclick = () => { startGeo(); status('Finding you…', 3000); setTimeout(() => { if (sheetOpenFor('sos')) { closeSheet(); showEmergency(); } }, 3500); };
+  if (myPos && $('sosAlt')) { const e = await elevAt([myPos.lon, myPos.lat]); if (e && $('sosAlt')) $('sosAlt').textContent = '≈ ' + nf(Math.round(e / 10) * 10) + ' m altitude'; }
+}
+$('btnSos').onclick = showEmergency;
 
 // ---- friends on the map ----
 const inRoster = id => !roster || !roster.members || !!roster.members[id];
@@ -1874,7 +1941,7 @@ async function showFriend(id) {
   }
   openSheet((f.emoji ? f.emoji + ' ' : '') + f.name, statTiles([
     ['From you', rel, relSub], ['Altitude', e ? nf(e) + ' m' : (f.alt ? f.alt + ' m' : '')], ['Speed', f.spd != null && f.spd > 3 ? f.spd + ' km/h' : '']
-  ]) + kv([['Last seen', ago(f.t)], ['Near', esc(nearestNamed(ll) || '')], ['Today', esc(statsLine(f.st))], ['GPS accuracy', f.acc ? '± ' + f.acc + ' m' : '']]) + actions(ll, f.name, ll), 'Friend · ' + ago(f.t), 'friend');
+  ]) + kv([['Rides', f.sport && SPORTS[f.sport] ? SPORTS[f.sport].join(' ') : ''], ['Last seen', ago(f.t)], ['Near', esc(nearestNamed(ll) || '')], ['Today', esc(statsLine(f.st))], ['GPS accuracy', f.acc ? '± ' + f.acc + ' m' : '']]) + actions(ll, f.name, ll), 'Friend · ' + ago(f.t), 'friend');
 }
 function nearestNamed(ll) {
   let best = null, bd = 400;
@@ -1999,6 +2066,7 @@ function setupDialog() {
       <h3>Or start a new group (you’ll be the admin)</h3>` : ''}
     <label class="f" for="nm">Nickname</label>
     <input class="t" id="nm" maxlength="20" value="${esc(me.name)}" placeholder="e.g. Ori" autocomplete="nickname">
+    <label class="f">I ride</label>${sportSeg('setSport')}
     <label class="f">Your emoji on the map</label>
     <div class="emojis" id="emos">${EMOJIS.map(e => `<button type="button" data-e="${e}" class="${e === emo ? 'sel' : ''}" aria-label="Emoji ${e}">${e}</button>`).join('')}</div>
     <label class="f">Your colour</label>
@@ -2010,6 +2078,7 @@ function setupDialog() {
     <p class="note">Nickname, emoji and location are end-to-end encrypted. Only friends the admin approved can see them.</p>`, mode === 'join' ? 'You’ve been invited' : '', 'setup');
   $('emos').onclick = e => { const b = e.target.closest('[data-e]'); if (!b) return; emo = b.dataset.e; for (const x of $('emos').children) x.classList.toggle('sel', x === b); };
   $('cols').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; col = b.dataset.c; for (const x of $('cols').children) x.classList.toggle('sel', x === b); };
+  bindSportSeg('setSport');
   const saveMe = () => { const n = $('nm').value.trim(); if (!n) { $('nm').focus(); status('Pick a nickname first', 2000); return false; } me.name = n; me.color = col; me.emoji = emo; store.set('me', me); styleMe(); return true; };
   $('go').onclick = async () => {
     if (!saveMe()) return;
