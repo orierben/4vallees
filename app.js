@@ -501,6 +501,11 @@ function applyData(els) {
 const CLICK_LAYERS = ['resto', 'station', 'lift', 'lift-casing', 'piste', 'piste-casing', 'piste-other', 'piste-area'];
 map.on('click', e => {
   const p = e.point, pad = 16;
+  // a restaurant icon under the finger always wins over the lines beneath it
+  if (map.getLayer('resto') && map.getLayoutProperty('resto', 'visibility') !== 'none') {
+    const r = map.queryRenderedFeatures([[p.x - 6, p.y - 6], [p.x + 6, p.y + 6]], { layers: ['resto'] });
+    if (r.length) { showFeature(r[0].properties.fid); return; }
+  }
   const layers = CLICK_LAYERS.filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none');
   if (!layers.length) return;
   const fs = map.queryRenderedFeatures([[p.x - pad, p.y - pad], [p.x + pad, p.y + pad]], { layers });
@@ -532,10 +537,11 @@ function openSheet(title, html, sub = '', tag = '') {
   $('sheetTitle').textContent = title; $('sheetSub').textContent = sub; $('sheetSub').hidden = !sub;
   $('sheetBody').innerHTML = html; sheet.classList.add('open'); $('sheetBody').scrollTop = 0; sheetTag = tag;
   for (const b of $('dock').children) b.classList.toggle('on', b.dataset.tag === tag && !!tag);
-  setBack(null);
+  setBack(null); setPeek(false);
 }
 // a "back" arrow in the sheet header, for screens opened from a list
 let sheetBackFn = null;
+function setPeek(on) { sheet.classList.toggle('peek', !!on); }
 function setBack(fn) { sheetBackFn = fn; $('sheetBack').hidden = !fn; }
 $('sheetBack').onclick = () => { const fn = sheetBackFn; if (!fn) return; clearHighlight(); fn(); };
 // frame a whole run or lift on screen, above the sheet
@@ -544,7 +550,7 @@ function fitFeature(fid) {
   const segs = f.kind === 'piste' && !f.area ? runGroup(fid) : [f.coords];
   const b = new maplibregl.LngLatBounds(); for (const c of segs) for (const p of c) b.extend(p);
   const wide = innerWidth > 700;
-  map.fitBounds(b, { padding: wide ? { top: 80, bottom: 120, left: 460, right: 90 } : { top: 90, bottom: Math.round(innerHeight * 0.52), left: 40, right: 80 }, maxZoom: 15.5, pitch: is3d ? 50 : 0, duration: 1400 });
+  map.fitBounds(b, { padding: wide ? { top: 80, bottom: 120, left: 460, right: 90 } : { top: 90, bottom: Math.min(Math.round(innerHeight * 0.6), sheet.classList.contains('open') ? sheet.offsetHeight + 24 : 120), left: 40, right: 80 }, maxZoom: 15.5, pitch: is3d ? 50 : 0, duration: 1400 });
 }
 function closeSheet() { sheet.classList.remove('open'); sheetTag = ''; for (const b of $('dock').children) b.classList.remove('on'); clearHighlight(); }
 const sheetOpenFor = tag => sheet.classList.contains('open') && sheetTag === tag;
@@ -574,15 +580,17 @@ function profileSvg(p, color) {
 }
 
 // highlight of the selected run / lift
-function highlight(coordsList) {
-  const fc = { type: 'FeatureCollection', features: coordsList.map(c => ({ type: 'Feature', properties: {}, geometry: c.length === 1 ? { type: 'Point', coordinates: c[0] } : { type: 'LineString', coordinates: c } })) };
+function highlight(coordsList, color = '#2563eb') {   // the item's own colour, drawn bold with a white edge (like a route)
+  const fc = { type: 'FeatureCollection', features: coordsList.map(c => ({ type: 'Feature', properties: { c: color }, geometry: c.length === 1 ? { type: 'Point', coordinates: c[0] } : { type: 'LineString', coordinates: c } })) };
   if (!map.getSource('hl')) {
     map.addSource('hl', { type: 'geojson', data: fc });
-    const before = map.getLayer('piste-glow') ? 'piste-glow' : undefined;
-    map.addLayer({ id: 'hl-line', type: 'line', source: 'hl', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffd400', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 7, 15, 16], 'line-opacity': 0.75, 'line-blur': 1 } }, before);
-    map.addLayer({ id: 'hl-pt', type: 'circle', source: 'hl', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 20, 'circle-color': '#ffd400', 'circle-opacity': 0.45 } });
+    const ln = ['==', ['geometry-type'], 'LineString'], before = ['piste-ref', 'piste-label', 'lift-label', 'station'].find(l => map.getLayer(l));
+    map.addLayer({ id: 'hl-case', type: 'line', source: 'hl', filter: ln, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 7, 16, 17] } }, before);
+    map.addLayer({ id: 'hl-line', type: 'line', source: 'hl', filter: ln, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 4, 16, 10] } }, before);
+    map.addLayer({ id: 'hl-pt', type: 'circle', source: 'hl', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 18, 'circle-color': ['get', 'c'], 'circle-opacity': 0.25, 'circle-stroke-color': ['get', 'c'], 'circle-stroke-width': 3 } });
   } else map.getSource('hl').setData(fc);
 }
+const featColor = fid => { const ft = DB.features.find(x => x.properties.fid === fid); return ft && ft.properties.color || '#1f2937'; };
 function clearHighlight() { if (map.getSource('hl')) map.getSource('hl').setData({ type: 'FeatureCollection', features: [] }); }
 
 // A run in OSM is often split into many short segments – join the connected segments of the same run
@@ -636,7 +644,7 @@ async function showFeature(fid) {
     const type = t['piste:type'], d = type === 'downhill' ? (DIFF[t['piste:difficulty']] || DIFF_UNKNOWN) : null;
     const name = t['piste:name'] || t.name || (t['piste:ref'] || t.ref ? 'Run ' + (t['piste:ref'] || t.ref) : (PISTE_TYPE[type] || 'Run'));
     const segs = f.area ? [f.coords] : runGroup(fid);
-    highlight(segs);
+    highlight(segs, d ? d.color : '#7b4bb3');
     const line = f.area ? f.coords : chain(segs);
     const head = (d ? `<div class="pills"><span class="pill" style="background:${d.color}">${esc(d.ch)} · ${esc(d.name)}</span>${t['piste:ref'] || t.ref ? `<span class="pill soft">No. ${esc(t['piste:ref'] || t.ref)}</span>` : ''}${GROOM[t['piste:grooming']] ? `<span class="pill soft">${esc(GROOM[t['piste:grooming']])}</span>` : ''}${t['piste:lit'] === 'yes' ? '<span class="pill soft">Floodlit</span>' : ''}</div>` : `<div class="pills"><span class="pill soft">${esc(PISTE_TYPE[type] || type)}</span></div>`);
     const note = d && (t['piste:difficulty'] === 'freeride' || t['piste:difficulty'] === 'extreme') ? '<div class="explain warn"><b>Yellow ski route (itinéraire):</b> not groomed. Check the resort’s piste map and today’s conditions before skiing it.</div>' : '';
@@ -654,7 +662,7 @@ async function showFeature(fid) {
         : statTiles([['Length', fmtM(lineLen(line)), 'on the map']]) + '<p class="note">Elevation data unavailable right now (no connection?).</p>';
     }
   } else if (f.kind === 'lift') {
-    highlight([f.coords]);
+    highlight([f.coords], featColor(fid));
     const L = LIFT[f.ltype] || { name: 'Lift', fr: '', ex: '', speed: 4 };
     const a = f.coords[0], b = f.coords[f.coords.length - 1], h = lineLen(f.coords);
     const head = `<div class="pills"><span class="pill">${esc(L.name)}</span>${L.fr ? `<span class="pill soft">${esc(L.fr)}</span>` : ''}${t['aerialway:bubble'] === 'yes' ? '<span class="pill soft">Bubble</span>' : ''}${t['aerialway:heating'] === 'yes' ? '<span class="pill soft">Heated seats</span>' : ''}</div>`;
@@ -1881,7 +1889,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-feat]');
   if (b && sheetOpenFor('opentoday')) {
     const fid = b.dataset.feat, y = $('sheetBody').scrollTop;
-    showFeature(fid); fitFeature(fid); setBack(() => { showOpenToday(); $('sheetBody').scrollTop = y; });
+    showFeature(fid); setPeek(true); setBack(() => { showOpenToday(); $('sheetBody').scrollTop = y; }); requestAnimationFrame(() => fitFeature(fid));
   }
 });
 

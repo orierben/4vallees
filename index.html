@@ -272,6 +272,7 @@ body.two-bars #meetBar{top:calc(var(--st) + 130px)}
 .pin{cursor:grab}.pin svg{transition:transform .12s;transform-origin:50% 100%}.pin.lift svg{transform:translateY(-8px) scale(1.15)}.pin.lift{cursor:grabbing}
 .chev{color:var(--muted);font-size:22px;padding:0 4px}
 #sheetBack{flex:0 0 auto;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.06);display:grid;place-items:center;margin-right:8px;color:inherit;cursor:pointer}#sheetBack[hidden]{display:none}
+@media(max-width:759px){#sheet.peek{max-height:42vh}}
 </style>
 </head>
 <body>
@@ -320,6 +321,6 @@ body.two-bars #meetBar{top:calc(var(--st) + 130px)}
 <script src="maplibre-gl.js"></script>
 <script src="mqtt.min.js"></script>
 <script src="maplibre-contour.min.js"></script>
-<script src="app.js?v=46"></script>
+<script src="app.js?v=47"></script>
 </body>
 </html>
