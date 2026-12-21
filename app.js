@@ -898,7 +898,9 @@ function updateAway(ll) {
   if (away) $('awayTxt').textContent = `You’re ${fmtM(dist(ll, START.center))} from the 4 Vallées`;
 }
 function onPos(p) {
-  trackStats(p.coords); recordTrack(p.coords); updateSpeed(p.coords); updateAway([p.coords.longitude, p.coords.latitude]);
+  if (simOn && !p.sim) { realFix = p; return; }   // while simulating, real GPS waits (and isn't overwritten)
+  if (!p.sim) { trackStats(p.coords); recordTrack(p.coords); updateAway([p.coords.longitude, p.coords.latitude]); }
+  updateSpeed(p.coords);
   const first = !myPos;
   myPos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, alt: p.coords.altitude, spd: p.coords.speed, heading: p.coords.heading, t: Date.now() };
   if (route) navTick();
@@ -911,12 +913,12 @@ function onPos(p) {
   } else meMarker.setLngLat([myPos.lon, myPos.lat]);
   if (first && $('btnMe').dataset.want) flyTo([myPos.lon, myPos.lat], Math.max(map.getZoom(), 14.5));
   else if (follow && !map.isMoving()) followTo([myPos.lon, myPos.lat]);
-  maybePublish();
+  if (!p.sim) maybePublish();   // a simulation is never sent to friends
 }
 async function followTo(ll) {   // gentle pan instead of a full fly-to on every GPS update
   const e = is3d ? await groundAt(ll) : null;
   const turn = navOn && heading != null && (myPos.spd || 0) > 2 ? { bearing: heading } : {};   // heading-up while navigating, like Waze
-  map.easeTo(Object.assign({ center: ll, duration: 900, easing: t => t }, turn, e != null ? { elevation: e } : {}));
+  map.easeTo(Object.assign({ center: ll, duration: simOn ? 1000 : 900, easing: t => t }, turn, e != null ? { elevation: e } : {}));
 }
 function styleMe() {
   if (!meMarker) return;
@@ -1445,11 +1447,12 @@ function dijkstraAll(starts, goalCost, stopAt = Infinity) {
 }
 function pathTo(prev, n) { const path = []; while (prev.has(n)) { const [p, e] = prev.get(n); path.push([p, n, e]); n = p; } return path.reverse(); }
 function dijkstra(starts, goals) { const r = dijkstraAll(starts, new Map(goals)); return r.best == null ? null : pathTo(r.prev, r.best); }
+const cleanLiftName = n => n.replace(/^(TS[A-Z]*\d*(\/\d+)?|TC[A-Z]*\d*|TK[A-Z]*\d*|TM[A-Z]*\d*|TPH)\s+/i, '').replace(/\s*Telemixt?e?$/i, '').trim();
 function stepsOf(path) {
   const steps = [];
   for (const [a, b, e] of path) {
     const f = e.fid ? DB.byId.get(e.fid) : null, t = f ? f.tags : {};
-    const name = e.kind === 'run' ? (t['piste:name'] || t.name || '') : e.kind === 'lift' ? (t.name || '') : '';
+    const name = e.kind === 'run' ? (t['piste:name'] || t.name || '') : e.kind === 'lift' ? cleanLiftName(t.name || '') : '';
     const ref = e.kind === 'run' ? (t['piste:ref'] || t.ref || '') : '';
     const key = e.kind + '|' + (e.kind === 'lift' ? e.fid + (e.down ? 'd' : '') : name + '|' + ref + '|' + e.diff);
     const last = steps[steps.length - 1];
@@ -1499,7 +1502,7 @@ function updateNavBar(k, toNext) {
   $('navVoice').textContent = voiceOn ? '🔊' : '🔇'; $('navVoice').hidden = !navOn;
   if (!s) { $('navTxt').innerHTML = `<b>${esc(route.label)}</b>`; return; }
   const tmp = document.createElement('div'); tmp.innerHTML = stepHtml(s);
-  const lead = navOn && toNext != null ? (toNext > 30 ? 'In ' + fmtM(Math.round(toNext / 10) * 10) : 'Now') : navOn ? 'Now' : 'Route ready · tap for steps';
+  const lead = (simOn ? 'SIMULATION · ' : '') + (navOn && toNext != null ? (toNext > 30 ? 'In ' + fmtM(Math.round(toNext / 10) * 10) : 'Now') : navOn ? 'Now' : 'Route ready · tap for steps');
   $('navTxt').innerHTML = `<small>${lead}</small><br><b>${tmp.querySelector('b').innerHTML}</b>`;
 }
 function showRoute() {
@@ -1510,6 +1513,8 @@ function showRoute() {
     <button class="row" id="navFrom"><span class="grow"><div class="sub">From</div><b>${route.from ? esc(route.fromLabel || 'chosen spot') : 'My location'}</b></span><span class="sub">Change</span></button>
     ${route.from ? `<p class="note">Live guidance follows your GPS, so it starts from your own location. Choose “My location” above to use it.</p>`
       : `<div class="btns"><button class="btn brand" id="navGo"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></svg>Start</button><button class="btn alt" id="navGoV">🔊 Start with voice</button></div>`}
+    <p class="note" style="margin:10px 0 0">Try it from anywhere – fast-forward along the route:</p>
+    <div class="btns"><button class="btn alt" id="navSim">▶ Simulate</button><button class="btn alt" id="navSimV">▶ Simulate with voice</button></div>
     ${levelSeg()}${route.steps.map((s, i) => `<button class="row" data-step="${i}">${stepHtml(s, i)}</button>`).join('')}
     <p class="note">${statusFresh() ? 'Skips lifts and runs the resort marked closed this morning. Things can change during the day' : 'Couldn’t get today’s official status, so closed lifts or runs may be included'} – always follow the signs on the mountain.</p>
     <div class="btns"><button class="btn alt" id="navEnd">End route</button></div>`, 'Using ' + { easy: 'blue runs only', intermediate: 'blue and red runs', all: 'all runs' }[navLevel], 'route');
@@ -1517,6 +1522,7 @@ function showRoute() {
   bindLevel(() => planRoute(route.target, route.label, route.from));
   if ($('navGo')) { $('navGo').onclick = () => startNav(false); $('navGoV').onclick = () => startNav(true); }
   $('navFrom').onclick = () => pickStart(route.target, route.label);
+  $('navSim').onclick = () => simulate(false); $('navSimV').onclick = () => simulate(true);
   $('navEnd').onclick = () => { endNav(); closeSheet(); };
 }
 const levelSeg = () => `<div class="seg" id="navLvl">${[['easy', 'Blue only'], ['intermediate', 'Blue + red'], ['all', 'All runs']].map(([k, v]) => `<button data-lvl="${k}" class="${navLevel === k ? 'sel' : ''}">${v}</button>`).join('')}</div>`;
@@ -1610,29 +1616,61 @@ function startNav(withVoice) {
   if (!route || !route.steps.length) return;
   voiceOn = !!withVoice; store.set('voice', voiceOn);
   navOn = true; navReset(); closeSheet(); setWake(true);
-  if (!myPos) startGeo();
+  if (!myPos && !simOn) startGeo();
   follow = true; $('btnMe').classList.add('on');
   if (voiceOn) say(`Starting route to ${route.label}. First, ${stepSpeech(route.steps[0])}.`, true);   // also unlocks speech on iPhone (needs a tap)
   said.add('now0'); updateNavBar();
 }
-function endNav(msg) { navOn = false; route = null; drawRoute(); if (msg) say(msg); }
+function endNav(msg) { navOn = false; route = null; drawRoute(); if (msg) say(msg); if (simOn) setTimeout(stopSim, msg ? 2500 : 0); }
+
+// ---------- simulation: ride the route at fast-forward, to try navigation at home ----------
+let simOn = false, simTimer = null, realFix = null, savedPos = null;
+const SIM_FF = { run: 5, walk: 5, lift: 14 };   // fast-forward factors (lifts are slow to watch)
+function simulate(voice) {
+  if (!route || !route.line || route.line.length < 2) return;
+  stopSim(true);
+  simOn = true; savedPos = myPos; realFix = null;
+  const L = route.line; let d = 0, prev = L[0].p;
+  const at = dd => { let i = 1; while (i < L.length - 1 && L[i].cum < dd) i++; const a = L[i - 1], b = L[i], f = b.cum > a.cum ? Math.min(1, Math.max(0, (dd - a.cum) / (b.cum - a.cum))) : 0; return { p: [a.p[0] + (b.p[0] - a.p[0]) * f, a.p[1] + (b.p[1] - a.p[1]) * f], k: b.k }; };
+  const feed = (pt, spd) => { const hd = bearingTo(prev, pt); prev = pt; onPos({ sim: true, coords: { latitude: pt[1], longitude: pt[0], accuracy: 5, altitude: null, speed: spd, heading: spd > 0.5 ? hd : null } }); };
+  feed(L[0].p, 0);
+  startNav(voice); $('navBar').classList.add('sim');
+  simTimer = setInterval(() => {
+    if (!navOn) return stopSim();
+    const s = route.steps[at(d).k] || {}, L2 = s.kind === 'lift' ? ((LIFT[s.ltype] || {}).speed || 4) : s.kind === 'walk' ? 1.5 : 9;   // realistic speed, m/s
+    d = Math.min(route.line[route.line.length - 1].cum, d + L2 * (SIM_FF[s.kind] || 5));
+    feed(at(d).p, L2);
+  }, 1000);
+}
+function stopSim(quiet) {
+  clearInterval(simTimer); simTimer = null;
+  if (!simOn) return; simOn = false; $('navBar').classList.remove('sim');
+  myPos = savedPos; if (meMarker) { if (myPos) meMarker.setLngLat([myPos.lon, myPos.lat]); else { meMarker.remove(); meMarker = null; } }
+  if (realFix) onPos(realFix);
+  if (!quiet) status('Simulation ended', 2500);
+}
 function navTick() {   // called on every GPS fix while a route is shown
   if (!route || !route.line || !myPos) return;
   const me = [myPos.lon, myPos.lat], L = route.line;
   if (navPrev && dist(navPrev, me) > 4) heading = bearingTo(navPrev, me);
   if (myPos.heading != null && !isNaN(myPos.heading) && (myPos.spd || 0) > 1.5) heading = myPos.heading;
   navPrev = me;
-  // nearest point, searching forward from where we were (so a run that passes close to itself doesn't confuse us)
-  let bi = navIdx, bd = Infinity;
-  for (let i = Math.max(0, navIdx - 5); i < L.length; i++) { const d = dist(L[i].p, me); if (d < bd) { bd = d; bi = i; } if (i > navIdx + 400) break; }
-  if (bd > 120) for (let i = 0; i < L.length; i++) { const d = dist(L[i].p, me); if (d < bd) { bd = d; bi = i; } }
+  // nearest point ON the route line (not just its corners – a lift is one long straight line),
+  // searching forward from where we were so a run that passes close to itself doesn't confuse us
+  const kx = 111320 * Math.cos(me[1] * Math.PI / 180), ky = 110540;
+  const segAt = i => { const a = L[i].p, b = L[i + 1].p, ax = (a[0] - me[0]) * kx, ay = (a[1] - me[1]) * ky, bx = (b[0] - me[0]) * kx, by = (b[1] - me[1]) * ky, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0; return [Math.hypot(ax + t * dx, ay + t * dy), t]; };
+  let bi = navIdx, bd = Infinity, bt = 0;
+  const scan = (from, to) => { for (let i = from; i < Math.min(to, L.length - 1); i++) { const [d, t] = segAt(i); if (d < bd) { bd = d; bi = i; bt = t; } } };
+  scan(Math.max(0, navIdx - 5), navIdx + 400);
+  if (bd > 120) scan(0, L.length);
   const tol = Math.max(60, (myPos.acc || 0) * 1.5);
   if (navOn && bd > tol) {
-    if (++offCount >= 3 && Date.now() - lastReroute > 15000) { lastReroute = Date.now(); say('Rerouting'); planRoute(route.target, route.label, null, { silent: true }); }
+    if (!simOn && ++offCount >= 3 && Date.now() - lastReroute > 15000) { lastReroute = Date.now(); say('Rerouting'); planRoute(route.target, route.label, null, { silent: true }); }
     return updateNavBar();
   }
   offCount = 0; navIdx = bi;
-  const k = L[bi].k, here = L[bi].cum, next = route.steps[k + 1];
+  const k = L[Math.min(bi + 1, L.length - 1)].k, here = L[bi].cum + bt * (L[Math.min(bi + 1, L.length - 1)].cum - L[bi].cum), next = route.steps[k + 1];
   if (dist(route.to, me) < 40 || (!next && route.line[L.length - 1].cum - here < 30)) {
     if (navOn) { const arr = route.partial ? `You’re as close as the lifts and runs go. ${route.label} is ${fmtM(route.partial)} away.` : `You have arrived at ${route.label}.`; endNav(arr); status(arr, 6000); }
     return;
@@ -1650,7 +1688,7 @@ function navTick() {   // called on every GPS fix while a route is shown
 }
 
 $('navBar').onclick = e => {
-  if (e.target.closest('#navX')) { endNav(); return; }
+  if (e.target.closest('#navX')) { endNav(); stopSim(); return; }
   if (e.target.closest('#navVoice')) { voiceOn = !voiceOn; store.set('voice', voiceOn); if (voiceOn) say('Voice on', true); else if ('speechSynthesis' in window) speechSynthesis.cancel(); updateNavBar(); return; }
   showRoute();
 };
@@ -1677,6 +1715,8 @@ function dropPin(ll) {
   map.on('contextmenu', e => { if (!TOUCH) dropPin(e.lngLat.toArray()); });
 })();
 if (location.hostname === 'localhost') { window.__plan = planRoute; window.__DB = DB; window.__nav = { startNav, navTick, get route() { return route; }, get navOn() { return navOn; } }; }   // test hook (local only)
+
+if (location.hostname === 'localhost') window.__sim = { simulate, get simOn() { return simOn; } };
 // ---------- official lift & run status (status/status.json, refreshed daily at 05:00 by GitHub) ----------
 const normName = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(la|le|les|de|du|des|l|d|piste)\b/g, ' ').replace(/[^a-z0-9]/g, '');
 // official name → name used on the map, where the two are written differently
