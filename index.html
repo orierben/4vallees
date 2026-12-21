@@ -161,12 +161,20 @@ details.more summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44
 /* toast */
 #load{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 76px);z-index:12;background:rgba(11,27,46,.92);color:#fff;border-radius:14px;padding:10px 16px;font-size:13.5px;font-weight:600;max-width:88vw;text-align:center;box-shadow:var(--shadow)}
 #load[hidden]{display:none}
+#navBar{position:fixed;left:12px;right:12px;bottom:calc(var(--sb) + 84px);z-index:6;display:flex;align-items:center;gap:10px;border-radius:18px;padding:10px 10px 10px 14px;background:#0b1b2e;color:#fff;box-shadow:var(--shadow);max-width:520px;margin:0 auto}
+#navBar[hidden]{display:none}
+#navBar #navTxt{flex:1;font-size:14.5px;line-height:1.25;min-width:0}
+#navBar #navTxt small{opacity:.7;font-size:11.5px;font-weight:600}
+#navBar #navX{border:0;width:36px;height:36px;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-size:18px;flex:none}
+#compass.hide{opacity:0;pointer-events:none;transform:scale(.8)}
+#compass{transition:opacity .2s,transform .2s}
+
 #speedo{position:fixed;left:12px;top:calc(var(--st) + 76px);z-index:5;border-radius:16px;padding:8px 12px 7px;min-width:78px;text-align:center;font-variant-numeric:tabular-nums}
 #speedo b{display:block;font-size:26px;line-height:1;font-weight:800;color:var(--ink);letter-spacing:-.5px}
 #speedo small{display:block;font-size:10.5px;font-weight:600;color:var(--muted);margin-top:3px}
 #speedo .top{color:var(--brand)}
 #speedo[hidden],#away[hidden]{display:none}
-#away{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 84px);z-index:6;display:flex;align-items:center;gap:10px;border-radius:16px;padding:8px 8px 8px 14px;font-size:13px;font-weight:600;color:var(--ink);max-width:92vw}
+#away{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 84px);z-index:6;display:flex;align-items:center;gap:10px;border-radius:16px;padding:9px 14px;font-size:13px;font-weight:600;color:var(--ink);max-width:92vw}
 #away button{border:0;border-radius:12px;background:var(--brand);color:#fff;font:inherit;font-weight:700;padding:8px 12px;white-space:nowrap}
 
 
@@ -200,6 +208,7 @@ details.more summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44
 <div id="rail">
   <button class="fab glass" id="btnMe" aria-label="My location" title="My location"><svg class="i" viewBox="0 0 24 24"><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg></button>
   <button class="fab glass on" id="btn3d" aria-label="Toggle 3D" title="3D / 2D">3D</button>
+  <button class="fab glass" id="btnWx" aria-label="Weather" title="Weather" style="display:flex;flex-direction:column;gap:2px;align-items:center;justify-content:center"><span style="font-size:17px">🌤️</span></button>
   <button class="fab glass" id="compass" aria-label="Reset north" title="Reset north"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 8 12h8z" fill="#e11d2e" stroke="#e11d2e"/><path d="M12 21 8 12h8z"/></svg></button>
 </div>
 
@@ -212,7 +221,8 @@ details.more summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44
 </nav>
 
 <div id="speedo" class="glass" hidden aria-live="off"><b id="spNow">0</b><small>km/h · top <span class="top" id="spTop">0</span></small></div>
-<div id="away" class="glass" hidden><span id="awayTxt"></span><button id="awayBack">Go to the 4 Vallées</button></div>
+<div id="away" class="glass" hidden><span id="awayTxt"></span></div>
+<div id="navBar" hidden role="button" aria-label="Route steps"><span id="navTxt"></span><button id="navX" aria-label="End route">✕</button></div>
 <div id="load">Loading map…</div>
 
 <div id="sheet" role="dialog" aria-modal="false" aria-labelledby="sheetTitle">
@@ -224,6 +234,6 @@ details.more summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44
 <script src="maplibre-gl.js"></script>
 <script src="mqtt.min.js"></script>
 <script src="maplibre-contour.min.js"></script>
-<script src="app.js?v=24"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>
