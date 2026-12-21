@@ -642,21 +642,18 @@ async function showFeature(fid) {
     highlight([f.coords]);
     const L = LIFT[f.ltype] || { name: 'Lift', fr: '', ex: '', speed: 4 };
     const a = f.coords[0], b = f.coords[f.coords.length - 1], h = lineLen(f.coords);
-    const durOSM = parseDuration(t['aerialway:duration']);
     const head = `<div class="pills"><span class="pill">${esc(L.name)}</span>${L.fr ? `<span class="pill soft">${esc(L.fr)}</span>` : ''}${t['aerialway:bubble'] === 'yes' ? '<span class="pill soft">Bubble</span>' : ''}${t['aerialway:heating'] === 'yes' ? '<span class="pill soft">Heated seats</span>' : ''}</div>`;
     openSheet(t.name || L.name, head + `<div id="fstats">${statTiles([['Length', fmtM(h)]])}<p class="note">Measuring…</p></div><div class="explain">${esc(L.ex)}</div>` + actions(f.coords[Math.floor(f.coords.length / 2)]), t.ref ? 'Lift no. ' + t.ref : (t.name ? L.name : ''), 'feature');
     const [ea, eb] = await Promise.all([elevAt(a), elevAt(b)]);
     if (!$('fstats')) return;
     const rise = ea != null && eb != null ? Math.abs(eb - ea) : null, slopeLen = rise != null ? Math.hypot(h, rise) : h;
-    const est = !durOSM && L.speed ? slopeLen / L.speed / 60 : null;
     $('fstats').innerHTML = statTiles([
       ['Length', fmtM(slopeLen), rise != null ? fmtM(h) + ' on the map' : ''],
       ['Rise', rise != null ? nf(rise) + ' m' : '', ea != null ? `${nf(Math.min(ea, eb))} → ${nf(Math.max(ea, eb))} m` : ''],
-      ['Ride time', durOSM ? fmtMin(durOSM) : est ? '≈ ' + fmtMin(est) : '', durOSM ? 'operator data' : est ? 'estimate' : ''],
       ['Seats', t['aerialway:occupancy'] ? esc(t['aerialway:occupancy']) + ' per ' + (/cable_car|gondola|mixed/.test(f.ltype) ? 'cabin' : f.ltype === 'chair_lift' ? 'chair' : 'carrier') : ''],
       ['Capacity', t['aerialway:capacity'] ? nf(+t['aerialway:capacity']) + ' / h' : ''],
       ['Avg. gradient', rise != null && h ? pct(rise / h) : '', rise != null && h ? deg(rise / h) : '']
-    ]) + (est ? '<p class="note">Ride time is estimated from the length and a typical speed for this lift type – the operator’s time isn’t in OpenStreetMap.</p>' : '');
+    ]);
   } else if (f.kind === 'resto') {
     highlight([f.coords]);
     const ll = f.coords[0], off = f.off, site = t.website || t['contact:website'];
@@ -1458,7 +1455,7 @@ setTimeout(() => { if (loadEl.textContent === 'Loading map…') status('', 0); }
 window.addEventListener('hashchange', handleJoinHash);
 function welcome() {
   store.set('welcomed2', true);
-  openSheet('Welcome to the 4 Vallées', `<div class="explain">The whole ski area in 3D: runs by colour, every lift and the mountain restaurants. Tap anything on the map for details – length, vertical, slope and ride times.</div>
+  openSheet('Welcome to the 4 Vallées', `<div class="explain">The whole ski area in 3D: runs by colour, every lift and the mountain restaurants. Tap anything on the map for details – length, vertical and slope.</div>
   <div class="stats"><div class="stat"><span>Explore</span><b>🔎</b><small>find runs, lifts, food</small></div><div class="stat"><span>Friends</span><b>📍</b><small>see your group live</small></div><div class="stat"><span>Offline</span><b>📶</b><small>save the map for the slopes</small></div></div>
   <div class="btns"><button class="btn brand" id="wJoin">Set up friends</button><button class="btn alt" id="wLater">Explore the map</button></div>
   <p class="note">Tip: on iPhone tap Share in Safari → “Add to Home Screen” so it opens like a normal app. Before the trip, use Map → “Save map for offline use”.</p>`, 'Nendaz · Verbier · Veysonnaz · Thyon · La Tzoumaz · Bruson', 'welcome');
