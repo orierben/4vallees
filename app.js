@@ -73,7 +73,7 @@ const OFFICIAL = [/tracouet/, /plan.?du.?fou/, /combatseline/, /gentianes/, /igl
   /magrapp/, /remointze/, /novelly/, /ice ?cube/, /buvette de la chaux|la chaux/, /chez dany/, /cabane de tortin/].map(r => [r, {}]);
 const CUISINE = { regional: 'Local (Valais)', swiss: 'Swiss', french: 'French', italian: 'Italian', pizza: 'Pizza', burger: 'Burgers', international: 'International', fondue: 'Fondue', raclette: 'Raclette', cheese: 'Cheese', local: 'Local', steak_house: 'Steakhouse', grill: 'Grill', sandwich: 'Sandwiches', coffee_shop: 'Coffee', crepe: 'Crêpes', asian: 'Asian', thai: 'Thai', japanese: 'Japanese', sushi: 'Sushi', chinese: 'Chinese', indian: 'Indian', mexican: 'Mexican', kebab: 'Kebab', vegetarian: 'Vegetarian', fish: 'Fish', seafood: 'Seafood', ice_cream: 'Ice cream', bakery: 'Bakery' };
 // Neighbouring ski areas that fall inside the search box but are not part of the 4 Vallées
-const EXCLUDE = [[7.0, 46.10, 7.185, 46.30], [7.24, 46.0, 7.50, 46.055], [7.38, 46.0, 7.50, 46.11], [7.42, 46.215, 7.60, 46.30]];
+const EXCLUDE = [[7.0, 46.10, 7.185, 46.30], [7.24, 46.0, 7.50, 46.055], [7.38, 46.0, 7.50, 46.11], [7.42, 46.10, 7.50, 46.14], [7.42, 46.20, 7.60, 46.30]];   // neighbouring areas: Ovronnaz, Lac des Dix, Evolène, Nax
 
 // ---------- helpers ----------
 const $ = id => document.getElementById(id);
@@ -1544,11 +1544,11 @@ if (location.hostname === 'localhost') { window.__plan = planRoute; window.__DB 
 const normName = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(la|le|les|de|du|des|l|d|piste)\b/g, ' ').replace(/[^a-z0-9]/g, '');
 // official name → name used on the map, where the two are written differently
 const STATUS_ALIAS = { chassoure: 'tortinchassoure', tortingentianes: 'tortincolgentianes', prariontracouet: 'tscd610prariontelemixt', siviezplanfou: 'siviez',
-  bambinoi: 'bambino1', bambinoii: 'bambino2', chottes: 'chottesmeinagrepponblanc', piguetgallandtelemixteplanardssavoleyres: 'tmxsavoleyres', tzoumazsavoleyres: 'tzoumaz', tapissiviez: 'thesiviezmagiccarpet' };
+  bambinoi: 'bambino1', bambinoii: 'bambino2', chottes: 'chottesmeinagrepponblanc', piguetgallandtelemixteplanardssavoleyres: 'tmxsavoleyres', tzoumazsavoleyres: 'tzoumaz', tapissiviez: 'thesiviezmagiccarpet', novelly: 'combatseline' };
 const TYPE_OK = (off, lt) => { off = off.toLowerCase();
   if (/chair/.test(off)) return lt === 'chair_lift'; if (/t[ée]l[ée]mixte/.test(off)) return lt === 'mixed_lift';
   if (/magic carpet/.test(off)) return lt === 'magic_carpet'; if (/ski lift|pony/.test(off)) return /^(drag_lift|t-bar|j-bar|platter|rope_tow)$/.test(lt);
-  if (/cable car|aerial/.test(off)) return /^(gondola|cable_car)$/.test(lt); if (/funi/.test(off)) return lt === 'funicular'; return false; };
+  if (/cable car|aerial/.test(off)) return /^(gondola|cable_car)$/.test(lt); if (/funispace/.test(off)) return lt === 'cable_car'; if (/funi/.test(off)) return lt === 'funicular'; return false; };
 const COLOR_OF = { novice: 'blue', easy: 'blue', intermediate: 'red', advanced: 'black', expert: 'black', freeride: 'yellow', extreme: 'yellow' };
 let ST = null, stByFid = new Map();
 const statusFresh = () => ST && Date.now() - Date.parse(ST.fetched) < 36 * 3600000;
