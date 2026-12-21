@@ -1507,13 +1507,16 @@ function showRoute() {
   openSheet('Route to ' + route.label, `${statTiles([['Skiing', fmtM(route.ski)], ['Lifts', String(route.lifts)], ['Steps', String(route.steps.length)]])}
     ${route.joinedLow ? `<div class="explain warn">The top of this run can’t be reached by lift (it starts off-piste). This route takes you to the lowest part you can get to.</div>` : ''}
     ${route.partial ? `<div class="explain warn">No lift or run reaches this exact spot. This route takes you as close as possible – ${fmtM(route.partial)} away.</div>` : route.harder ? `<div class="explain warn">There’s no way using only the runs you chose, so this route includes harder runs (black or yellow).</div>` : ''}
-    <div class="btns"><button class="btn brand" id="navGo"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></svg>Start · voice guidance</button></div>
+    <button class="row" id="navFrom"><span class="grow"><div class="sub">From</div><b>${route.from ? esc(route.fromLabel || 'chosen spot') : 'My location'}</b></span><span class="sub">Change</span></button>
+    ${route.from ? `<p class="note">Live guidance follows your GPS, so it starts from your own location. Choose “My location” above to use it.</p>`
+      : `<div class="btns"><button class="btn brand" id="navGo"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></svg>Start</button><button class="btn alt" id="navGoV">🔊 Start with voice</button></div>`}
     ${levelSeg()}${route.steps.map((s, i) => `<button class="row" data-step="${i}">${stepHtml(s, i)}</button>`).join('')}
     <p class="note">${statusFresh() ? 'Skips lifts and runs the resort marked closed this morning. Things can change during the day' : 'Couldn’t get today’s official status, so closed lifts or runs may be included'} – always follow the signs on the mountain.</p>
     <div class="btns"><button class="btn alt" id="navEnd">End route</button></div>`, 'Using ' + { easy: 'blue runs only', intermediate: 'blue and red runs', all: 'all runs' }[navLevel], 'route');
   $('sheetBody').querySelectorAll('[data-step]').forEach(b => b.onclick = () => { const s = route.steps[+b.dataset.step], bb = new maplibregl.LngLatBounds(); s.coords.forEach(p => bb.extend(p)); closeSheet(); map.fitBounds(bb, { padding: 80, maxZoom: 15.5, pitch: is3d ? 55 : 0, duration: 1200 }); });
   bindLevel(() => planRoute(route.target, route.label, route.from));
-  $('navGo').onclick = startNav;
+  if ($('navGo')) { $('navGo').onclick = () => startNav(false); $('navGoV').onclick = () => startNav(true); }
+  $('navFrom').onclick = () => pickStart(route.target, route.label);
   $('navEnd').onclick = () => { endNav(); closeSheet(); };
 }
 const levelSeg = () => `<div class="seg" id="navLvl">${[['easy', 'Blue only'], ['intermediate', 'Blue + red'], ['all', 'All runs']].map(([k, v]) => `<button data-lvl="${k}" class="${navLevel === k ? 'sel' : ''}">${v}</button>`).join('')}</div>`;
@@ -1538,7 +1541,7 @@ async function planRoute(target, label, from, opt = {}) {
   await buildGraph();
   const start = from || (myPos ? [myPos.lon, myPos.lat] : null);
   const starts = start ? G.near(start, 250).map(([id, d]) => [id, d / 1.2]) : [];
-  if (!starts.length) { status(''); if (opt.silent) return; return pickStart(target, label); }
+  if (!starts.length) { status(''); if (opt.silent) return; return pickStart(target, label, from ? 'That spot isn’t on a run or lift – pick another start.' : myPos ? 'You’re not on the slopes right now – pick where to start from.' : 'Your location is off – pick where to start from.'); }
   const goals = await goalsFor(target);
   let r = dijkstraAll(starts, goals), harder = false, partial = 0;
   if (r.best == null && navLevel !== 'all') {   // nothing at this level – allow every run, and say so
@@ -1559,17 +1562,21 @@ async function planRoute(target, label, from, opt = {}) {
   const steps = path.length ? stepsOf(path) : [];
   const wasNav = navOn;
   const joinedLow = target.runFid && (goalFrac.get(r.best) || 0) > 0.5;
-  route = { to: target.ll, target, label, from, steps, harder, partial, joinedLow, ski: steps.filter(s => s.kind === 'run').reduce((a, s) => a + s.len, 0), lifts: steps.filter(s => s.kind === 'lift').length };
+  route = { to: target.ll, target, label, from, fromLabel: opt.fromLabel, steps, harder, partial, joinedLow, ski: steps.filter(s => s.kind === 'run').reduce((a, s) => a + s.len, 0), lifts: steps.filter(s => s.kind === 'lift').length };
   buildLine(); drawRoute();
   if (opt.silent) { navReset(); if (wasNav) navOn = true; return; }
   navOn = false; showRoute();
   if (steps.length) { const bb = new maplibregl.LngLatBounds(); steps.forEach(s => s.coords.forEach(p => bb.extend(p)));
     map.fitBounds(bb, { padding: { top: 90, bottom: Math.round(innerHeight * 0.45), left: 40, right: 80 }, maxZoom: 15, pitch: is3d ? 50 : 0, duration: 1400 }); }
 }
-function pickStart(target, label) {
-  openSheet('Where are you starting?', `<p class="note">${myPos ? 'You’re not on the slopes right now' : 'Your location is off'} – pick a starting point.</p>` +
+function pickStart(target, label, why) {
+  openSheet('Start from', (why ? `<p class="note">${esc(why)}</p>` : '') +
+    `<button class="row" data-from="me"><span class="grow"><b>📍 My location</b><div class="sub">${myPos ? 'Live guidance with GPS' : 'Turns on your location'}</div></span></button>` +
     PLACES.map(([n, sub, x, y], i) => `<button class="row" data-from="${i}"><span class="grow"><b>${esc(n)}</b><div class="sub">${esc(sub)}</div></span></button>`).join(''), esc(label), 'route');
-  $('sheetBody').querySelectorAll('[data-from]').forEach(b => b.onclick = () => { const p = PLACES[+b.dataset.from]; planRoute(target, label, [p[2], p[3]]); });
+  $('sheetBody').querySelectorAll('[data-from]').forEach(b => b.onclick = () => {
+    if (b.dataset.from === 'me') { if (!myPos) { startGeo(); status('Finding you…', 4000); setTimeout(() => planRoute(target, label), 3500); return; } return planRoute(target, label); }
+    const p = PLACES[+b.dataset.from]; planRoute(target, label, [p[2], p[3]], { fromLabel: p[0] });
+  });
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-nav]'); if (!b) return; const [x, y] = b.dataset.nav.split(',').map(Number); planRoute({ ll: [x, y], runFid: b.dataset.run || null }, b.dataset.label || 'destination'); });
 
@@ -1599,12 +1606,13 @@ function sideOf(target) {
   const rel = norm180(bearingTo([myPos.lon, myPos.lat], target) - heading);
   return rel > 25 && rel < 155 ? ' on your right' : rel < -25 && rel > -155 ? ' on your left' : '';
 }
-function startNav() {
+function startNav(withVoice) {
   if (!route || !route.steps.length) return;
+  voiceOn = !!withVoice; store.set('voice', voiceOn);
   navOn = true; navReset(); closeSheet(); setWake(true);
   if (!myPos) startGeo();
   follow = true; $('btnMe').classList.add('on');
-  say(`Starting route to ${route.label}. First, ${stepSpeech(route.steps[0])}.`, true);   // also unlocks speech on iPhone (needs a tap)
+  if (voiceOn) say(`Starting route to ${route.label}. First, ${stepSpeech(route.steps[0])}.`, true);   // also unlocks speech on iPhone (needs a tap)
   said.add('now0'); updateNavBar();
 }
 function endNav(msg) { navOn = false; route = null; drawRoute(); if (msg) say(msg); }
