@@ -853,7 +853,7 @@ async function showFeature(fid) {
       ['Avg. gradient', rise != null && h ? pct(rise / h) : '', rise != null && h ? deg(rise / h) : '']
     ]);
   } else if (f.kind === 'resto') {
-    highlight([f.coords]);
+    highlight([f.coords], '#ff5a3c');
     const ll = f.coords[0], off = f.off, site = t.website || t['contact:website'];
     const phone = t.phone || t['contact:phone'] || '';
     const cuisine = (t.cuisine || '').split(';').map(c => CUISINE[c.trim()] || c.trim().replace(/_/g, ' ')).filter(Boolean).join(', ');
@@ -865,7 +865,7 @@ async function showFeature(fid) {
         ['Phone', phone ? `<a href="tel:${esc(phone.replace(/\s/g, ''))}">${esc(phone)}</a>` : ''],
         ['Website', site ? `<a href="${esc(/^https?:/.test(site) ? site : 'https://' + site)}" target="_blank" rel="noopener">${esc(site.replace(/^https?:\/\//, '').slice(0, 40))}</a>` : ''],
         ['Terrace', t.outdoor_seating === 'yes' ? 'Yes' : '']
-      ]) + actions(ll, t.name, ll), nearestVillage(ll), 'feature');
+      ]) + (phone ? `<div class="btns"><a class="btn alt" href="tel:${esc(phone.replace(/\s/g, ''))}">📞 Call to book a table</a></div>` : '') + actions(ll, t.name, ll), nearestVillage(ll), 'feature');
     const e = parseFloat(t.ele);
     if ($('fstats')) $('fstats').innerHTML = statTiles([['Altitude', e > 0 ? nf(e) + ' m' : ''], ['From you', myPos ? fmtM(dist([myPos.lon, myPos.lat], ll)) : '', myPos ? 'straight line' : '']]);
   } else if (f.kind === 'station') {
@@ -2078,7 +2078,10 @@ function statusHtml(fid) {
   const when = ST.changed ? ST.changed.replace(/^(\d\d)\.(\d\d)\.\d{4} /, '$1.$2 ') : '';
   const hrs = s.hours ? esc(s.hours.replace('-', '–')) : '';
   const [cls, txt] = s.status === 'closed' ? ['bad', 'Closed today'] : s.status === 'open' ? ['ok', hrs ? 'Open today · ' + hrs : 'Open today'] : ['ok', hrs ? 'Running today · ' + hrs : 'Running today'];
-  return `<div class="stat-row ${cls}"><span class="dot"></span><b>${txt}</b>
+  const m = s.status !== 'closed' && statusFresh() && s.hours && s.hours.match(/(\d{1,2}):(\d{2})\s*$/);
+  let left = '';
+  if (m) { const c = new Date(); c.setHours(+m[1], +m[2], 0, 0); const mins = Math.round((c - Date.now()) / 60e3); if (mins > 0 && mins < 240) left = ` · closes in ${mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min'}`; }
+  return `<div class="stat-row ${cls}"><span class="dot"></span><b>${txt}${left}</b>
     <small>${statusFresh() ? 'Official resort info' + (when ? ', updated ' + esc(when) : '') : 'Old info – couldn’t update today'}</small></div>`;
 }
 
