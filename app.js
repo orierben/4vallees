@@ -237,7 +237,7 @@ const style = {
 const map = new maplibregl.Map({
   container: 'map', style, ...START, maxPitch: TOUCH ? 70 : 75, attributionControl: { compact: true },
   prefetchZoomDelta: TOUCH ? 1 : 3, refreshExpiredTiles: false,
-  pixelRatio: Math.min(window.devicePixelRatio || 1, TOUCH ? 1.5 : 2), fadeDuration: 0, minZoom: 2, renderWorldCopies: false,
+  pixelRatio: Math.min(window.devicePixelRatio || 1, TOUCH ? 1.5 : 2), fadeDuration: 0, minZoom: 2, maxZoom: 16.5, renderWorldCopies: false,
   // We set the camera's target height ourselves (from the real elevation model). MapLibre's own
   // ground-clamping uses whatever terrain tile happens to be loaded and made fly-to targets miss.
   centerClampedToGround: false
@@ -293,6 +293,7 @@ function addIcons() {
   map.addImage('resto', makeIcon((g, s) => { rr(g, s, '#ff5a3c', '#fff'); forkKnife(g); }), { pixelRatio: 2 });
   map.addImage('resto-star', makeIcon((g, s) => { rr(g, s, '#ff5a3c', '#f5b400'); forkKnife(g); }), { pixelRatio: 2 });
 }
+if (location.hostname === 'localhost') window.__map = map;
 
 // ---------- OpenStreetMap data ----------
 const DB = { features: [], byId: new Map() };
@@ -447,7 +448,7 @@ async function loadData(force) {
     } catch (e) { console.warn('data', e); }
   }
   if (cached && cached.els) { if (!good) applyData(cached.els); status(force ? 'Can’t reach the data servers right now – showing saved data.' : '', force ? 4000 : 0); return; }
-  status('Couldn’t load run data. Showing a backup run layer – try again from Map.', 7000);
+  status('Couldn’t load run data. Showing a simpler run layer for now – try again from Map.', 7000);
   layerPrefs.snow = true; applyLayerPrefs();
 }
 
@@ -531,6 +532,19 @@ function openSheet(title, html, sub = '', tag = '') {
   $('sheetTitle').textContent = title; $('sheetSub').textContent = sub; $('sheetSub').hidden = !sub;
   $('sheetBody').innerHTML = html; sheet.classList.add('open'); $('sheetBody').scrollTop = 0; sheetTag = tag;
   for (const b of $('dock').children) b.classList.toggle('on', b.dataset.tag === tag && !!tag);
+  setBack(null);
+}
+// a "back" arrow in the sheet header, for screens opened from a list
+let sheetBackFn = null;
+function setBack(fn) { sheetBackFn = fn; $('sheetBack').hidden = !fn; }
+$('sheetBack').onclick = () => { const fn = sheetBackFn; if (!fn) return; clearHighlight(); fn(); };
+// frame a whole run or lift on screen, above the sheet
+function fitFeature(fid) {
+  const f = DB.byId.get(fid); if (!f) return;
+  const segs = f.kind === 'piste' && !f.area ? runGroup(fid) : [f.coords];
+  const b = new maplibregl.LngLatBounds(); for (const c of segs) for (const p of c) b.extend(p);
+  const wide = innerWidth > 700;
+  map.fitBounds(b, { padding: wide ? { top: 80, bottom: 120, left: 460, right: 90 } : { top: 90, bottom: Math.round(innerHeight * 0.52), left: 40, right: 80 }, maxZoom: 15.5, pitch: is3d ? 50 : 0, duration: 1400 });
 }
 function closeSheet() { sheet.classList.remove('open'); sheetTag = ''; for (const b of $('dock').children) b.classList.remove('on'); clearHighlight(); }
 const sheetOpenFor = tag => sheet.classList.contains('open') && sheetTag === tag;
@@ -761,7 +775,7 @@ $('btnLegend').onclick = () => {
 };
 
 // ---------- map settings ----------
-const layerPrefs = Object.assign({ base: 'winter', snow: false, other: false, resto: true, allResto: false }, store.get('layers', {}));
+const layerPrefs = Object.assign({ base: 'winter', snow: false, other: false, resto: true, allResto: false }, store.get('layers', {}), { snow: false });   // the OpenSnowMap overlay is only an emergency fallback now
 if (layerPrefs.sat) { layerPrefs.base = 'sat'; delete layerPrefs.sat; }
 function restoFilter() { return layerPrefs.allResto ? ['==', ['get', 'kind'], 'resto'] : ['all', ['==', ['get', 'kind'], 'resto'], ['==', ['get', 'ski'], 1]]; }
 function setVis(id, on) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }
@@ -781,14 +795,14 @@ $('btnLayers').onclick = () => {
   const cards = [['winter', 'Winter', 'linear-gradient(160deg,#ffffff,#c8d8ee 55%,#5f7ea6)'], ['sat', 'Satellite', 'linear-gradient(160deg,#6b7f5d,#3c4a36 50%,#d9dde3)'], ['topo', 'Topo', 'linear-gradient(160deg,#f4f1e6,#d9e5c9 55%,#a7b98f)']];
   openSheet('Map', `<div class="basecards" id="baseSel">${cards.map(([k, v, g]) => `<button data-base="${k}" class="${layerPrefs.base === k ? 'sel' : ''}"><i style="background:${g}"></i><span>${v}</span></button>`).join('')}</div>` +
     tg('tResto', 'Mountain restaurants', layerPrefs.resto) + tg('tAllResto', 'Village restaurants too', layerPrefs.allResto) +
-    tg('tOther', 'Touring, cross-country & sledging', layerPrefs.other) + tg('tSnow', 'Backup run layer', layerPrefs.snow, 'OpenSnowMap') +
+    tg('tOther', 'Touring, cross-country & sledging', layerPrefs.other) +
     `<h3>Use without signal</h3><p class="note">Saves the map, terrain and labels of the whole 4 Vallées on this phone (about 80 MB). Do it once on Wi-Fi before the trip.${store.get('offlineAt', 0) ? ' Last saved: ' + new Date(store.get('offlineAt', 0)).toLocaleDateString('en-GB') + '.' : ''}</p>
     <div class="btns"><button class="btn brand" id="dlOff">${offlineBusy ? 'Saving map…' : 'Save map for offline use'}</button></div>
     <div class="btns"><button class="btn alt" id="reData">Refresh run & lift data</button></div>
     <p class="note">Runs, lifts and restaurants: OpenStreetMap${dataStamp ? ', updated ' + esc(new Date(dataStamp).toLocaleDateString('en-GB')) : ''}. Saved on the phone, so they show even without signal.</p>`, 'Style, layers and offline', 'layers');
   $('baseSel').onclick = e => { const b = e.target.closest('[data-base]'); if (!b) return; layerPrefs.base = b.dataset.base; store.set('layers', layerPrefs); for (const x of $('baseSel').children) x.classList.toggle('sel', x === b); applyLayerPrefs(); };
   const bind = (id, k) => $(id).onchange = e => { layerPrefs[k] = e.target.checked; store.set('layers', layerPrefs); applyLayerPrefs(); };
-  bind('tResto', 'resto'); bind('tAllResto', 'allResto'); bind('tOther', 'other'); bind('tSnow', 'snow');
+  bind('tResto', 'resto'); bind('tAllResto', 'allResto'); bind('tOther', 'other');
   $('reData').onclick = () => { closeSheet(); loadData(true); };
   $('dlOff').onclick = () => downloadOffline($('dlOff'));
 };
@@ -1864,7 +1878,11 @@ function showOpenToday() {
 }
 document.addEventListener('click', e => {
   if (e.target.closest('#openToday')) { showOpenToday(); return; }
-  const b = e.target.closest('[data-feat]'); if (b && sheetOpenFor('opentoday')) showFeature(b.dataset.feat);
+  const b = e.target.closest('[data-feat]');
+  if (b && sheetOpenFor('opentoday')) {
+    const fid = b.dataset.feat, y = $('sheetBody').scrollTop;
+    showFeature(fid); fitFeature(fid); setBack(() => { showOpenToday(); $('sheetBody').scrollTop = y; });
+  }
 });
 
 if (location.hostname === 'localhost') { window.stByFid = stByFid; window.showFeature = showFeature; }

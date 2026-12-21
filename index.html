@@ -271,6 +271,7 @@ body.two-bars #meetBar{top:calc(var(--st) + 130px)}
 .linkbtn{display:block;margin:8px auto 0;background:none;border:0;color:var(--muted);font-size:14px;padding:8px}
 .pin{cursor:grab}.pin svg{transition:transform .12s;transform-origin:50% 100%}.pin.lift svg{transform:translateY(-8px) scale(1.15)}.pin.lift{cursor:grabbing}
 .chev{color:var(--muted);font-size:22px;padding:0 4px}
+#sheetBack{flex:0 0 auto;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.06);display:grid;place-items:center;margin-right:8px;color:inherit;cursor:pointer}#sheetBack[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -312,13 +313,13 @@ body.two-bars #meetBar{top:calc(var(--st) + 130px)}
 
 <div id="sheet" role="dialog" aria-modal="false" aria-labelledby="sheetTitle">
   <div class="grab"></div>
-  <div id="sheetHead"><div class="t"><h2 id="sheetTitle"></h2><p id="sheetSub"></p></div><button id="sheetClose" aria-label="Close"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="sheetHead"><button id="sheetBack" aria-label="Back" hidden><svg class="i" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M15 5l-7 7 7 7"/></svg></button><div class="t"><h2 id="sheetTitle"></h2><p id="sheetSub"></p></div><button id="sheetClose" aria-label="Close"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="sheetBody"></div>
 </div>
 
 <script src="maplibre-gl.js"></script>
 <script src="mqtt.min.js"></script>
 <script src="maplibre-contour.min.js"></script>
-<script src="app.js?v=44"></script>
+<script src="app.js?v=46"></script>
 </body>
 </html>
