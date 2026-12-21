@@ -652,8 +652,8 @@ async function showFeature(fid) {
         ['Website', site ? `<a href="${esc(/^https?:/.test(site) ? site : 'https://' + site)}" target="_blank" rel="noopener">${esc(site.replace(/^https?:\/\//, '').slice(0, 40))}</a>` : ''],
         ['Terrace', t.outdoor_seating === 'yes' ? 'Yes' : '']
       ]) + actions(ll, t.name), nearestVillage(ll), 'feature');
-    const e = await elevAt(ll);
-    if ($('fstats')) $('fstats').innerHTML = statTiles([['Altitude', e ? '≈ ' + nf(Math.round(e / 10) * 10) + ' m' : ''], ['From you', myPos ? fmtM(dist([myPos.lon, myPos.lat], ll)) : '', myPos ? 'straight line' : '']]);
+    const e = parseFloat(t.ele);
+    if ($('fstats')) $('fstats').innerHTML = statTiles([['Altitude', e > 0 ? nf(e) + ' m' : ''], ['From you', myPos ? fmtM(dist([myPos.lon, myPos.lat], ll)) : '', myPos ? 'straight line' : '']]);
   } else if (f.kind === 'station') {
     highlight([f.coords]);
     const ll = f.coords[0];
@@ -712,9 +712,8 @@ const liftGlyph = t => ({ cable_car: 'CC', gondola: 'G', mixed_lift: 'GM', chair
 // ---------- areas ----------
 $('btnPlaces').onclick = () => {
   if (sheetOpenFor('places')) return closeSheet();
-  openSheet('Jump to an area', PLACES.map(([n, sub, x, y, z]) => `<button class="row" data-fly="${x},${y},${z}"><span class="ico" style="background:linear-gradient(135deg,#1463ff,#00b3d6)"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M2 20 9 8l4 6 3-4 6 10z"/></svg></span><span class="grow"><b>${esc(n)}</b><div class="sub">${esc(sub)}<span data-alt="${x},${y}"></span></div></span></button>`).join('') +
+  openSheet('Jump to an area', PLACES.map(([n, sub, x, y, z]) => `<button class="row" data-fly="${x},${y},${z}"><span class="ico" style="background:linear-gradient(135deg,#1463ff,#00b3d6)"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M2 20 9 8l4 6 3-4 6 10z"/></svg></span><span class="grow"><b>${esc(n)}</b><div class="sub">${esc(sub)}</div></span></button>`).join('') +
     `<button class="row" id="allArea"><span class="ico" style="background:#0b1b2e">4V</span><span class="grow"><b>The whole 4 Vallées</b><div class="sub">Overview</div></span></button>`, '', 'places');
-  document.querySelectorAll('[data-alt]').forEach(async el => { const e = await elevAt(el.dataset.alt.split(',').map(Number)); if (e) el.textContent = ' · ≈ ' + nf(Math.round(e / 10) * 10) + ' m'; });
   $('allArea').onclick = async () => { closeSheet(); const e = is3d ? await groundAt(START.center) : null; map.flyTo(Object.assign({ ...START, pitch: is3d ? START.pitch : 0, duration: 1800 }, e != null ? { elevation: e } : {})); };
 };
 
