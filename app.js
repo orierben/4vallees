@@ -537,7 +537,7 @@ function openSheet(title, html, sub = '', tag = '') {
   $('sheetTitle').textContent = title; $('sheetSub').textContent = sub; $('sheetSub').hidden = !sub;
   $('sheetBody').innerHTML = html; sheet.classList.add('open'); $('sheetBody').scrollTop = 0; sheetTag = tag;
   for (const b of $('dock').children) b.classList.toggle('on', b.dataset.tag === tag && !!tag);
-  setBack(null); setPeek(false);
+  setBack(null); setPeek(tag === 'feature');   // runs, lifts, restaurants open small so the map stays visible
 }
 // a "back" arrow in the sheet header, for screens opened from a list
 let sheetBackFn = null;
@@ -545,18 +545,39 @@ function setPeek(on) { sheet.classList.toggle('peek', !!on); }
 function setBack(fn) { sheetBackFn = fn; $('sheetBack').hidden = !fn; }
 $('sheetBack').onclick = () => { const fn = sheetBackFn; if (!fn) return; clearHighlight(); fn(); };
 // frame a whole run or lift on screen, above the sheet
-function fitFeature(fid) {
+async function fitFeature(fid) {
   const f = DB.byId.get(fid); if (!f) return;
   const segs = f.kind === 'piste' && !f.area ? runGroup(fid) : [f.coords];
   const b = new maplibregl.LngLatBounds(); for (const c of segs) for (const p of c) b.extend(p);
-  const wide = innerWidth > 700;
-  map.fitBounds(b, { padding: wide ? { top: 80, bottom: 120, left: 460, right: 90 } : { top: 90, bottom: Math.min(Math.round(innerHeight * 0.6), sheet.classList.contains('open') ? sheet.offsetHeight + 24 : 120), left: 40, right: 80 }, maxZoom: 15.5, pitch: is3d ? 50 : 0, duration: 1400 });
+  const wide = innerWidth > 700, peek = sheet.classList.contains('peek');
+  const sh = !sheet.classList.contains('open') ? 0 : peek ? innerHeight * 0.42 : Math.min(sheet.getBoundingClientRect().height, innerHeight * 0.78);
+  const pad = wide ? { top: 90, bottom: 110, left: 470, right: 100 } : { top: 110, bottom: Math.round(sh + 30), left: 50, right: 90 };
+  const cam = map.cameraForBounds(b, { padding: pad, bearing: map.getBearing() }); if (location.hostname === 'localhost') window.__lastCam = { cam, pad };
+  if (!cam) return;
+  // not closer than you can still see around it
+  const z = Math.max(12, Math.min(cam.zoom - (is3d ? 0.3 : 0), 14.6));
+  // put the run in the middle of the part of the screen that the sheet doesn't cover
+  const W = 512 * 2 ** z, bc = b.getCenter(), rad_ = Math.PI / 180;
+  const wx = (bc.lng + 180) / 360 * W, wy = (1 - Math.log(Math.tan(bc.lat * rad_) + 1 / Math.cos(bc.lat * rad_)) / Math.PI) / 2 * W;
+  const sx = (pad.right - pad.left) / 2, sy = (pad.bottom - pad.top) / 2, br = map.getBearing() * rad_;
+  const ox = sx * Math.cos(br) - sy * Math.sin(br), oy = sx * Math.sin(br) + sy * Math.cos(br);
+  const cx = wx + ox, cy = wy + oy;
+  const center = [cx / W * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * cy / W))) / rad_];
+  const e = is3d ? await Promise.race([groundAt(center), new Promise(r => setTimeout(() => r(null), 600))]) : null;
+  const o = { center, zoom: z, pitch: is3d ? 50 : 0, duration: 1400, essential: true }; if (e != null) o.elevation = e;
+  map.easeTo(o);
 }
 function closeSheet() { sheet.classList.remove('open'); sheetTag = ''; for (const b of $('dock').children) b.classList.remove('on'); clearHighlight(); }
 const sheetOpenFor = tag => sheet.classList.contains('open') && sheetTag === tag;
 $('sheetClose').onclick = closeSheet;
-{ let y0 = null; sheet.addEventListener('touchstart', e => { if ($('sheetBody').scrollTop <= 0) y0 = e.touches[0].clientY; }, { passive: true });
-  sheet.addEventListener('touchend', e => { if (y0 != null && e.changedTouches[0].clientY - y0 > 70) closeSheet(); y0 = null; }, { passive: true }); }
+// swipe the top of the sheet: up = bigger, down = smaller, then closed
+{ let y0 = null, fromHead = false;
+  sheet.addEventListener('touchstart', e => { fromHead = !!e.target.closest('#sheetHead, .grab'); y0 = fromHead || $('sheetBody').scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+  sheet.addEventListener('touchend', e => {
+    if (y0 == null) return; const dy = e.changedTouches[0].clientY - y0; y0 = null;
+    if (dy < -40 && fromHead && sheet.classList.contains('peek')) setPeek(false);
+    else if (dy > 70) { if (sheetTag === 'feature' && !sheet.classList.contains('peek')) setPeek(true); else closeSheet(); }
+  }, { passive: true }); }
 $('btnWx').dataset.tag = 'wx'; $('btnSearch').dataset.tag = 'search'; $('btnPlaces').dataset.tag = 'places'; $('btnLayers').dataset.tag = 'layers'; $('btnLegend').dataset.tag = 'legend'; $('btnStats').dataset.tag = 'me';
 
 const kv = rows => '<dl class="kv">' + rows.filter(r => r[1] != null && r[1] !== '').map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('') + '</dl>';
@@ -941,6 +962,7 @@ function onPos(p) {
     meMarker = new maplibregl.Marker({ element: el, anchor: 'top' }).setLngLat([myPos.lon, myPos.lat]).addTo(map);
     styleMe();
   } else meMarker.setLngLat([myPos.lon, myPos.lat]);
+  paintBeam();
   if (first && $('btnMe').dataset.want) flyTo([myPos.lon, myPos.lat], Math.max(map.getZoom(), 14.5));
   else if (follow && !map.isMoving()) followTo([myPos.lon, myPos.lat]);
   if (!p.sim) maybePublish();   // a simulation is never sent to friends
@@ -957,7 +979,7 @@ function styleMe() {
   b.style.borderColor = named ? me.color : ''; el.querySelector('.n').hidden = !named;
 }
 $('btnMe').onclick = () => {
-  $('btnMe').dataset.want = '1';
+  $('btnMe').dataset.want = '1'; compassOn();   // iPhone asks once for the compass – it must come from a tap
   if (!myPos) { startGeo(); status('Finding you…', 4000); return; }
   follow = !follow; $('btnMe').classList.toggle('on', follow);
   flyTo([myPos.lon, myPos.lat], Math.max(map.getZoom(), 14.5));
@@ -1791,10 +1813,13 @@ let navArrow = null, compass = null, compassAt = 0;
 function onCompass(e) {
   let h = e.webkitCompassHeading != null ? e.webkitCompassHeading : (e.absolute && e.alpha != null ? 360 - e.alpha : null);
   if (h == null || isNaN(h)) return;
-  compass = (h + (screen.orientation && screen.orientation.angle || 0) + 360) % 360; compassAt = Date.now(); paintArrow();
+  compass = (h + (screen.orientation && screen.orientation.angle || 0) + 360) % 360; compassAt = Date.now(); paintArrow(); paintBeam();
 }
+let compassListening = false;
 async function compassOn() {   // iPhone asks for permission – this must run inside a tap
+  if (compassListening) return;
   try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function' && (await DeviceOrientationEvent.requestPermission()) !== 'granted') return; } catch { return; }
+  compassListening = true;
   window.addEventListener('deviceorientationabsolute', onCompass); window.addEventListener('deviceorientation', onCompass);
 }
 function arrowHeading() {
@@ -1814,6 +1839,26 @@ function paintArrow() {
   navArrow.setLngLat([myPos.lon, myPos.lat]);
   const h = arrowHeading(); navArrow.getElement().classList.toggle('nohead', h == null); if (h != null) navArrow.setRotation(h);
 }
+
+// ---------- the light-blue beam around "me" that shows where the phone points (like Google Maps) ----------
+let beam = null, beamRaf = 0;
+function paintBeam() {
+  if (beamRaf) return;
+  beamRaf = requestAnimationFrame(() => {
+    beamRaf = 0;
+    const h = myPos && !navArrow ? arrowHeading() : null;
+    if (h == null) { if (beam) beam.getElement().style.opacity = '0'; return; }
+    if (!beam) {
+      const el = document.createElement('div'); el.className = 'beam';
+      el.innerHTML = '<svg viewBox="0 0 120 120"><defs><radialGradient id="bmg" cx="60" cy="60" r="58" gradientUnits="userSpaceOnUse"><stop offset=".22" stop-color="#2563eb" stop-opacity=".6"/><stop offset="1" stop-color="#2563eb" stop-opacity="0"/></radialGradient></defs><path d="M60 60 L30 6 A62 62 0 0 1 90 6 Z" fill="url(#bmg)"/></svg>';
+      beam = new maplibregl.Marker({ element: el, anchor: 'center', offset: [0, 22], rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat([myPos.lon, myPos.lat]).addTo(map);
+      if (meMarker) meMarker.getElement().parentNode.insertBefore(el, meMarker.getElement());   // under my avatar
+    }
+    beam.setLngLat([myPos.lon, myPos.lat]).setRotation(h); beam.getElement().style.opacity = '1';
+  });
+}
+setInterval(() => { if (beam) paintBeam(); }, 3000);   // fade out when the compass goes quiet
+if (location.hostname === 'localhost') window.__beam = { fake: h => onCompass({ webkitCompassHeading: h }) };
 // ---------- official lift & run status (status/status.json, refreshed daily at 05:00 by GitHub) ----------
 const normName = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(la|le|les|de|du|des|l|d|piste)\b/g, ' ').replace(/[^a-z0-9]/g, '');
 // official name → name used on the map, where the two are written differently
@@ -1889,7 +1934,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-feat]');
   if (b && sheetOpenFor('opentoday')) {
     const fid = b.dataset.feat, y = $('sheetBody').scrollTop;
-    showFeature(fid); setPeek(true); setBack(() => { showOpenToday(); $('sheetBody').scrollTop = y; }); requestAnimationFrame(() => fitFeature(fid));
+    showFeature(fid); setBack(() => { showOpenToday(); $('sheetBody').scrollTop = y; }); setTimeout(() => fitFeature(fid), 320);
   }
 });
 
