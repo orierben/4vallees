@@ -1500,6 +1500,7 @@ function updateNavBar(k, toNext) {
   }
   const s = navOn && toNext != null ? route.steps[k + 1] : route.steps[k];
   $('navVoice').textContent = voiceOn ? '🔊' : '🔇'; $('navVoice').hidden = !navOn;
+  $('navFF').hidden = !simOn; $('navFF').textContent = '⏩ ' + simMul + '×';
   if (!s) { $('navTxt').innerHTML = `<b>${esc(route.label)}</b>`; return; }
   const tmp = document.createElement('div'); tmp.innerHTML = stepHtml(s);
   const lead = (simOn ? 'SIMULATION · ' : '') + (navOn && toNext != null ? (toNext > 30 ? 'In ' + fmtM(Math.round(toNext / 10) * 10) : 'Now') : navOn ? 'Now' : 'Route ready · tap for steps');
@@ -1614,18 +1615,19 @@ function sideOf(target) {
 }
 function startNav(withVoice) {
   if (!route || !route.steps.length) return;
-  voiceOn = !!withVoice; store.set('voice', voiceOn);
+  voiceOn = !!withVoice; store.set('voice', voiceOn); compassOn();
   navOn = true; navReset(); closeSheet(); setWake(true);
   if (!myPos && !simOn) startGeo();
   follow = true; $('btnMe').classList.add('on');
   if (voiceOn) say(`Starting route to ${route.label}. First, ${stepSpeech(route.steps[0])}.`, true);   // also unlocks speech on iPhone (needs a tap)
   said.add('now0'); updateNavBar();
 }
-function endNav(msg) { navOn = false; route = null; drawRoute(); if (msg) say(msg); if (simOn) setTimeout(stopSim, msg ? 2500 : 0); }
+function endNav(msg) { navOn = false; route = null; drawRoute(); paintArrow(); if (msg) say(msg); if (simOn) setTimeout(stopSim, msg ? 2500 : 0); }
 
 // ---------- simulation: ride the route at fast-forward, to try navigation at home ----------
 let simOn = false, simTimer = null, realFix = null, savedPos = null;
 const SIM_FF = { run: 5, walk: 5, lift: 14 };   // fast-forward factors (lifts are slow to watch)
+const SIM_SPEEDS = [1, 2, 4, 8]; let simMul = store.get('simMul', 1);
 function simulate(voice) {
   if (!route || !route.line || route.line.length < 2) return;
   stopSim(true);
@@ -1638,7 +1640,7 @@ function simulate(voice) {
   simTimer = setInterval(() => {
     if (!navOn) return stopSim();
     const s = route.steps[at(d).k] || {}, L2 = s.kind === 'lift' ? ((LIFT[s.ltype] || {}).speed || 4) : s.kind === 'walk' ? 1.5 : 9;   // realistic speed, m/s
-    d = Math.min(route.line[route.line.length - 1].cum, d + L2 * (SIM_FF[s.kind] || 5));
+    d = Math.min(route.line[route.line.length - 1].cum, d + L2 * (SIM_FF[s.kind] || 5) * simMul);
     feed(at(d).p, L2);
   }, 1000);
 }
@@ -1654,7 +1656,7 @@ function navTick() {   // called on every GPS fix while a route is shown
   const me = [myPos.lon, myPos.lat], L = route.line;
   if (navPrev && dist(navPrev, me) > 4) heading = bearingTo(navPrev, me);
   if (myPos.heading != null && !isNaN(myPos.heading) && (myPos.spd || 0) > 1.5) heading = myPos.heading;
-  navPrev = me;
+  navPrev = me; paintArrow();
   // nearest point ON the route line (not just its corners – a lift is one long straight line),
   // searching forward from where we were so a run that passes close to itself doesn't confuse us
   const kx = 111320 * Math.cos(me[1] * Math.PI / 180), ky = 110540;
@@ -1689,6 +1691,7 @@ function navTick() {   // called on every GPS fix while a route is shown
 
 $('navBar').onclick = e => {
   if (e.target.closest('#navX')) { endNav(); stopSim(); return; }
+  if (e.target.closest('#navFF')) { simMul = SIM_SPEEDS[(SIM_SPEEDS.indexOf(simMul) + 1) % SIM_SPEEDS.length]; store.set('simMul', simMul); updateNavBar(); return; }
   if (e.target.closest('#navVoice')) { voiceOn = !voiceOn; store.set('voice', voiceOn); if (voiceOn) say('Voice on', true); else if ('speechSynthesis' in window) speechSynthesis.cancel(); updateNavBar(); return; }
   showRoute();
 };
@@ -1717,6 +1720,35 @@ function dropPin(ll) {
 if (location.hostname === 'localhost') { window.__plan = planRoute; window.__DB = DB; window.__nav = { startNav, navTick, get route() { return route; }, get navOn() { return navOn; } }; }   // test hook (local only)
 
 if (location.hostname === 'localhost') window.__sim = { simulate, get simOn() { return simOn; } };
+
+// ---------- direction arrow for "me" while navigating (turns with the phone, like Google Maps) ----------
+let navArrow = null, compass = null, compassAt = 0;
+function onCompass(e) {
+  let h = e.webkitCompassHeading != null ? e.webkitCompassHeading : (e.absolute && e.alpha != null ? 360 - e.alpha : null);
+  if (h == null || isNaN(h)) return;
+  compass = (h + (screen.orientation && screen.orientation.angle || 0) + 360) % 360; compassAt = Date.now(); paintArrow();
+}
+async function compassOn() {   // iPhone asks for permission – this must run inside a tap
+  try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function' && (await DeviceOrientationEvent.requestPermission()) !== 'granted') return; } catch { return; }
+  window.addEventListener('deviceorientationabsolute', onCompass); window.addEventListener('deviceorientation', onCompass);
+}
+function arrowHeading() {
+  const moving = myPos && (myPos.spd || 0) > 2 && heading != null;
+  if (simOn || (moving && !(Date.now() - compassAt < 3000 && (myPos.spd || 0) < 4))) return heading;   // moving: direction of travel
+  return Date.now() - compassAt < 3000 ? compass : heading;                                            // standing: where the phone points
+}
+function paintArrow() {
+  const show = navOn && myPos;
+  if (!show) { if (navArrow) { navArrow.remove(); navArrow = null; if (meMarker) meMarker.getElement().style.visibility = ''; } return; }
+  if (!navArrow) {
+    const el = document.createElement('div'); el.className = 'navarrow';
+    el.innerHTML = '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#fff"/><circle cx="24" cy="24" r="17.5" fill="#2563eb"/><path d="M24 10 34 34 24 28.5 14 34Z" fill="#fff"/></svg>';
+    navArrow = new maplibregl.Marker({ element: el, anchor: 'center', rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat([myPos.lon, myPos.lat]).addTo(map);
+  }
+  if (meMarker) meMarker.getElement().style.visibility = 'hidden';
+  navArrow.setLngLat([myPos.lon, myPos.lat]);
+  const h = arrowHeading(); navArrow.getElement().classList.toggle('nohead', h == null); if (h != null) navArrow.setRotation(h);
+}
 // ---------- official lift & run status (status/status.json, refreshed daily at 05:00 by GitHub) ----------
 const normName = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(la|le|les|de|du|des|l|d|piste)\b/g, ' ').replace(/[^a-z0-9]/g, '');
 // official name → name used on the map, where the two are written differently
