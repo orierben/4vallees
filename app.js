@@ -695,6 +695,7 @@ let searchTab = 'lift';
 $('btnSearch').onclick = () => {
   if (sheetOpenFor('search')) return closeSheet();
   openSheet('Explore', `<div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="t" id="search" type="search" placeholder="Run, lift or restaurant…" autocomplete="off"></div>
+  ${openTodayRow()}
   <div class="tabs" id="stabs">${[['areas', 'Areas'], ['lift', 'Lifts'], ['piste', 'Runs'], ['resto', 'Restaurants']].map(([k, v]) => `<button data-tab="${k}" class="${k === searchTab ? 'sel' : ''}">${v}</button>`).join('')}</div>
   <div id="sres"></div>`, '', 'search');
   const run = () => renderSearch($('search').value.trim());
@@ -1377,8 +1378,7 @@ async function showWx() {
   }).join('');
   $('sheetBody').innerHTML = '<h3>Fresh snow · mid-mountain 2,200 m</h3>' + statTiles(snowTiles) + '<h3>Right now</h3>' + statTiles(cur) + (fz != null ? kv([['Freezing level now', nf(Math.round(fz / 50) * 50) + ' m']]) : '') +
     '<h3>Next days</h3><p class="note" style="margin-top:-4px">Max temperature: summits (3,000 m) / village (1,400 m). Snow, sun and wind for mid-mountain (2,200 m).</p>' + days +
-    `<p class="note">Forecast: Open-Meteo (weather models, not the resort’s own report) · updated ${ago(wx.t)}. Wind gusts on the summits can close lifts.</p>
-    <div class="btns"><a class="btn alt" href="https://verbier4vallees.ch/en/useful-information/lift-opening-hours" target="_blank" rel="noopener">Which lifts &amp; runs are open now (official)</a></div>`;
+    `<p class="note">Forecast: Open-Meteo (weather models, not the resort’s own report) · updated ${ago(wx.t)}. Wind gusts on the summits can close lifts.</p>`;
 }
 $('btnWx').onclick = showWx;
 paintWxBtn(); loadWx();
@@ -1730,14 +1730,26 @@ $('navBar').onclick = e => {
 // ---------- drop a pin (long-press the map, or right-click on a computer) ----------
 let pin = null;
 function dropPin(ll) {
-  if (!pin) { const el = document.createElement('div'); el.className = 'pin'; el.innerHTML = '<svg viewBox="0 0 24 32"><path d="M12 0C5.4 0 0 5.2 0 11.7 0 20.5 12 32 12 32s12-11.5 12-20.3C24 5.2 18.6 0 12 0z" fill="#e11d48"/><circle cx="12" cy="11.5" r="4.6" fill="#fff"/></svg>'; pin = new maplibregl.Marker({ element: el, anchor: 'bottom' }); }
+  if (!pin) {
+    const el = document.createElement('div'); el.className = 'pin';
+    el.innerHTML = '<svg viewBox="0 0 24 32"><path d="M12 0C5.4 0 0 5.2 0 11.7 0 20.5 12 32 12 32s12-11.5 12-20.3C24 5.2 18.6 0 12 0z" fill="#e11d48"/><circle cx="12" cy="11.5" r="4.6" fill="#fff"/></svg>';
+    pin = new maplibregl.Marker({ element: el, anchor: 'bottom', draggable: true });
+    el.addEventListener('click', ev => { ev.stopPropagation(); pinSheet(); });
+    pin.on('dragstart', () => { el.classList.add('lift'); buzz(10); });
+    pin.on('dragend', () => { el.classList.remove('lift'); buzz(15); pinSheet(); });
+  }
   pin.setLngLat(ll).addTo(map);
-  if (navigator.vibrate) navigator.vibrate(15);
-  const near = nearestNamed(ll) || '';
-  openSheet('Dropped pin', (near ? `<p class="note">Near ${esc(near)}</p>` : '') + actions(ll, near ? 'the pin near ' + near : 'the pin', ll) +
-    `<div class="btns"><button class="btn alt" id="pinX">Remove pin</button></div>`, 'Long-press the map to move it', 'pin');
-  $('pinX').onclick = () => { pin.remove(); closeSheet(); };
+  buzz(15);
+  pinSheet();
 }
+function pinSheet() {
+  if (!pin) return;
+  const ll = pin.getLngLat().toArray(), near = nearestNamed(ll) || '';
+  openSheet('Dropped pin', (near ? `<p class="note">Near ${esc(near)}</p>` : '') + actions(ll, near ? 'the pin near ' + near : 'the pin', ll) +
+    `<div class="btns"><button class="btn alt" id="pinX">🗑 Remove pin</button></div>`, 'Drag the pin to move it · tap it to open this again', 'pin');
+  $('pinX').onclick = removePin;
+}
+function removePin() { if (pin) { pin.remove(); pin = null; } if (sheetOpenFor('pin')) closeSheet(); }
 (() => {
   const c = map.getCanvasContainer(); let t = null, start = null;
   const cancel = () => { clearTimeout(t); t = null; };
@@ -1828,6 +1840,32 @@ function statusHtml(fid) {
   return `<div class="stat-row ${cls}"><span class="dot"></span><b>${txt}</b>
     <small>${statusFresh() ? 'Official resort info' + (when ? ', updated ' + esc(when) : '') : 'Old info – couldn’t update today'}</small></div>`;
 }
+
+// ---- "open today" overview (in Explore) ----
+const runningToday = x => x.status !== 'closed';
+function openTodayRow() {
+  if (!ST || !ST.lifts) return '';
+  const L = ST.lifts.filter(runningToday).length, R = (ST.slopes || []).filter(runningToday).length;
+  return `<button class="row" id="openToday"><span class="ico" style="background:#16a34a">✓</span><span class="grow"><b>Open today</b><div class="sub">${statusFresh() ? `${L} of ${ST.lifts.length} lifts · ${R} of ${(ST.slopes || []).length} runs` : 'Old info – couldn’t update today'}</div></span><span class="chev">›</span></button>`;
+}
+function showOpenToday() {
+  if (!ST) return;
+  const fidOf = new Map(); for (const [fid, s] of stByFid) if (!fidOf.has(s)) fidOf.set(s, fid);
+  const when = ST.changed ? ST.changed.replace(/^(\d\d)\.(\d\d)\.\d{4} /, '$1.$2 ') : '';
+  const row = (x, kind) => { const fid = fidOf.get(x); return `<${fid ? `button class="row" data-feat="${fid}"` : 'div class="row"'}><span class="grow"><b>${esc(x.name)}</b><div class="sub">${esc(x.sector)}${kind === 'lift' && x.type ? ' · ' + esc(x.type) : x.diff ? ' · ' + esc(x.diff) : ''}</div></span></${fid ? 'button' : 'div'}>`; };
+  const cl = ST.lifts.filter(x => !runningToday(x)), cr = (ST.slopes || []).filter(x => !runningToday(x));
+  const L = ST.lifts.length - cl.length, R = (ST.slopes || []).length - cr.length;
+  openSheet('Open today', `${statTiles([['Lifts running', `${L} / ${ST.lifts.length}`], ['Runs open', `${R} / ${(ST.slopes || []).length}`]])}
+    <p class="note" style="margin-top:4px">On the map, closed lifts and runs are faded and navigation avoids them.</p>
+    <h3>Lifts closed today${cl.length ? ' · ' + cl.length : ''}</h3>${cl.length ? cl.map(x => row(x, 'lift')).join('') : '<p class="note">None</p>'}
+    <h3>Runs closed today${cr.length ? ' · ' + cr.length : ''}</h3>${cr.length ? cr.map(x => row(x, 'run')).join('') : '<p class="note">None</p>'}
+    <p class="note">${statusFresh() ? 'Official resort info' + (when ? ', updated ' + esc(when) : '') : 'Old info – couldn’t update today'}. Checked every morning at 7:30.</p>
+    <div class="btns"><a class="btn alt" href="${esc(ST.source || 'https://verbier4vallees.ch/en/useful-information/live-information-winter')}" target="_blank" rel="noopener">Official live page</a></div>`, statusFresh() ? 'Lifts and runs' : '', 'opentoday');
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#openToday')) { showOpenToday(); return; }
+  const b = e.target.closest('[data-feat]'); if (b && sheetOpenFor('opentoday')) showFeature(b.dataset.feat);
+});
 
 if (location.hostname === 'localhost') { window.stByFid = stByFid; window.showFeature = showFeature; }
 // ---------- what I ride ----------
