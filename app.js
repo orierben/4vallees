@@ -271,7 +271,7 @@ map.on('rotate', syncCompass); syncCompass();
 $('compass').onclick = () => map.easeTo({ bearing: 0, duration: 500 });
 
 async function flyTo(ll, z = 15) {
-  const e = is3d ? await groundAt(ll) : null;
+  const e = is3d ? await Promise.race([groundAt(ll), new Promise(r => setTimeout(() => r(null), 600))]) : null;
   const o = { center: ll, zoom: z, pitch: is3d ? 58 : 0, duration: 1800, essential: true };
   if (e != null) o.elevation = e;
   map.flyTo(o);
@@ -501,6 +501,7 @@ function applyData(els) {
 const CLICK_LAYERS = ['resto', 'station', 'lift', 'lift-casing', 'piste', 'piste-casing', 'piste-other', 'piste-area'];
 map.on('click', e => {
   const p = e.point, pad = 16;
+  if (map.getLayer('clinic')) { const c = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ['clinic'] }); if (c.length) { showClinic(c[0].properties.i); return; } }
   // a restaurant icon under the finger always wins over the lines beneath it
   if (map.getLayer('resto') && map.getLayoutProperty('resto', 'visibility') !== 'none') {
     const r = map.queryRenderedFeatures([[p.x - 6, p.y - 6], [p.x + 6, p.y + 6]], { layers: ['resto'] });
@@ -537,7 +538,7 @@ function openSheet(title, html, sub = '', tag = '') {
   $('sheetTitle').textContent = title; $('sheetSub').textContent = sub; $('sheetSub').hidden = !sub;
   $('sheetBody').innerHTML = html; sheet.classList.add('open'); $('sheetBody').scrollTop = 0; sheetTag = tag;
   for (const b of $('dock').children) b.classList.toggle('on', b.dataset.tag === tag && !!tag);
-  setBack(null); setPeek(tag === 'feature');   // runs, lifts, restaurants open small so the map stays visible
+  setBack(null); setPeek(tag === 'feature' || tag === 'route');   // runs, lifts, restaurants open small so the map stays visible
 }
 // a "back" arrow in the sheet header, for screens opened from a list
 let sheetBackFn = null;
@@ -549,13 +550,17 @@ async function fitFeature(fid) {
   const f = DB.byId.get(fid); if (!f) return;
   const segs = f.kind === 'piste' && !f.area ? runGroup(fid) : [f.coords];
   const b = new maplibregl.LngLatBounds(); for (const c of segs) for (const p of c) b.extend(p);
+  return fitView(b);
+}
+// show an area in the part of the screen the sheet doesn't cover – the one way every "show this" zooms
+async function fitView(b, maxZ = 14.6) {
   const wide = innerWidth > 700, peek = sheet.classList.contains('peek');
-  const sh = !sheet.classList.contains('open') ? 0 : peek ? innerHeight * 0.42 : Math.min(sheet.getBoundingClientRect().height, innerHeight * 0.78);
-  const pad = wide ? { top: 90, bottom: 110, left: 470, right: 100 } : { top: 110, bottom: Math.round(sh + 30), left: 50, right: 90 };
+  const sh = !sheet.classList.contains('open') ? 0 : peek ? innerHeight * 0.42 : Math.min(sheet.getBoundingClientRect().height, innerHeight * 0.62);
+  const pad = wide ? { top: 90, bottom: 110, left: sh ? 470 : 60, right: 100 } : { top: 110, bottom: Math.round(Math.max(sh + 30, 110)), left: 50, right: 90 };
   const cam = map.cameraForBounds(b, { padding: pad, bearing: map.getBearing() }); if (location.hostname === 'localhost') window.__lastCam = { cam, pad };
   if (!cam) return;
   // not closer than you can still see around it
-  const z = Math.max(12, Math.min(cam.zoom - (is3d ? 0.3 : 0), 14.6));
+  const z = Math.max(10.5, Math.min(cam.zoom - (is3d ? 0.3 : 0), maxZ));
   // put the run in the middle of the part of the screen that the sheet doesn't cover
   const W = 512 * 2 ** z, bc = b.getCenter(), rad_ = Math.PI / 180;
   const wx = (bc.lng + 180) / 360 * W, wy = (1 - Math.log(Math.tan(bc.lat * rad_) + 1 / Math.cos(bc.lat * rad_)) / Math.PI) / 2 * W;
@@ -576,7 +581,7 @@ $('sheetClose').onclick = closeSheet;
   sheet.addEventListener('touchend', e => {
     if (y0 == null) return; const dy = e.changedTouches[0].clientY - y0; y0 = null;
     if (dy < -40 && fromHead && sheet.classList.contains('peek')) setPeek(false);
-    else if (dy > 70) { if (sheetTag === 'feature' && !sheet.classList.contains('peek')) setPeek(true); else closeSheet(); }
+    else if (dy > 70) { if ((sheetTag === 'feature' || sheetTag === 'route') && !sheet.classList.contains('peek')) setPeek(true); else closeSheet(); }
   }, { passive: true }); }
 $('btnWx').dataset.tag = 'wx'; $('btnSearch').dataset.tag = 'search'; $('btnPlaces').dataset.tag = 'places'; $('btnLayers').dataset.tag = 'layers'; $('btnLegend').dataset.tag = 'legend'; $('btnStats').dataset.tag = 'me';
 
@@ -724,13 +729,19 @@ async function showFeature(fid) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-fly]'); if (b) { const [x, y, z] = b.dataset.fly.split(',').map(Number); flyTo([x, y], z || 15); closeSheet(); return; }
-  const f = e.target.closest('[data-fid]'); if (f) { showFeature(f.dataset.fid); zoomToFeature(f.dataset.fid); return; }
+  const f = e.target.closest('[data-fid]');
+  if (f) {
+    const fromSearch = sheetOpenFor('search'), q = fromSearch && $('search') ? $('search').value : '', y = $('sheetBody').scrollTop;
+    showFeature(f.dataset.fid); zoomToFeature(f.dataset.fid);
+    if (fromSearch) setBack(() => { $('btnSearch').onclick(); if (q) { $('search').value = q; renderSearch(q.trim()); } $('sheetBody').scrollTop = y; });
+    return;
+  }
   const fr = e.target.closest('[data-friend]'); if (fr) { const p = friends.get(fr.dataset.friend); if (p) { flyTo([p.lon, p.lat], 15.5); closeSheet(); } }
 });
 function zoomToFeature(fid) {
   const f = DB.byId.get(fid); if (!f) return;
-  const c = f.coords; const m = c[Math.floor(c.length / 2)];
-  flyTo(m, f.kind === 'piste' || f.kind === 'lift' ? 14.6 : 15.8);
+  if (f.coords.length > 1) { setTimeout(() => fitFeature(fid), 320); return; }
+  const b = new maplibregl.LngLatBounds(f.coords[0], f.coords[0]); setTimeout(() => fitView(b, 15.8), 320);
 }
 
 // ---------- explore / search ----------
@@ -1349,7 +1360,7 @@ function showTrack() {
   const pts = viewed().pts;
   if (pts.length < 2) { status(viewDay === todayKey() ? 'No route yet today – turn on your location and start skiing.' : 'No route saved for that day.', 4000); return; }
   const b = new maplibregl.LngLatBounds(); for (const p of pts) b.extend([p[0], p[1]]);
-  closeSheet(); map.fitBounds(b, { padding: { top: 90, bottom: 120, left: 40, right: 80 }, maxZoom: 15.5, pitch: is3d ? 50 : 0, duration: 1600 });
+  closeSheet(); fitView(b, 15);
 }
 const dayLabel = d => d === todayKey() ? 'Today' : new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const dayPicker = () => { const ds = savedDays(); return ds.length < 2 ? '' : `<div class="seg" id="daySel" style="overflow-x:auto;flex-wrap:nowrap">${ds.map(d => `<button data-day="${d}" class="${d === viewDay ? 'sel' : ''}" style="white-space:nowrap;flex:0 0 auto;padding:0 14px">${dayLabel(d)}</button>`).join('')}</div>`; };
@@ -1591,7 +1602,7 @@ function showRoute() {
     ${levelSeg()}${route.steps.map((s, i) => `<button class="row" data-step="${i}">${stepHtml(s, i)}</button>`).join('')}
     <p class="note">${statusFresh() ? 'Skips lifts and runs the resort marked closed this morning. Things can change during the day' : 'Couldn’t get today’s official status, so closed lifts or runs may be included'} – always follow the signs on the mountain.</p>
     <div class="btns"><button class="btn alt" id="navEnd">End route</button></div>`, 'Using ' + { easy: 'blue runs only', intermediate: 'blue and red runs', all: 'all runs' }[navLevel], 'route');
-  $('sheetBody').querySelectorAll('[data-step]').forEach(b => b.onclick = () => { const s = route.steps[+b.dataset.step], bb = new maplibregl.LngLatBounds(); s.coords.forEach(p => bb.extend(p)); closeSheet(); map.fitBounds(bb, { padding: 80, maxZoom: 15.5, pitch: is3d ? 55 : 0, duration: 1200 }); });
+  $('sheetBody').querySelectorAll('[data-step]').forEach(b => b.onclick = () => { const s = route.steps[+b.dataset.step], bb = new maplibregl.LngLatBounds(); s.coords.forEach(p => bb.extend(p)); closeSheet(); fitView(bb, 15); });
   bindLevel(() => planRoute(route.target, route.label, route.from));
   if ($('navGo')) { $('navGo').onclick = () => startNav(false); $('navGoV').onclick = () => startNav(true); }
   $('navFrom').onclick = () => pickStart(route.target, route.label);
@@ -1647,7 +1658,7 @@ async function planRoute(target, label, from, opt = {}) {
   if (opt.silent) { navReset(); if (wasNav) navOn = true; return; }
   navOn = false; showRoute();
   if (steps.length) { const bb = new maplibregl.LngLatBounds(); steps.forEach(s => s.coords.forEach(p => bb.extend(p)));
-    map.fitBounds(bb, { padding: { top: 90, bottom: Math.round(innerHeight * 0.45), left: 40, right: 80 }, maxZoom: 15, pitch: is3d ? 50 : 0, duration: 1400 }); }
+    setTimeout(() => fitView(bb, 14.6), 330); }
 }
 function pickStart(target, label, why) {
   openSheet('Start from', (why ? `<p class="note">${esc(why)}</p>` : '') +
@@ -1981,13 +1992,32 @@ const EMERGENCY = [
   ['117', 'Police', ''], ['118', 'Fire brigade', ''], ['145', 'Poisoning (Tox Info)', ''],
   ['0900144033', 'Doctor on duty (Valais, not life-threatening)', 'Paid call']
 ];
-const CLINICS = [
-  ['Centre médical de Nendaz', 'Route des Ecluses 32, 1997 Haute-Nendaz', '+41272887088'],
-  ['Centre médical de Verbier (Dr Popescu)', 'Route des Creux 3, 1936 Verbier', '+41277716677'],
-  ['Centre médical Les Arcades', 'Route de Verbier-Station 28, 1936 Verbier', '+41277717020'],
-  ['Pharmacie de Nendaz', 'Haute-Nendaz', '+41272881666'],
-  ['Pharmacie Internationale', 'Place Centrale 4, 1936 Verbier', '+41277716622']
+const CLINICS = [   // checked against the Nendaz, Verbier and La Tzoumaz tourist-office emergency lists; positions from OpenStreetMap / the street address
+  ['Centre médical de Nendaz', 'Route des Ecluses 32, 1997 Haute-Nendaz', '+41272887088', 'doctor', 7.28971, 46.18197],
+  ['Pharmacie de Nendaz', 'Route des Ecluses 19, 1997 Haute-Nendaz', '+41272881666', 'pharmacy', 7.29219, 46.18193],
+  ['Médi’Bagnes (Les Arcades)', 'Route de Verbier-Station 28, 1936 Verbier · under Migros · emergencies until 23:00', '+41277717020', 'doctor', 7.22296, 46.09651],
+  ['Centre médical de Verbier (Dr Popescu)', 'Route des Creux 3, 1936 Verbier', '+41277716677', 'doctor', 7.22911, 46.09682],
+  ['Pharmacie Internationale', 'Place Centrale 4, 1936 Verbier', '+41277716622', 'pharmacy', 7.22912, 46.09585]
 ];
+function showClinic(i) {
+  const [n, a, p, k, x, y] = CLINICS[i];
+  openSheet(n, `<div class="explain${k === 'doctor' ? ' warn' : ''}">${k === 'doctor' ? 'Doctors – call first if it isn’t urgent. For a serious accident on the slopes call <b>144</b>.' : 'Pharmacy – opening hours change with the season; call first.'}</div>
+    <div class="row"><span class="grow"><b>${esc(a)}</b></span></div>
+    <div class="btns"><a class="btn brand" href="tel:${p}">Call ${telFmt(p)}</a></div>` + actions([x, y], n, [x, y]), k === 'doctor' ? 'Medical centre' : 'Pharmacy', 'feature');
+  highlight([[[x, y]]], k === 'doctor' ? '#dc2626' : '#16a34a');
+}
+whenStyle(() => {
+  const cross = (fill) => makeIcon((g, s) => { g.fillStyle = fill; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.roundRect ? g.roundRect(4, 4, s - 8, s - 8, 13) : g.rect(4, 4, s - 8, s - 8); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.fillRect(s / 2 - 4, 13, 8, s - 26); g.fillRect(13, s / 2 - 4, s - 26, 8); });
+  if (!map.hasImage('clinic')) map.addImage('clinic', cross('#dc2626'), { pixelRatio: 2 });
+  if (!map.hasImage('pharmacy')) map.addImage('pharmacy', cross('#16a34a'), { pixelRatio: 2 });
+  map.addSource('clinics', { type: 'geojson', data: { type: 'FeatureCollection', features: CLINICS.map(([n, , , k, x, y], i) => ({ type: 'Feature', properties: { i, n, k }, geometry: { type: 'Point', coordinates: [x, y] } })) } });
+  map.addLayer({ id: 'clinic', type: 'symbol', source: 'clinics', minzoom: 10.5,
+    layout: { 'icon-image': ['case', ['==', ['get', 'k'], 'pharmacy'], 'pharmacy', 'clinic'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 10.5, 0.6, 15, 1], 'icon-allow-overlap': true,
+      'text-field': ['step', ['zoom'], '', 13.5, ['get', 'n']], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 1.25], 'text-optional': true },
+    paint: { 'text-color': ['case', ['==', ['get', 'k'], 'pharmacy'], '#15803d', '#b91c1c'], 'text-halo-color': '#fff', 'text-halo-width': 1.6 } });
+  map.on('mouseenter', 'clinic', () => (map.getCanvas().style.cursor = 'pointer')); map.on('mouseleave', 'clinic', () => (map.getCanvas().style.cursor = ''));
+});
+document.addEventListener('click', e => { const b = e.target.closest('[data-clinic]'); if (!b) return; const i = +b.dataset.clinic; showClinic(i); setTimeout(() => fitView(new maplibregl.LngLatBounds([CLINICS[i][4], CLINICS[i][5]], [CLINICS[i][4], CLINICS[i][5]]), 15.5), 320); setBack(showEmergency); });
 const telFmt = n => n.startsWith('+41') ? '0' + n.slice(3).replace(/(\d{2})(\d{3})(\d{2})(\d{2})/, '$1 $2 $3 $4') : n.length > 6 ? n.replace(/(\d{4})(\d{3})(\d{3})/, '$1 $2 $3') : n;
 async function showEmergency() {
   if (sheetOpenFor('sos')) return closeSheet();
@@ -1998,7 +2028,7 @@ async function showEmergency() {
     ${sosGroupHtml()}
     ${EMERGENCY.map(([n, t, sub], i) => `<a class="row sos-row${i === 0 ? ' main' : ''}" href="tel:${n}"><span class="num">${telFmt(n)}</span><span class="grow"><b>${esc(t)}</b>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</span><span class="call">Call</span></a>`).join('')}
     <h3>Doctors & pharmacies</h3>
-    ${CLINICS.map(([n, a, p]) => `<div class="row"><span class="grow"><b>${esc(n)}</b><div class="sub">${esc(a)}</div></span><a class="btn alt sm" href="tel:${p}">${telFmt(p)}</a><a class="btn alt sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(n + ', ' + a)}">Map</a></div>`).join('')}
+    ${CLINICS.map(([n, a, p, k], i) => `<div class="row"><span class="grow"><b>${k === 'pharmacy' ? '💊' : '🩺'} ${esc(n)}</b><div class="sub">${esc(a)}</div></span><a class="btn alt sm" href="tel:${p}">${telFmt(p)}</a><button class="btn alt sm" data-clinic="${i}">Map</button></div>`).join('')}
     <p class="note">Numbers and addresses from the official Swiss, Rega and 4 Vallées tourist office lists. Opening hours change – call first if it isn’t urgent.</p>`, 'Switzerland · free from any phone', 'sos');
   bindSosGroup();
   if ($('sosCopy')) $('sosCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('sosPos').textContent).then(() => status('Position copied', 2000)); };
