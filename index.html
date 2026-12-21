@@ -172,6 +172,8 @@ details.more summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44
 #navBar[hidden]{display:none}
 #navBar #navTxt{flex:1;font-size:14.5px;line-height:1.25;min-width:0}
 #navBar #navTxt small{opacity:.7;font-size:11.5px;font-weight:600}
+#navBar #navVoice{border:0;width:36px;height:36px;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-size:17px;flex:none}
+.pin{width:30px;height:40px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}.pin svg{width:100%;height:100%}
 #navBar #navX{border:0;width:36px;height:36px;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-size:18px;flex:none}
 #compass.hide{opacity:0;pointer-events:none;transform:scale(.8)}
 #compass{transition:opacity .2s,transform .2s}
@@ -229,7 +231,7 @@ details.more summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44
 
 <div id="speedo" class="glass" hidden aria-live="off"><b id="spNow">0</b><small>km/h · top <span class="top" id="spTop">0</span></small></div>
 <div id="away" class="glass" hidden><span id="awayTxt"></span></div>
-<div id="navBar" hidden role="button" aria-label="Route steps"><span id="navTxt"></span><button id="navX" aria-label="End route">✕</button></div>
+<div id="navBar" hidden role="button" aria-label="Route steps"><span id="navTxt"></span><button id="navVoice" aria-label="Voice on or off" hidden>🔊</button><button id="navX" aria-label="End route">✕</button></div>
 <div id="load">Loading map…</div>
 
 <div id="sheet" role="dialog" aria-modal="false" aria-labelledby="sheetTitle">
@@ -241,6 +243,6 @@ details.more summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44
 <script src="maplibre-gl.js"></script>
 <script src="mqtt.min.js"></script>
 <script src="maplibre-contour.min.js"></script>
-<script src="app.js?v=31"></script>
+<script src="app.js?v=33"></script>
 </body>
 </html>

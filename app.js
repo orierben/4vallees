@@ -189,7 +189,7 @@ const style = {
     topo: { type: 'raster', tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png', 'https://b.tile.opentopomap.org/{z}/{x}/{y}.png', 'https://c.tile.opentopomap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 17, attribution: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)' },
     sat: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 18, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' },
     snowmap: { type: 'raster', tiles: ['https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 18, attribution: '© OpenSnowMap.org' },
-    dem: { type: 'raster-dem', tiles: [DEM_URL], tileSize: 256, maxzoom: 13, encoding: 'terrarium', attribution: 'Elevation: Mapzen Terrain Tiles (AWS Open Data)' },
+    dem: { type: 'raster-dem', tiles: [DEM_URL], tileSize: 256, maxzoom: TOUCH ? 12 : 13, encoding: 'terrarium', attribution: 'Elevation: Mapzen Terrain Tiles (AWS Open Data)' },
     demShade: { type: 'raster-dem', tiles: [DEM_URL], tileSize: 256, maxzoom: 12, encoding: 'terrarium' }
   }, contourUrl ? { contours: { type: 'vector', tiles: [contourUrl], maxzoom: 14 } } : {}),
   layers: [
@@ -208,9 +208,9 @@ const style = {
     wl({ id: 'w-water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': '#5f9ad6' } }),
     wl({ id: 'w-river', type: 'line', source: 'omt', 'source-layer': 'waterway', minzoom: 11, paint: { 'line-color': '#5f9ad6', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 15, 2] } }),
     ...(contourUrl ? [
-      wl({ id: 'w-contour', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 12,
+      wl({ id: 'w-contour', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: TOUCH ? 13 : 12,
         paint: { 'line-color': '#5f7ea6', 'line-opacity': ['match', ['get', 'level'], 1, 0.4, 0.16], 'line-width': ['match', ['get', 'level'], 1, 0.9, 0.5] } }),
-      wl({ id: 'w-contour-lbl', type: 'symbol', source: 'contours', 'source-layer': 'contours', minzoom: 13, filter: ['>', ['get', 'level'], 0],
+      wl({ id: 'w-contour-lbl', type: 'symbol', source: 'contours', 'source-layer': 'contours', minzoom: TOUCH ? 14 : 13, filter: ['>', ['get', 'level'], 0],
         layout: { 'symbol-placement': 'line', 'text-field': ['number-format', ['get', 'ele'], {}], 'text-font': FONT, 'text-size': 10 },
         paint: { 'text-color': '#5f7ea6', 'text-halo-color': '#f4f8fc', 'text-halo-width': 1.2 } })
     ] : []),
@@ -235,7 +235,8 @@ const style = {
 };
 
 const map = new maplibregl.Map({
-  container: 'map', style, ...START, maxPitch: 75, attributionControl: { compact: true },
+  container: 'map', style, ...START, maxPitch: TOUCH ? 70 : 75, attributionControl: { compact: true },
+  prefetchZoomDelta: TOUCH ? 1 : 3, refreshExpiredTiles: false,
   pixelRatio: Math.min(window.devicePixelRatio || 1, TOUCH ? 1.5 : 2), fadeDuration: 0, minZoom: 2, renderWorldCopies: false,
   // We set the camera's target height ourselves (from the real elevation model). MapLibre's own
   // ground-clamping uses whatever terrain tile happens to be loaded and made fly-to targets miss.
@@ -544,8 +545,8 @@ function gmapsUrl(ll, name) {
   const q = name ? `${name}, ${nearestVillage(ll)}, Switzerland` : `${ll[1].toFixed(5)},${ll[0].toFixed(5)}`;
   return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 }
-function actions(ll, name, nav) {
-  return `${nav ? `<div class="btns"><button class="btn brand" data-nav="${nav[0]},${nav[1]}" data-label="${esc(name || 'destination')}"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></svg>Take me here</button></div>` : ''}<div class="btns"><button class="btn alt" data-fly="${ll[0]},${ll[1]}"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Show on map</button>
+function actions(ll, name, nav, runFid) {
+  return `${nav ? `<div class="btns"><button class="btn brand" data-nav="${nav[0]},${nav[1]}"${runFid ? ` data-run="${runFid}"` : ''} data-label="${esc(name || 'destination')}"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></svg>Take me here</button></div>` : ''}<div class="btns"><button class="btn alt" data-fly="${ll[0]},${ll[1]}"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Show on map</button>
   <a class="btn alt" href="${gmapsUrl(ll, name)}" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>Google Maps</a></div>`;
 }
 function profileSvg(p, color) {
@@ -625,7 +626,7 @@ async function showFeature(fid) {
     const line = f.area ? f.coords : chain(segs);
     const head = (d ? `<div class="pills"><span class="pill" style="background:${d.color}">${esc(d.ch)} · ${esc(d.name)}</span>${t['piste:ref'] || t.ref ? `<span class="pill soft">No. ${esc(t['piste:ref'] || t.ref)}</span>` : ''}${GROOM[t['piste:grooming']] ? `<span class="pill soft">${esc(GROOM[t['piste:grooming']])}</span>` : ''}${t['piste:lit'] === 'yes' ? '<span class="pill soft">Floodlit</span>' : ''}</div>` : `<div class="pills"><span class="pill soft">${esc(PISTE_TYPE[type] || type)}</span></div>`);
     const note = d && (t['piste:difficulty'] === 'freeride' || t['piste:difficulty'] === 'extreme') ? '<div class="explain warn"><b>Yellow ski route (itinéraire):</b> not groomed. Check the resort’s piste map and today’s conditions before skiing it.</div>' : '';
-    openSheet(name, head + statusHtml(fid) + `<div id="fstats">${statTiles([['Length', fmtM(lineLen(line))]])}<p class="note">Measuring the slope…</p></div>` + note + actions(line[Math.floor(line.length / 2)], name, line[0]), d ? 'Ski run · ' + (segs.length > 1 ? segs.length + ' connected sections' : 'one section') : '', 'feature');
+    openSheet(name, head + statusHtml(fid) + `<div id="fstats">${statTiles([['Length', fmtM(lineLen(line))]])}<p class="note">Measuring the slope…</p></div>` + note + actions(line[Math.floor(line.length / 2)], name, line[0], d ? fid : null), d ? 'Ski run · ' + (segs.length > 1 ? segs.length + ' connected sections' : 'one section') : '', 'feature');
     if (!f.area) {
       let p = await profileOf(line);
       if (p && p.start < p.end) { line.reverse(); p = await profileOf(line); }   // runs go downhill
@@ -897,9 +898,10 @@ function updateAway(ll) {
   if (away) $('awayTxt').textContent = `You’re ${fmtM(dist(ll, START.center))} from the 4 Vallées`;
 }
 function onPos(p) {
-  trackStats(p.coords); recordTrack(p.coords); if (route) updateNavBar(); updateSpeed(p.coords); updateAway([p.coords.longitude, p.coords.latitude]);
+  trackStats(p.coords); recordTrack(p.coords); updateSpeed(p.coords); updateAway([p.coords.longitude, p.coords.latitude]);
   const first = !myPos;
-  myPos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, alt: p.coords.altitude, spd: p.coords.speed, t: Date.now() };
+  myPos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, alt: p.coords.altitude, spd: p.coords.speed, heading: p.coords.heading, t: Date.now() };
+  if (route) navTick();
   if (!meMarker) {
     const el = document.createElement('div'); el.className = 'fm me';
     el.innerHTML = '<div class="b"></div><div class="n">Me</div>';
@@ -913,7 +915,8 @@ function onPos(p) {
 }
 async function followTo(ll) {   // gentle pan instead of a full fly-to on every GPS update
   const e = is3d ? await groundAt(ll) : null;
-  map.easeTo(Object.assign({ center: ll, duration: 900, easing: t => t }, e != null ? { elevation: e } : {}));
+  const turn = navOn && heading != null && (myPos.spd || 0) > 2 ? { bearing: heading } : {};   // heading-up while navigating, like Waze
+  map.easeTo(Object.assign({ center: ll, duration: 900, easing: t => t }, turn, e != null ? { elevation: e } : {}));
 }
 function styleMe() {
   if (!meMarker) return;
@@ -1427,22 +1430,21 @@ function edgeCost(e) {
   if (e.diff && !NAV_LEVELS[navLevel].includes(e.diff)) return Infinity;
   return e.len / (SPEED[e.diff] || 6) * (e.diff ? 1 : 1.4);
 }
-function dijkstra(starts, goals) {
+function dijkstraAll(starts, goalCost, stopAt = Infinity) {
   const { adj } = G, distTo = new Map(), prev = new Map(), heap = [];
   const push = (c, n) => { heap.push([c, n]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
   for (const [id, c] of starts) if (!(distTo.get(id) <= c)) { distTo.set(id, c); push(c, id); }
-  const goalCost = new Map(goals);
   let best = null, bestC = Infinity;
   while (heap.length) {
-    const [c, n] = pop(); if (c > distTo.get(n)) continue; if (c >= bestC) break;
-    if (goalCost.has(n) && c + goalCost.get(n) < bestC) { bestC = c + goalCost.get(n); best = n; }
+    const [c, n] = pop(); if (c > distTo.get(n)) continue; if (c >= Math.min(bestC, stopAt)) break;
+    if (goalCost && goalCost.has(n) && c + goalCost.get(n) < bestC) { bestC = c + goalCost.get(n); best = n; }
     for (const e of adj[n]) { const w = edgeCost(e); if (!isFinite(w)) continue; const nc = c + w; if (nc < (distTo.get(e.to) ?? Infinity)) { distTo.set(e.to, nc); prev.set(e.to, [n, e]); push(nc, e.to); } }
   }
-  if (best == null) return null;
-  const path = []; let n = best; while (prev.has(n)) { const [p, e] = prev.get(n); path.push([p, n, e]); n = p; }
-  return path.reverse();
+  return { distTo, prev, best };
 }
+function pathTo(prev, n) { const path = []; while (prev.has(n)) { const [p, e] = prev.get(n); path.push([p, n, e]); n = p; } return path.reverse(); }
+function dijkstra(starts, goals) { const r = dijkstraAll(starts, new Map(goals)); return r.best == null ? null : pathTo(r.prev, r.best); }
 function stepsOf(path) {
   const steps = [];
   for (const [a, b, e] of path) {
@@ -1487,59 +1489,186 @@ function drawRoute() {
   });
   $('navBar').hidden = !route; if (route) updateNavBar();
 }
-function updateNavBar() {
+function updateNavBar(k, toNext) {
   if (!route) return;
-  let i = 0;
-  if (myPos) {   // which step are we on? nearest route point to the GPS position
-    let best = Infinity; const me = [myPos.lon, myPos.lat];
-    route.steps.forEach((s, k) => { for (const p of s.coords) { const d = dist(p, me); if (d < best) { best = d; i = k; } } });
-    const s = route.steps[i]; if (dist(s.coords[s.coords.length - 1], me) < 40 && i < route.steps.length - 1) i++;
-    if (dist(route.to, me) < 60) { $('navTxt').innerHTML = `<b>You’ve arrived</b> · ${esc(route.label)}`; return; }
+  if (k == null) {   // not navigating yet: show the first step, or the step nearest to us
+    k = 0;
+    if (myPos) { let best = Infinity; const me = [myPos.lon, myPos.lat]; route.steps.forEach((s, i) => { for (const p of s.coords) { const d = dist(p, me); if (d < best) { best = d; k = i; } } }); }
   }
-  const s = route.steps[i], tmp = document.createElement('div'); tmp.innerHTML = stepHtml(s, i);
-  $('navTxt').innerHTML = `<small>${i === 0 && !myPos ? 'Start' : 'Next'} · ${i + 1}/${route.steps.length}</small><br><b>${tmp.querySelector('b').innerHTML}</b>`;
+  const s = navOn && toNext != null ? route.steps[k + 1] : route.steps[k];
+  $('navVoice').textContent = voiceOn ? '🔊' : '🔇'; $('navVoice').hidden = !navOn;
+  if (!s) { $('navTxt').innerHTML = `<b>${esc(route.label)}</b>`; return; }
+  const tmp = document.createElement('div'); tmp.innerHTML = stepHtml(s);
+  const lead = navOn && toNext != null ? (toNext > 30 ? 'In ' + fmtM(Math.round(toNext / 10) * 10) : 'Now') : navOn ? 'Now' : 'Route ready · tap for steps';
+  $('navTxt').innerHTML = `<small>${lead}</small><br><b>${tmp.querySelector('b').innerHTML}</b>`;
 }
 function showRoute() {
   if (!route) return;
   openSheet('Route to ' + route.label, `${statTiles([['Skiing', fmtM(route.ski)], ['Lifts', String(route.lifts)], ['Steps', String(route.steps.length)]])}
+    ${route.joinedLow ? `<div class="explain warn">The top of this run can’t be reached by lift (it starts off-piste). This route takes you to the lowest part you can get to.</div>` : ''}
+    ${route.partial ? `<div class="explain warn">No lift or run reaches this exact spot. This route takes you as close as possible – ${fmtM(route.partial)} away.</div>` : route.harder ? `<div class="explain warn">There’s no way using only the runs you chose, so this route includes harder runs (black or yellow).</div>` : ''}
+    <div class="btns"><button class="btn brand" id="navGo"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></svg>Start · voice guidance</button></div>
     ${levelSeg()}${route.steps.map((s, i) => `<button class="row" data-step="${i}">${stepHtml(s, i)}</button>`).join('')}
-    <p class="note">${statusFresh() ? 'Skips lifts and runs the resort marked closed this morning (05:00). Things can change during the day' : 'Couldn’t get today’s official status, so closed lifts or runs may be included'} – always follow the signs on the mountain.</p>
+    <p class="note">${statusFresh() ? 'Skips lifts and runs the resort marked closed this morning. Things can change during the day' : 'Couldn’t get today’s official status, so closed lifts or runs may be included'} – always follow the signs on the mountain.</p>
     <div class="btns"><button class="btn alt" id="navEnd">End route</button></div>`, 'Using ' + { easy: 'blue runs only', intermediate: 'blue and red runs', all: 'all runs' }[navLevel], 'route');
   $('sheetBody').querySelectorAll('[data-step]').forEach(b => b.onclick = () => { const s = route.steps[+b.dataset.step], bb = new maplibregl.LngLatBounds(); s.coords.forEach(p => bb.extend(p)); closeSheet(); map.fitBounds(bb, { padding: 80, maxZoom: 15.5, pitch: is3d ? 55 : 0, duration: 1200 }); });
-  bindLevel(() => planRoute(route.to, route.label, route.from));
-  $('navEnd').onclick = () => { route = null; drawRoute(); closeSheet(); };
+  bindLevel(() => planRoute(route.target, route.label, route.from));
+  $('navGo').onclick = startNav;
+  $('navEnd').onclick = () => { endNav(); closeSheet(); };
 }
 const levelSeg = () => `<div class="seg" id="navLvl">${[['easy', 'Blue only'], ['intermediate', 'Blue + red'], ['all', 'All runs']].map(([k, v]) => `<button data-lvl="${k}" class="${navLevel === k ? 'sel' : ''}">${v}</button>`).join('')}</div>`;
 const bindLevel = again => { const el = $('navLvl'); if (el) el.onclick = e => { const b = e.target.closest('[data-lvl]'); if (!b) return; navLevel = b.dataset.lvl; store.set('navLevel', navLevel); again(); }; };
-async function planRoute(to, label, from) {
+// goals: for a run, any point along it (the higher up, the better); otherwise everything within 200 m
+const goalFrac = new Map();
+async function goalsFor(target) {
+  goalFrac.clear();
+  const m = new Map(), put = (id, c) => { if (!(m.get(id) <= c)) m.set(id, c); };
+  if (target.runFid && DB.byId.get(target.runFid)) {
+    const line = chain(runGroup(target.runFid));
+    const [ea, eb] = await Promise.all([elevAt(line[0]), elevAt(line[line.length - 1])]);
+    const L = (ea != null && eb != null && eb > ea) ? line.slice().reverse() : line, n = L.length;
+    L.forEach((p, i) => { for (const [id, d] of G.near(p, 25)) { put(id, d / 1.2 + (i / n) * 900); if (!(goalFrac.get(id) <= i / n)) goalFrac.set(id, i / n); } });
+  }
+  if (!m.size) for (const [id, d] of G.near(target.ll, 200)) put(id, d / 1.2);
+  return m;
+}
+async function planRoute(target, label, from, opt = {}) {
   if (!DB.byId.size) { status('Still loading runs and lifts…', 3000); return; }
-  status('Finding the best way…');
+  if (!opt.silent) status('Finding the best way…');
   await buildGraph();
   const start = from || (myPos ? [myPos.lon, myPos.lat] : null);
   const starts = start ? G.near(start, 250).map(([id, d]) => [id, d / 1.2]) : [];
-  if (!starts.length) { status(''); return pickStart(to, label); }
-  const goals = G.near(to, 200).map(([id, d]) => [id, d / 1.2]);
-  if (!goals.length) { status('No run or lift close enough to that spot.', 4000); return; }
-  const path = dijkstra(starts, goals); status('');
-  if (!path || !path.length) {
-    openSheet('No route found', `<p>${navLevel === 'all' ? 'There’s no connected way on the mapped runs and lifts.' : 'No way using only these runs – try allowing more.'}</p>${levelSeg()}`, esc(label), 'route');
-    bindLevel(() => planRoute(to, label, from)); return;
+  if (!starts.length) { status(''); if (opt.silent) return; return pickStart(target, label); }
+  const goals = await goalsFor(target);
+  let r = dijkstraAll(starts, goals), harder = false, partial = 0;
+  if (r.best == null && navLevel !== 'all') {   // nothing at this level – allow every run, and say so
+    const keep = navLevel; navLevel = 'all'; r = dijkstraAll(starts, goals); navLevel = keep; harder = r.best != null;
   }
-  const steps = stepsOf(path);
-  route = { to, label, from, steps, ski: steps.filter(s => s.kind === 'run').reduce((a, s) => a + s.len, 0), lifts: steps.filter(s => s.kind === 'lift').length };
-  drawRoute(); showRoute();
-  const bb = new maplibregl.LngLatBounds(); steps.forEach(s => s.coords.forEach(p => bb.extend(p)));
-  map.fitBounds(bb, { padding: { top: 90, bottom: Math.round(innerHeight * 0.45), left: 40, right: 80 }, maxZoom: 15, pitch: is3d ? 50 : 0, duration: 1400 });
+  if (r.best == null) {   // still nothing: go as close as the lifts and runs allow
+    const lvl = navLevel; navLevel = 'all'; const all = dijkstraAll(starts, null); navLevel = lvl;
+    let bestN = null, bestD = Infinity;
+    for (const [n] of all.distTo) { const d = dist(G.nodes[n], target.ll); if (d < bestD) { bestD = d; bestN = n; } }
+    if (bestN != null && bestD < 3000) { r = { prev: all.prev, best: bestN }; partial = Math.round(bestD); harder = true; }
+  }
+  status('');
+  if (r.best == null) {
+    if (opt.silent) return;
+    openSheet('No route found', `<p>There’s no connected way on the mapped runs and lifts from here.</p>`, esc(label), 'route'); return;
+  }
+  const path = pathTo(r.prev, r.best);
+  const steps = path.length ? stepsOf(path) : [];
+  const wasNav = navOn;
+  const joinedLow = target.runFid && (goalFrac.get(r.best) || 0) > 0.5;
+  route = { to: target.ll, target, label, from, steps, harder, partial, joinedLow, ski: steps.filter(s => s.kind === 'run').reduce((a, s) => a + s.len, 0), lifts: steps.filter(s => s.kind === 'lift').length };
+  buildLine(); drawRoute();
+  if (opt.silent) { navReset(); if (wasNav) navOn = true; return; }
+  navOn = false; showRoute();
+  if (steps.length) { const bb = new maplibregl.LngLatBounds(); steps.forEach(s => s.coords.forEach(p => bb.extend(p)));
+    map.fitBounds(bb, { padding: { top: 90, bottom: Math.round(innerHeight * 0.45), left: 40, right: 80 }, maxZoom: 15, pitch: is3d ? 50 : 0, duration: 1400 }); }
 }
-function pickStart(to, label) {
+function pickStart(target, label) {
   openSheet('Where are you starting?', `<p class="note">${myPos ? 'You’re not on the slopes right now' : 'Your location is off'} – pick a starting point.</p>` +
     PLACES.map(([n, sub, x, y], i) => `<button class="row" data-from="${i}"><span class="grow"><b>${esc(n)}</b><div class="sub">${esc(sub)}</div></span></button>`).join(''), esc(label), 'route');
-  $('sheetBody').querySelectorAll('[data-from]').forEach(b => b.onclick = () => { const p = PLACES[+b.dataset.from]; planRoute(to, label, [p[2], p[3]]); });
+  $('sheetBody').querySelectorAll('[data-from]').forEach(b => b.onclick = () => { const p = PLACES[+b.dataset.from]; planRoute(target, label, [p[2], p[3]]); });
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-nav]'); if (!b) return; const [x, y] = b.dataset.nav.split(',').map(Number); planRoute([x, y], b.dataset.label || 'destination'); });
-$('navBar').onclick = e => { if (e.target.closest('#navX')) { route = null; drawRoute(); return; } showRoute(); };
+document.addEventListener('click', e => { const b = e.target.closest('[data-nav]'); if (!b) return; const [x, y] = b.dataset.nav.split(',').map(Number); planRoute({ ll: [x, y], runFid: b.dataset.run || null }, b.dataset.label || 'destination'); });
 
-if (location.hostname === 'localhost') { window.__plan = planRoute; window.__DB = DB;}   // test hook (local only)
+// ---------- turn-by-turn guidance (voice) ----------
+let navOn = false, voiceOn = store.get('voice', true), navIdx = 0, said = new Set(), offCount = 0, lastReroute = 0, navPrev = null, heading = null;
+function buildLine() {   // one polyline over all steps, with the step index and distance from start for every point
+  const pts = []; let cum = 0;
+  (route ? route.steps : []).forEach((s, k) => s.coords.forEach((p, i) => { if (pts.length) cum += dist(pts[pts.length - 1].p, p); if (i || !pts.length || k) pts.push({ p, k, cum }); }));
+  route && (route.line = pts, route.stepStart = route.steps.map((_, k) => (pts.find(q => q.k === k) || { cum: 0 }).cum));
+}
+function navReset() { navIdx = 0; said = new Set(); offCount = 0; }
+const COLOR_WORD = d => ({ novice: 'blue', easy: 'blue', intermediate: 'red', advanced: 'black', expert: 'black', freeride: 'yellow', extreme: 'yellow' }[d] || '');
+function stepSpeech(s) {
+  if (!s) return '';
+  if (s.kind === 'lift') { const L = (LIFT[s.ltype] || { name: 'lift' }).name.toLowerCase(); return s.down ? `ride the ${s.name ? s.name + ' ' : ''}${L} down` : `take the ${s.name ? s.name + ' ' : ''}${L} up`; }
+  if (s.kind === 'walk') return 'skate across to the next run';
+  const c = COLOR_WORD(s.diff);
+  return `ski the ${c ? c + ' ' : ''}run${s.name ? ' ' + s.name : s.ref ? ' number ' + s.ref : ''}`;
+}
+function say(text, force) {
+  if (!text || !('speechSynthesis' in window) || (!voiceOn && !force)) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = 1; speechSynthesis.speak(u); } catch {}
+}
+const norm180 = a => ((a + 540) % 360) - 180;
+function sideOf(target) {
+  if (heading == null || !myPos || (myPos.spd != null && myPos.spd < 1.5)) return '';
+  const rel = norm180(bearingTo([myPos.lon, myPos.lat], target) - heading);
+  return rel > 25 && rel < 155 ? ' on your right' : rel < -25 && rel > -155 ? ' on your left' : '';
+}
+function startNav() {
+  if (!route || !route.steps.length) return;
+  navOn = true; navReset(); closeSheet(); setWake(true);
+  if (!myPos) startGeo();
+  follow = true; $('btnMe').classList.add('on');
+  say(`Starting route to ${route.label}. First, ${stepSpeech(route.steps[0])}.`, true);   // also unlocks speech on iPhone (needs a tap)
+  said.add('now0'); updateNavBar();
+}
+function endNav(msg) { navOn = false; route = null; drawRoute(); if (msg) say(msg); }
+function navTick() {   // called on every GPS fix while a route is shown
+  if (!route || !route.line || !myPos) return;
+  const me = [myPos.lon, myPos.lat], L = route.line;
+  if (navPrev && dist(navPrev, me) > 4) heading = bearingTo(navPrev, me);
+  if (myPos.heading != null && !isNaN(myPos.heading) && (myPos.spd || 0) > 1.5) heading = myPos.heading;
+  navPrev = me;
+  // nearest point, searching forward from where we were (so a run that passes close to itself doesn't confuse us)
+  let bi = navIdx, bd = Infinity;
+  for (let i = Math.max(0, navIdx - 5); i < L.length; i++) { const d = dist(L[i].p, me); if (d < bd) { bd = d; bi = i; } if (i > navIdx + 400) break; }
+  if (bd > 120) for (let i = 0; i < L.length; i++) { const d = dist(L[i].p, me); if (d < bd) { bd = d; bi = i; } }
+  const tol = Math.max(60, (myPos.acc || 0) * 1.5);
+  if (navOn && bd > tol) {
+    if (++offCount >= 3 && Date.now() - lastReroute > 15000) { lastReroute = Date.now(); say('Rerouting'); planRoute(route.target, route.label, null, { silent: true }); }
+    return updateNavBar();
+  }
+  offCount = 0; navIdx = bi;
+  const k = L[bi].k, here = L[bi].cum, next = route.steps[k + 1];
+  if (dist(route.to, me) < 40 || (!next && route.line[L.length - 1].cum - here < 30)) {
+    if (navOn) { const arr = route.partial ? `You’re as close as the lifts and runs go. ${route.label} is ${fmtM(route.partial)} away.` : `You have arrived at ${route.label}.`; endNav(arr); status(arr, 6000); }
+    return;
+  }
+  if (navOn) {
+    // never skip an instruction: if a GPS jump put us inside a step we haven't announced, announce it now
+    if (!said.has('now' + k)) { said.add('now' + k); said.add('soon' + k); say(`Now, ${stepSpeech(route.steps[k])}.`); }
+    else if (next) {
+      const toNext = route.stepStart[k + 1] - here, ahead = next.coords[Math.min(3, next.coords.length - 1)];
+      if (toNext <= 45 && !said.has('now' + (k + 1))) { said.add('now' + (k + 1)); said.add('soon' + (k + 1)); say(`Now, ${stepSpeech(next)}${sideOf(ahead)}.`); }
+      else if (toNext <= 180 && toNext > 45 && !said.has('soon' + (k + 1))) { said.add('soon' + (k + 1)); say(`In ${Math.max(50, Math.round(toNext / 50) * 50)} metres, ${stepSpeech(next)}${sideOf(ahead)}.`); }
+    }
+  }
+  updateNavBar(k, next ? route.stepStart[k + 1] - here : null);
+}
+
+$('navBar').onclick = e => {
+  if (e.target.closest('#navX')) { endNav(); return; }
+  if (e.target.closest('#navVoice')) { voiceOn = !voiceOn; store.set('voice', voiceOn); if (voiceOn) say('Voice on', true); else if ('speechSynthesis' in window) speechSynthesis.cancel(); updateNavBar(); return; }
+  showRoute();
+};
+
+// ---------- drop a pin (long-press the map, or right-click on a computer) ----------
+let pin = null;
+function dropPin(ll) {
+  if (!pin) { const el = document.createElement('div'); el.className = 'pin'; el.innerHTML = '<svg viewBox="0 0 24 32"><path d="M12 0C5.4 0 0 5.2 0 11.7 0 20.5 12 32 12 32s12-11.5 12-20.3C24 5.2 18.6 0 12 0z" fill="#e11d48"/><circle cx="12" cy="11.5" r="4.6" fill="#fff"/></svg>'; pin = new maplibregl.Marker({ element: el, anchor: 'bottom' }); }
+  pin.setLngLat(ll).addTo(map);
+  if (navigator.vibrate) navigator.vibrate(15);
+  const near = nearestNamed(ll) || '';
+  openSheet('Dropped pin', (near ? `<p class="note">Near ${esc(near)}</p>` : '') + actions(ll, near ? 'the pin near ' + near : 'the pin', ll) +
+    `<div class="btns"><button class="btn alt" id="pinX">Remove pin</button></div>`, 'Long-press the map to move it', 'pin');
+  $('pinX').onclick = () => { pin.remove(); closeSheet(); };
+}
+(() => {
+  const c = map.getCanvasContainer(); let t = null, start = null;
+  const cancel = () => { clearTimeout(t); t = null; };
+  c.addEventListener('touchstart', e => { cancel(); if (e.touches.length !== 1) return; const r = c.getBoundingClientRect(); start = [e.touches[0].clientX - r.left, e.touches[0].clientY - r.top];
+    t = setTimeout(() => { t = null; dropPin(map.unproject(start).toArray()); }, 550); }, { passive: true });
+  c.addEventListener('touchmove', e => { if (!t) return; const r = c.getBoundingClientRect(); if (e.touches.length !== 1 || Math.hypot(e.touches[0].clientX - r.left - start[0], e.touches[0].clientY - r.top - start[1]) > 8) cancel(); }, { passive: true });
+  c.addEventListener('touchend', cancel, { passive: true }); c.addEventListener('touchcancel', cancel, { passive: true });
+  map.on('movestart', e => { if (t && e.originalEvent) cancel(); });
+  map.on('contextmenu', e => { if (!TOUCH) dropPin(e.lngLat.toArray()); });
+})();
+if (location.hostname === 'localhost') { window.__plan = planRoute; window.__DB = DB; window.__nav = { startNav, navTick, get route() { return route; }, get navOn() { return navOn; } }; }   // test hook (local only)
 // ---------- official lift & run status (status/status.json, refreshed daily at 05:00 by GitHub) ----------
 const normName = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(la|le|les|de|du|des|l|d|piste)\b/g, ' ').replace(/[^a-z0-9]/g, '');
 // official name → name used on the map, where the two are written differently
@@ -1582,9 +1711,10 @@ const isClosed = fid => statusFresh() && (stByFid.get(fid) || {}).status === 'cl
 function statusHtml(fid) {
   const s = stByFid.get(fid); if (!s || !ST) return '';
   const when = ST.changed ? ST.changed.replace(/^(\d\d)\.(\d\d)\.\d{4} /, '$1.$2 ') : '';
-  const [cls, txt] = s.status === 'open' ? ['ok', 'Open'] : s.status === 'closed' ? ['bad', 'Closed'] : ['wait', 'In preparation'];
-  return `<div class="stat-row ${cls}"><span class="dot"></span><b>${txt}</b>${s.hours ? `<span>· Today ${esc(s.hours.replace('-', '–'))}</span>` : ''}
-    <small>${statusFresh() ? 'Official status' + (when ? ' at ' + esc(when) : '') : 'Old status – couldn’t update'}</small></div>`;
+  const hrs = s.hours ? esc(s.hours.replace('-', '–')) : '';
+  const [cls, txt] = s.status === 'closed' ? ['bad', 'Closed today'] : s.status === 'open' ? ['ok', hrs ? 'Open today · ' + hrs : 'Open today'] : ['ok', hrs ? 'Running today · ' + hrs : 'Running today'];
+  return `<div class="stat-row ${cls}"><span class="dot"></span><b>${txt}</b>
+    <small>${statusFresh() ? 'Official resort info' + (when ? ', updated ' + esc(when) : '') : 'Old info – couldn’t update today'}</small></div>`;
 }
 
 if (location.hostname === 'localhost') { window.stByFid = stByFid; window.showFeature = showFeature; }
