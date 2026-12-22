@@ -481,7 +481,7 @@ function forkKnife(g) {
 }
 function addIcons() {
   const rr = (g, s, fill, ring) => { g.fillStyle = fill; g.strokeStyle = ring; g.lineWidth = 4; g.beginPath(); g.roundRect ? g.roundRect(4, 4, s - 8, s - 8, 13) : g.rect(4, 4, s - 8, s - 8); g.fill(); g.stroke(); };
-  map.addImage('down', makeIcon((g, s) => { g.strokeStyle = '#fff'; g.lineWidth = 7; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(s * .36, s * .24); g.lineTo(s * .64, s * .5); g.lineTo(s * .36, s * .76); g.stroke(); }), { pixelRatio: 4 });
+  map.addImage('down', makeIcon((g, s) => { g.lineCap = g.lineJoin = 'round'; for (const [c, w] of [['#0b1b2e', 15], ['#fff', 8]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(s * .38, s * .24); g.lineTo(s * .64, s * .5); g.lineTo(s * .38, s * .76); g.stroke(); } }), { pixelRatio: 2.6 });
   map.addImage('resto', makeIcon((g, s) => { rr(g, s, '#ff5a3c', '#fff'); forkKnife(g); }), { pixelRatio: 2 });
   map.addImage('resto-star', makeIcon((g, s) => { rr(g, s, '#ff5a3c', '#f5b400'); forkKnife(g); }), { pixelRatio: 2 });
 }
@@ -664,7 +664,7 @@ function applyData(els) {
       paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.6, 12, 4.8, 14, 7, 16, 12], 'line-opacity': 0.9 } });
     L({ id: 'piste', type: 'line', source: 'osm', filter: isRun, layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-opacity': ['case', ['==', ['get', 'closed'], 1], 0.28, 1], 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.2, 12, 3, 14, 4.6, 16, 8.5] } });
-    L({ id: 'piste-dir', type: 'symbol', source: 'osm', filter: isRun, minzoom: 13.4, layout: { 'symbol-placement': 'line', 'symbol-spacing': 70, 'icon-image': 'down', 'icon-size': ['interpolate', ['linear'], ['zoom'], 13.4, 0.5, 16, 0.9], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-padding': 0 }, paint: { 'icon-opacity': ['case', ['==', ['get', 'closed'], 1], 0.25, 0.95] } });
+    L({ id: 'piste-dir', type: 'symbol', source: 'osm', filter: isRun, minzoom: 13.8, layout: { 'symbol-placement': 'line', 'symbol-spacing': 95, 'icon-image': 'down', 'icon-size': ['interpolate', ['linear'], ['zoom'], 13.8, 0.62, 16, 1], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-padding': 0 }, paint: { 'icon-opacity': ['case', ['==', ['get', 'closed'], 1], 0.25, 0.95] } });
     L({ id: 'lift-casing', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'lift'],
       paint: { 'line-color': '#fff', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['+', ['*', ['get', 'w'], 0.35], 1.4], 14, ['+', ['get', 'w'], 3], 16, ['+', ['*', ['get', 'w'], 1.5], 4]] } });
     L({ id: 'lift', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'lift'],
@@ -683,7 +683,7 @@ function applyData(els) {
       paint: { 'text-color': '#0b1b2e', 'text-halo-color': '#fff', 'text-halo-width': 2 } });
     L({ id: 'resto', type: 'symbol', source: 'osm', filter: restoFilter(), minzoom: 11.5,
       layout: { 'icon-image': ['case', ['==', ['get', 'off'], 1], 'resto-star', 'resto'], 'symbol-sort-key': ['-', 1, ['get', 'off']],
-        'icon-size': ['interpolate', ['linear'], ['zoom'], 11.5, 0.62, 15, 1], 'icon-allow-overlap': true,
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 11.5, 0.62, 15, 1], 'icon-allow-overlap': ['step', ['zoom'], false, 13.2, true],
         'text-field': ['step', ['zoom'], '', 14, ['get', 'label']], 'text-font': F, 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 1.25], 'text-optional': true },
       paint: { 'text-color': '#b4321b', 'text-halo-color': '#fff', 'text-halo-width': 1.6 } });
     // our resorts, always readable – tap to fly there
