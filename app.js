@@ -865,7 +865,7 @@ async function showFeature(fid) {
         ['Phone', phone ? `<a href="tel:${esc(phone.replace(/\s/g, ''))}">${esc(phone)}</a>` : ''],
         ['Website', site ? `<a href="${esc(/^https?:/.test(site) ? site : 'https://' + site)}" target="_blank" rel="noopener">${esc(site.replace(/^https?:\/\//, '').slice(0, 40))}</a>` : ''],
         ['Terrace', t.outdoor_seating === 'yes' ? 'Yes' : '']
-      ]) + (phone ? `<div class="btns"><a class="btn alt" href="tel:${esc(phone.replace(/\s/g, ''))}">📞 Call to book a table</a></div>` : '') + actions(ll, t.name, ll), nearestVillage(ll), 'feature');
+      ]) + actions(ll, t.name, ll), nearestVillage(ll), 'feature');
     const e = parseFloat(t.ele);
     if ($('fstats')) $('fstats').innerHTML = statTiles([['Altitude', e > 0 ? nf(e) + ' m' : ''], ['From you', myPos ? fmtM(dist([myPos.lon, myPos.lat], ll)) : '', myPos ? 'straight line' : '']]);
   } else if (f.kind === 'station') {
