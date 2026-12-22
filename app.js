@@ -2122,7 +2122,7 @@ function showDirections(fids) {
   for (const ft of DB.features) if (set.has(ft.properties.fid) && ft.geometry.type === 'LineString') { const f = DB.byId.get(ft.properties.fid); ft.geometry = { type: 'LineString', coordinates: f.rev ? f.coords.slice().reverse() : f.coords }; }
   whenStyle(() => { const src = map.getSource('osm'); if (src) src.setData({ type: 'FeatureCollection', features: DB.features }); });
 }
-// ---------- official lift & run status (status/status.json, refreshed daily at 05:00 by GitHub) ----------
+// ---------- official lift & run status (status/status.json, refreshed three times a day by GitHub) ----------
 const normName = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(la|le|les|de|du|des|l|d|piste)\b/g, ' ').replace(/[^a-z0-9]/g, '');
 // official name → name used on the map, where the two are written differently
 const STATUS_ALIAS = { chassoure: 'tortinchassoure', tortingentianes: 'tortincolgentianes', prariontracouet: 'tscd610prariontelemixt', siviezplanfou: 'siviez',
@@ -2142,9 +2142,13 @@ const RUN_ALIAS = (() => { const o = {}, k = (n, c) => normName(n) + (c ? '|' + 
 const COLOR_OF = { novice: 'blue', easy: 'blue', intermediate: 'red', advanced: 'black', expert: 'black', freeride: 'yellow', extreme: 'yellow' };
 let ST = null, stByFid = new Map();
 const statusFresh = () => ST && Date.now() - Date.parse(ST.fetched) < 36 * 3600000;
+let stAsked = 0;
+// back in the app after a while: look for a newer list (one tiny file, at most every 30 minutes)
+document.addEventListener('visibilitychange', () => { if (!document.hidden && stAsked && Date.now() - stAsked > 30 * 60e3) loadStatus(); });
 async function loadStatus() {
-  try { const r = await fetch('status/status.json', { cache: 'no-cache' }); if (!r.ok) throw 0; ST = await r.json(); store.set('status', ST); }
-  catch { ST = store.get('status', null); }
+  const was = ST && ST.fetched; stAsked = Date.now();
+  try { const r = await fetch('status/status.json', { cache: 'no-cache' }); if (!r.ok) throw 0; ST = await r.json(); store.set('status', ST); if (was && was === ST.fetched) return; }
+  catch { if (ST) return; ST = store.get('status', null); }
   applyStatus();
   setTimeout(() => checkHeadBack(true), 1500);
 }
@@ -2173,7 +2177,7 @@ function applyStatus() {
   whenStyle(() => { const src = map.getSource('osm'); if (src) src.setData({ type: 'FeatureCollection', features: DB.features }); });
 }
 // the list is read once in the morning, when most lifts are still "in preparation" – so say what it really knows
-const stTime = () => ((ST && ST.changed) || '').match(/(\d{1,2}):(\d{2})\s*$/), stEarly = () => { const m = stTime(); return !!m && +m[1] * 60 + +m[2] < 570; };
+const stTime = () => ((ST && ST.changed) || '').match(/(\d{1,2}):(\d{2})\s*$/), stEarly = () => { const m = stTime(); return (!!m && +m[1] * 60 + +m[2] < 540) || (!!ST && ST.lifts.filter(l => /prepar/i.test(l.status)).length > ST.lifts.length * 0.2); };
 const closedTxt = () => stEarly() ? 'Closed this morning (' + stTime()[0].trim() + ')' : 'Closed today';
 const isClosed = fid => statusFresh() && (stByFid.get(fid) || {}).status === 'closed';
 function statusHtml(fid) {
@@ -2207,7 +2211,7 @@ function showOpenToday() {
     ${linksHtml()}
     <h3>Lifts closed today${cl.length ? ' · ' + cl.length : ''}</h3>${cl.length ? cl.map(x => row(x, 'lift')).join('') : '<p class="note">None</p>'}
     <h3>Runs closed today${cr.length ? ' · ' + cr.length : ''}</h3>${cr.length ? cr.map(x => row(x, 'run')).join('') : '<p class="note">None</p>'}
-    <p class="note">${statusFresh() ? 'Official resort info' + (when ? ', updated ' + esc(when) : '') : 'Old info – couldn’t update today'}. Checked every morning at 7:30 – during the day, see the live page.</p>
+    <p class="note">${statusFresh() ? 'Official resort info' + (when ? ', updated ' + esc(when) : '') : 'Old info – couldn’t update today'}. Checked three times a day: early morning, after the lifts open, and around noon. For this minute, see the live page.</p>
     <div class="btns"><a class="btn alt" href="${esc(ST.source || 'https://verbier4vallees.ch/en/useful-information/live-information-winter')}" target="_blank" rel="noopener">Official live page</a></div>`, statusFresh() ? 'Lifts and runs' : '', 'opentoday');
 }
 document.addEventListener('click', e => {
