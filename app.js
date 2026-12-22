@@ -704,10 +704,26 @@ map.on('click', e => {
   if (map.getLayer('resto') && map.getLayoutProperty('resto', 'visibility') !== 'none') {
     const r = map.queryRenderedFeatures([[p.x - 6, p.y - 6], [p.x + 6, p.y + 6]], { layers: ['resto'] });
     if (r.length) { showFeature(r[0].properties.fid); return; }
+    if (!map.loaded() && map.getZoom() >= 13.2) {   // icons still being drawn: check where they will be
+      let hit = null, hd = 14;
+      for (const [fid, f] of DB.byId) if (f.kind === 'resto' && (f.ski || layerPrefs.allResto) && Math.abs(f.coords[0][0] - e.lngLat.lng) < 0.01 && Math.abs(f.coords[0][1] - e.lngLat.lat) < 0.01) { const q = map.project(f.coords[0]), d = Math.hypot(q.x - p.x, q.y - p.y); if (d < hd) { hd = d; hit = fid; } }
+      if (hit) { showFeature(hit); return; }
+    }
   }
   const layers = CLICK_LAYERS.filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none');
   if (!layers.length) return;
   const fs = map.queryRenderedFeatures([[p.x - pad, p.y - pad], [p.x + pad, p.y + pad]], { layers });
+  if (!fs.length) {   // tapped right after a move, before the icons and lines were drawn: look in the data itself
+    if (map.loaded() || map.getZoom() < 12) return;
+    const c = e.lngLat, on = l => layers.includes(l);
+    for (const [fid, f] of DB.byId) {
+      if (!(f.kind === 'resto' ? on('resto') && (f.ski || layerPrefs.allResto) : f.kind === 'lift' ? layers.some(l => /^lift/.test(l)) : f.kind === 'piste' && !f.area && layers.some(l => /^piste/.test(l)))) continue;
+      if (!f.coords.some(q => Math.abs(q[0] - c.lng) < 0.02 && Math.abs(q[1] - c.lat) < 0.015)) continue;
+      const P = f.coords.map(q => map.project(q)); let d = Math.hypot(P[0].x - p.x, P[0].y - p.y);
+      for (let i = 1; i < P.length; i++) { const dx = P[i].x - P[i - 1].x, dy = P[i].y - P[i - 1].y, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((p.x - P[i - 1].x) * dx + (p.y - P[i - 1].y) * dy) / L)) : 0; d = Math.min(d, Math.hypot(p.x - P[i - 1].x - t * dx, p.y - P[i - 1].y - t * dy)); }
+      if (d < pad) fs.push({ properties: { fid } });
+    }
+  }
   if (!fs.length) return;
   // pick what is really under the finger: screen distance to each candidate's own geometry
   const segD = (q, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy; let t = L ? ((q.x - a.x) * dx + (q.y - a.y) * dy) / L : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy); };
@@ -1171,12 +1187,13 @@ function updateAway(ll) {
   awayShown = away; $('away').hidden = !away;
   if (away) $('awayTxt').textContent = `You’re ${fmtM(dist(ll, START.center))} from the 4 Vallées`;
 }
+const fixTime = p => { const a = Date.now() - p.timestamp; return !p.sim && a >= 0 && a < 12 * 3600e3 ? p.timestamp : Date.now(); };   // when the phone really measured it
 function onPos(p) {
   if (simOn && !p.sim) { realFix = p; return; }   // while simulating, real GPS waits (and isn't overwritten)
   if (!p.sim) { trackStats(p.coords); recordTrack(p.coords); updateAway([p.coords.longitude, p.coords.latitude]); checkHeadBack(); }
   updateSpeed(p.coords);
   const first = !myPos;
-  myPos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, alt: p.coords.altitude, spd: p.coords.speed, heading: p.coords.heading, t: Date.now() };
+  myPos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, alt: p.coords.altitude, spd: p.coords.speed, heading: p.coords.heading, t: fixTime(p) };
   if (route) navTick();
   if (!meMarker) {
     const el = document.createElement('div'); el.className = 'fm me';
@@ -1187,7 +1204,8 @@ function onPos(p) {
   } else meMarker.setLngLat([myPos.lon, myPos.lat]);
   paintBeam();
   if (first && $('btnMe').dataset.want) flyTo([myPos.lon, myPos.lat], Math.max(map.getZoom(), 14.5));
-  else if (follow && !map.isMoving()) followTo([myPos.lon, myPos.lat]);
+  else if (follow && !map.isMoving()) followTo(drawPos());
+  if (!p.sim) { sosTrack(); paceTick(p.coords); }
   if (!p.sim) maybePublish();   // a simulation is never sent to friends
 }
 async function followTo(ll) {   // gentle pan instead of a full fly-to on every GPS update
@@ -1338,7 +1356,7 @@ async function onMessage(t, payload) {
     const old = friends.get(id);
     if (old && old.t >= m.t) return;
     if (Date.now() - m.t > GONE_HOURS * 3600e3) return;
-    const f = Object.assign(old || {}, { id, name: okName(m.name), emoji: okEmoji(m.emoji) ? m.emoji : '', color: okColor(m.color), sport: typeof okSport === 'function' ? okSport(m.sport) : '', ms: typeof okStatus === 'function' ? okStatus(m.ms) : null, lat: m.lat, lon: m.lon, alt: m.alt, acc: m.acc, t: m.t, spd: m.spd,
+    const f = Object.assign(old || {}, { id, name: okName(m.name), emoji: okEmoji(m.emoji) ? m.emoji : '', color: okColor(m.color), sport: typeof okSport === 'function' ? okSport(m.sport) : '', ms: typeof okStatus === 'function' ? okStatus(m.ms) : null, lat: m.lat, lon: m.lon, alt: m.alt, acc: m.acc, ft: Math.min(+m.ft || m.t, m.t), t: m.t, spd: m.spd,
       st: m.st && m.st.day === todayKey() ? { max: +m.st.max || 0, desc: +m.st.desc || 0, dist: +m.st.dist || 0 } : null });
     friends.set(id, f);
     refreshFriends();
@@ -1501,9 +1519,10 @@ function maybePublish() {
   if (dt > PUB_MIN_MS && (moved > PUB_MIN_M || dt > HEARTBEAT_MS)) publishLoc();
 }
 async function publishLoc(force) {
+  if (simOn) return;   // a simulated position is never sent
   if (!myPos || !approved() || !live().length) return;
   if (!force && lastPub && Date.now() - lastPub.t < PUB_MIN_MS) return;
-  const msg = { id: me.id, epoch: K.epoch, name: me.name || 'No name', color: me.color, emoji: me.emoji, sport: me.sport, ms: typeof myStatus === 'function' ? myStatus() : null, lat: +myPos.lat.toFixed(6), lon: +myPos.lon.toFixed(6), alt: myPos.alt ? Math.round(myPos.alt) : null, acc: Math.round(myPos.acc || 0), spd: myPos.spd != null ? Math.round(myPos.spd * 3.6) : null, st: { max: stats.max, desc: Math.round(stats.desc), dist: Math.round(stats.dist), day: stats.day }, t: Date.now() };
+  const msg = { id: me.id, epoch: K.epoch, name: me.name || 'No name', color: me.color, emoji: me.emoji, sport: me.sport, ms: typeof myStatus === 'function' ? myStatus() : null, lat: +myPos.lat.toFixed(6), lon: +myPos.lon.toFixed(6), alt: myPos.alt ? Math.round(myPos.alt) : null, acc: Math.round(myPos.acc || 0), spd: myPos.spd != null ? Math.round(myPos.spd * 3.6) : null, st: { max: stats.max, desc: Math.round(stats.desc), dist: Math.round(stats.dist), day: stats.day }, ft: myPos.t, t: Date.now() };
   if (pub(K.base + '/l/' + me.id, await seal(K.G, msg))) lastPub = { lat: myPos.lat, lon: myPos.lon, t: msg.t };
 }
 function setSharing(on) {
@@ -1781,12 +1800,23 @@ function stepsOf(path) {
   if (out.length > 1 && out[0].carry) { const [f0, f1] = out; f1.coords = f0.coords.concat(f1.coords.slice(1)); if (f0.kind === 'run' && f1.kind === 'run') f1.len += f0.len; out.shift(); }
   return out;
 }
+// a run without a name is described by where it leads
+function addToward(steps, label) {
+  steps.forEach((s, i) => {
+    if (s.kind !== 'run' || s.name || s.ref) return;
+    let j = i + 1; while (steps[j] && (steps[j].kind === 'walk' || (steps[j].kind === 'run' && !steps[j].name && !steps[j].ref))) j++;
+    const n = steps[j];
+    s.toward = n ? (n.kind === 'lift' ? (/^(Les?|La) /.test(n.name || '') ? 'to ' : 'to the ') + (n.name ? n.name + ' ' : '') + (LIFT[n.ltype] || { name: 'lift' }).name.toLowerCase() : n.name ? 'towards ' + n.name : 'towards run ' + n.ref)
+      : label && label !== 'destination' ? 'towards ' + label : '';
+  });
+  return steps;
+}
 const DIFF_TEXT = d => (DIFF[d] || DIFF_UNKNOWN);
 function stepHtml(s, i) {
   if (s.kind === 'lift') { const L = LIFT[s.ltype] || { name: 'Lift' };
     return `<span class="ico" style="background:#0b1b2e">${liftGlyph(s.ltype)}</span><span class="grow"><b>${s.down ? 'Ride the' : 'Take the'} ${esc(L.name.toLowerCase())}${s.name ? ' ' + esc(s.name) : ''}${s.down ? ' down' : ''}</b><div class="sub">${s.down ? 'Ride it down' : 'Up'} · ${fmtM(s.len)}</div></span>`; }
   if (s.kind === 'walk') return `<span class="ico" style="background:#7a8796">⛷</span><span class="grow"><b>Skate / walk across</b><div class="sub">${fmtM(s.len)}</div></span>`;
-  const d = DIFF_TEXT(s.diff), label = s.name ? '“' + esc(s.name) + '”' : s.ref ? 'run no. ' + esc(s.ref) : 'the ' + d.ch.toLowerCase() + ' run';
+  const d = DIFF_TEXT(s.diff), label = s.name ? '“' + esc(s.name) + '”' : s.ref ? 'run no. ' + esc(s.ref) : 'the ' + d.ch.toLowerCase() + ' run' + (s.toward ? ' ' + esc(s.toward) : '');
   return `<span class="ico" style="background:${d.color};color:#fff;font-weight:800">${s.ref ? esc(s.ref).slice(0, 3) : ''}</span><span class="grow"><b>Ski ${label}</b><div class="sub">${d.ch}${s.name && s.ref ? ' · no. ' + esc(s.ref) : ''} · ${fmtM(s.len)}</div></span>`;
 }
 function drawRoute() {
@@ -1826,7 +1856,7 @@ function updateNavBar(k, toNext) {
 }
 function showRoute() {
   if (!route) return;
-  openSheet('Route to ' + route.label, `${statTiles([['Time', etaText().split(' · ')[0], 'estimate'], ['Skiing', fmtM(route.ski)], ['Lifts', String(route.lifts)]])}
+  openSheet('Route to ' + route.label, `${statTiles([['Time', etaText().split(' · ')[0], paceKnown() ? 'at your pace' : 'estimate'], ['Skiing', fmtM(route.ski)], ['Lifts', String(route.lifts)]])}
     ${route.late && route.late.length ? (route.late.every(x => x.close <= Date.now())
       ? `<div class="explain warn"><b>The lifts are closed now.</b> On this route they close between ${hm(new Date(Math.min(...route.late.map(x => +x.close))))} and ${hm(new Date(Math.max(...route.late.map(x => +x.close))))}. Fine for planning tomorrow.</div>`
       : `<div class="explain warn"><b>Closed by the time you get there:</b> ${route.late.slice(0, 3).map(x => `the ${esc(x.lift)} (closes ${hm(x.close)})`).join(', ')}${route.late.length > 3 ? ` and ${route.late.length - 3} more` : ''}. Pick another destination or leave earlier.</div>`) : ''}
@@ -1885,7 +1915,7 @@ async function planRoute(target, label, from, opt = {}) {
     openSheet('No route found', `<p>There’s no connected way on the mapped runs and lifts from here.</p>`, esc(label), 'route'); return;
   }
   const path = pathTo(r.prev, r.best);
-  const steps = path.length ? stepsOf(path) : [];
+  const steps = path.length ? addToward(stepsOf(path), label) : [];
   const wasNav = navOn;
   const joinedLow = target.runFid && (goalFrac.get(r.best) || 0) > 0.5;
   route = { to: target.ll, target, label, from, fromLabel: opt.fromLabel, steps, harder, partial, joinedLow, ski: steps.filter(s => s.kind === 'run').reduce((a, s) => a + s.len, 0), lifts: steps.filter(s => s.kind === 'lift').length };
@@ -1908,6 +1938,18 @@ function pickStart(target, label, why) {
 document.addEventListener('click', e => { const b = e.target.closest('[data-nav]'); if (!b) return; const [x, y] = b.dataset.nav.split(',').map(Number); planRoute({ ll: [x, y], runFid: b.dataset.run || null }, b.dataset.label || 'destination'); });
 
 // ---------- turn-by-turn guidance (voice) ----------
+// While navigating, "me" is DRAWN on the route line when GPS says I'm right next to it. This is only a drawing:
+// SOS, friends, distances, statistics and rerouting always use myPos, the real GPS position.
+let snapPos = null, snapOk = 0;
+const drawPos = () => snapPos || [myPos.lon, myPos.lat];
+function snapTo(d, a, b, t) {   // d = metres from the route; a→b = the piece of route next to me
+  const lim = Math.min(25, Math.max(15, (myPos.acc || 0) * 1.5));
+  const along = heading == null || (myPos.spd || 0) < 1.5 || Math.abs(norm180(bearingTo(a, b) - heading)) < 60;
+  const emergency = sheetOpenFor('sos') || (mySos && Date.now() - mySos.t < SOS_TTL);
+  if (!navOn || emergency || !along || d > lim) { snapPos = null; snapOk = 0; return; }   // left the run: show the real spot at once
+  if (!snapPos && (d > lim * 0.8 || ++snapOk < 2)) return;                              // back on it: wait until it's certain
+  snapPos = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+}
 let navHere = 0, navOn = false, voiceOn = store.get('voice', true), navIdx = 0, said = new Set(), offCount = 0, lastReroute = 0, navPrev = null, heading = null;
 function buildLine() {   // one polyline over all steps, with the step index and distance from start for every point
   const pts = []; let cum = 0;
@@ -1921,7 +1963,7 @@ function stepSpeech(s) {
   if (s.kind === 'lift') { const L = (LIFT[s.ltype] || { name: 'lift' }).name.toLowerCase(); return s.down ? `ride the ${s.name ? s.name + ' ' : ''}${L} down` : `take the ${s.name ? s.name + ' ' : ''}${L} up`; }
   if (s.kind === 'walk') return 'skate across to the next run';
   const c = COLOR_WORD(s.diff);
-  return `ski the ${c ? c + ' ' : ''}run${s.name ? ' ' + s.name : s.ref ? ' number ' + s.ref : ''}`;
+  return `ski the ${c ? c + ' ' : ''}run${s.name ? ' ' + s.name : s.ref ? ' number ' + s.ref : s.toward ? ' ' + s.toward : ''}`;
 }
 function say(text, force) {
   if (navOn && text) buzz(60);
@@ -1951,7 +1993,7 @@ function startNav(withVoice) {
   if (voiceOn) say(`Starting route to ${route.label}. First, ${stepSpeech(route.steps[0])}.`, true);   // also unlocks speech on iPhone (needs a tap)
   said.add('now0'); updateNavBar();
 }
-function endNav(msg) { if (navOn && !store.get('wake', false)) setWake(false); navOn = false; route = null; clearTimeout(backToMe); drawRoute(); paintArrow(); if (msg) say(msg); if (simOn) setTimeout(stopSim, msg ? 2500 : 0); }
+function endNav(msg) { if (navOn && !store.get('wake', false)) setWake(false); navOn = false; route = null; snapPos = null; snapOk = 0; clearTimeout(backToMe); drawRoute(); paintArrow(); if (msg) say(msg); if (simOn) setTimeout(stopSim, msg ? 2500 : 0); }
 
 // ---------- simulation: ride the route at fast-forward, to try navigation at home ----------
 let simOn = false, simTimer = null, realFix = null, savedPos = null;
@@ -1973,6 +2015,7 @@ function simulate(voice) {
     feed(at(d).p, L2);
   }, 1000);
 }
+function leaveSim() { if (!simOn) return; stopSim(true); endNav(); }   // an emergency always uses the real position
 function stopSim(quiet) {
   clearInterval(simTimer); simTimer = null;
   if (!simOn) return; simOn = false; $('navBar').classList.remove('sim');
@@ -1985,7 +2028,7 @@ function navTick() {   // called on every GPS fix while a route is shown
   const me = [myPos.lon, myPos.lat], L = route.line;
   if (navPrev && dist(navPrev, me) > 4) heading = bearingTo(navPrev, me);
   if (myPos.heading != null && !isNaN(myPos.heading) && (myPos.spd || 0) > 1.5) heading = myPos.heading;
-  navPrev = me; paintArrow();
+  navPrev = me;
   // nearest point ON the route line (not just its corners – a lift is one long straight line),
   // searching forward from where we were so a run that passes close to itself doesn't confuse us
   const kx = 111320 * Math.cos(me[1] * Math.PI / 180), ky = 110540;
@@ -1995,6 +2038,7 @@ function navTick() {   // called on every GPS fix while a route is shown
   const scan = (from, to) => { for (let i = from; i < Math.min(to, L.length - 1); i++) { const [d, t] = segAt(i); if (d < bd) { bd = d; bi = i; bt = t; } } };
   scan(Math.max(0, navIdx - 5), navIdx + 400);
   if (bd > 120) scan(0, L.length);
+  snapTo(bd, L[bi].p, L[Math.min(bi + 1, L.length - 1)].p, bt); paintArrow();
   const tol = Math.max(60, (myPos.acc || 0) * 1.5);
   if (navOn && bd > tol) {
     if (!simOn && ++offCount >= 3 && Date.now() - lastReroute > 15000) { lastReroute = Date.now(); say('Rerouting'); planRoute(route.target, route.label, null, { silent: true }); }
@@ -2060,7 +2104,7 @@ function removePin() { if (pin) { pin.remove(); pin = null; } if (sheetOpenFor('
   map.on('movestart', e => { if (t && e.originalEvent) cancel(); });
   map.on('contextmenu', e => { if (!TOUCH) dropPin(e.lngLat.toArray()); });
 })();
-if (location.hostname === 'localhost') { window.__plan = planRoute; window.__DB = DB; window.__nav = { startNav, navTick, get route() { return route; }, get navOn() { return navOn; } }; }   // test hook (local only)
+if (location.hostname === 'localhost') { window.__plan = planRoute; window.__DB = DB; window.__nav = { startNav, navTick, get route() { return route; }, get navOn() { return navOn; }, get snap() { return snapPos; }, get arrow() { return navArrow && navArrow.getLngLat().toArray(); }, addToward, stepHtml, stepSpeech }; }   // test hook (local only)
 
 if (location.hostname === 'localhost') window.__sim = { simulate, get simOn() { return simOn; } };
 
@@ -2092,7 +2136,7 @@ function paintArrow() {
     navArrow = new maplibregl.Marker({ element: el, anchor: 'center', rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat([myPos.lon, myPos.lat]).addTo(map);
   }
   if (meMarker) meMarker.getElement().style.visibility = 'hidden';
-  navArrow.setLngLat([myPos.lon, myPos.lat]);
+  navArrow.setLngLat(drawPos());
   const h = arrowHeading(); navArrow.getElement().classList.toggle('nohead', h == null); if (h != null) navArrow.setRotation(h);
 }
 
@@ -2240,10 +2284,35 @@ const sportSection = () => `<h3>I ride</h3>${sportSeg('mySport')}<p class="note"
 const RUN_KMH = { novice: 16, easy: 20, intermediate: 22, advanced: 18, expert: 15, freeride: 14, extreme: 10 };
 const SPORT_F = { ski: 1, snowboard: 0.9, snowbike: 0.85, telemark: 0.85, other: 0.85 };
 const LIFT_WAIT = { cable_car: 300, gondola: 120, mixed_lift: 120, chair_lift: 120, funicular: 300, magic_carpet: 30 };   // seconds, a typical wait incl. boarding
-function stepSeconds(s) {
+// my own pace: how long my real descents took, compared with the average above. Kept per sport, on this phone only.
+let pace = store.get('pace', {}), paceA = null, paceStand = 0, paceSaved = 0;
+const paceOf = () => pace[me.sport] || { exp: 0, act: 0 };
+const paceKnown = () => paceOf().exp >= 400;   // about 2–3 km of skiing
+function paceF() { const p = paceOf(); if (p.exp < 400) return 1; const w = Math.min(1, p.exp / 1500); return Math.max(0.6, Math.min(1.8, 1 + (p.act / p.exp - 1) * w)); }
+async function paceTick(c) {
+  if (!G || c.accuracy > 25) return;
+  const ll = [c.longitude, c.latitude], t = Date.now(), a = paceA;
+  if (a && t - a.t < 5000) return;
+  const now = paceA = { ll, t, e: null }; now.e = await elevAt(ll);
+  if (!a) return;
+  const dt = (t - a.t) / 1000, d = dist(a.ll, ll);
+  if (dt > 45 || d / dt > 36 || (now.e != null && a.e != null && now.e - a.e > Math.max(2, d * 0.05))) { paceStand = 0; return; }   // a gap, or going up on a lift
+  let diff = null, best = 36;
+  for (const [id, m] of G.near(ll, 35)) if (m < best) { const e = G.adj[id].find(x => x.kind === 'run'); if (e) { best = m; diff = e.diff; } }
+  if (best > 35) return;
+  const p = pace[me.sport] = { ...paceOf() };
+  if (d / dt < 1.2) { paceStand += dt; if (paceStand > 60 || !p.exp) return; }   // short stops belong to skiing, a lunch or a queue doesn't
+  else { paceStand = 0; p.exp += d / ((RUN_KMH[diff] || 18) * (SPORT_F[me.sport] || 1) / 3.6); }
+  p.act += dt;
+  if (p.exp > 3600) { p.exp /= 2; p.act /= 2; }   // recent runs count more
+  if (t - paceSaved > 15000) { store.set('pace', pace); paceSaved = t; }
+}
+if (location.hostname === 'localhost') window.__pace = { get f() { return paceF(); }, get raw() { return pace; }, set(o) { pace = o; }, stepSeconds, etaText };
+// how: my pace · 'safe' = never faster than average (for last lifts) · 'avg' = average (for other people)
+function stepSeconds(s, how) {
   if (s.kind === 'walk') return s.len / 1.2;
   if (s.kind === 'lift') { const L = LIFT[s.ltype] || {}; return s.len / (L.speed || 3) + (LIFT_WAIT[s.ltype] ?? 90); }
-  return s.len / ((RUN_KMH[s.diff] || 18) * (SPORT_F[me.sport] || 1) / 3.6);
+  return s.len / ((RUN_KMH[s.diff] || 18) * (SPORT_F[me.sport] || 1) / 3.6) * (how === 'avg' ? 1 : how === 'safe' ? Math.max(1, paceF()) : paceF());
 }
 function etaText(fromCum) {   // remaining time from a point along the route (metres from the start)
   if (!route || !route.steps.length) return '';
@@ -2293,18 +2362,26 @@ whenStyle(() => {
 });
 document.addEventListener('click', e => { const b = e.target.closest('[data-clinic]'); if (!b) return; const i = +b.dataset.clinic; showClinic(i); setTimeout(() => fitView(new maplibregl.LngLatBounds([CLINICS[i][4], CLINICS[i][5]], [CLINICS[i][4], CLINICS[i][5]]), 15.5), 320); setBack(showEmergency); });
 const telFmt = n => n.startsWith('+41') ? '0' + n.slice(3).replace(/(\d{2})(\d{3})(\d{2})(\d{2})/, '$1 $2 $3 $4') : n.length > 6 ? n.replace(/(\d{4})(\d{3})(\d{3})/, '$1 $2 $3') : n;
+const fixAge = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? 'measured now' : `measured ${Math.round(s / 60)} min ago – updating…`; };
+function paintSosPos() {
+  if (!myPos || simOn || !sheetOpenFor('sos')) return;
+  if (!$('sosPos')) { const y = $('sheetBody').scrollTop; closeSheet(); showEmergency(); $('sheetBody').scrollTop = y; return; }
+  $('sosPos').textContent = `${myPos.lat.toFixed(5)}, ${myPos.lon.toFixed(5)}`;
+  $('sosAcc').textContent = `Real GPS, on or off the runs · ± ${Math.round(myPos.acc || 0)} m · ${fixAge(myPos.t)}`;
+}
 async function showEmergency() {
   if (sheetOpenFor('sos')) return closeSheet();
+  leaveSim(); freshFix();   // the real position, measured now
   const pos = myPos ? `${myPos.lat.toFixed(5)}, ${myPos.lon.toFixed(5)}` : '';
   openSheet('Emergency', `
     <div class="explain warn"><b>Accident on the slopes? Call 144.</b> Say where you are (run name, lift, the number on the nearest piste marker) and what happened. Mark the spot above the injured person with crossed skis.</div>
-    ${pos ? `<div class="sos-pos"><div><small>Your position</small><b id="sosPos">${pos}</b><small id="sosAlt"></small></div><button class="btn alt" id="sosCopy">Copy</button></div>` : `<button class="row" id="sosLoc"><span class="grow"><b>📍 Show my exact position</b><div class="sub">To read out to rescuers</div></span></button>`}
+    ${pos ? `<div class="sos-pos"><div><small>Your position</small><b id="sosPos">${pos}</b><small id="sosAcc"></small><small id="sosAlt"></small></div><button class="btn alt" id="sosCopy">Copy</button></div>` : `<button class="row" id="sosLoc"><span class="grow"><b>📍 Show my exact position</b><div class="sub">To read out to rescuers</div></span></button>`}
     ${sosGroupHtml()}
     ${EMERGENCY.map(([n, t, sub], i) => `<a class="row sos-row${i === 0 ? ' main' : ''}" href="tel:${n}"><span class="num">${telFmt(n)}</span><span class="grow"><b>${esc(t)}</b>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</span><span class="call">Call</span></a>`).join('')}
     <h3>Doctors & pharmacies</h3>
     ${CLINICS.map(([n, a, p, k], i) => `<div class="row"><span class="grow"><b>${k === 'pharmacy' ? '💊' : '🩺'} ${esc(n)}</b><div class="sub">${esc(a)}</div></span><a class="btn alt sm" href="tel:${p}">${telFmt(p)}</a><button class="btn alt sm" data-clinic="${i}">Map</button></div>`).join('')}
     <p class="note">Numbers and addresses from the official Swiss, Rega and 4 Vallées tourist office lists. Opening hours change – call first if it isn’t urgent.</p>`, 'Switzerland · free from any phone', 'sos');
-  bindSosGroup();
+  bindSosGroup(); paintSosPos();
   if ($('sosCopy')) $('sosCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('sosPos').textContent).then(() => status('Position copied', 2000)); };
   if ($('sosLoc')) $('sosLoc').onclick = () => { startGeo(); status('Finding you…', 3000); setTimeout(() => { if (sheetOpenFor('sos')) { closeSheet(); showEmergency(); } }, 3500); };
   if (myPos && $('sosAlt')) { const e = await elevAt([myPos.lon, myPos.lat]); if (e && $('sosAlt')) $('sosAlt').textContent = '≈ ' + nf(Math.round(e / 10) * 10) + ' m altitude'; }
@@ -2331,14 +2408,14 @@ function deadlineOf(steps, startSec = 0) {
     if (st.kind === 'lift') {
       const c = closeTime(st.fid);
       if (c) { const slack = (c - Date.now()) / 1000 - t - SAFETY; if (!worst || slack < worst.slack) worst = { slack, lift: liftName(st), close: c }; }
-      t += stepSeconds(st);
-    } else t += stepSeconds(st);
+      t += stepSeconds(st, 'safe');
+    } else t += stepSeconds(st, 'safe');
   }
   return worst;
 }
 function lateLifts(steps) {   // lifts on a route that will be closed when you get there
   let t = 0; const out = [];
-  for (const st of steps) { if (st.kind === 'lift') { const c = closeTime(st.fid); if (c && Date.now() + t * 1000 > c.getTime()) out.push({ lift: liftName(st), close: c }); } t += stepSeconds(st); }
+  for (const st of steps) { if (st.kind === 'lift') { const c = closeTime(st.fid); if (c && Date.now() + t * 1000 > c.getTime()) out.push({ lift: liftName(st), close: c }); } t += stepSeconds(st, 'safe'); }
   return out;
 }
 // a route computed quietly (does not touch the route on screen)
@@ -2404,9 +2481,9 @@ async function onGroupExtra(kind, id, m) {   // m may be replaced below by a pri
     if (id === me.id) return;
     if (!m) { sosIn.delete(id); paintSos(); return; }
     if (m.id !== id || m.epoch !== K.epoch || typeof m.lat !== 'number' || Date.now() - m.t > SOS_TTL) return;
-    const old = sosIn.get(id); sosIn.set(id, { name: okName(m.name), emoji: okEmoji(m.emoji) ? m.emoji : '', lat: m.lat, lon: m.lon, t: m.t });
+    const old = sosIn.get(id); sosIn.set(id, { name: okName(m.name), emoji: okEmoji(m.emoji) ? m.emoji : '', lat: m.lat, lon: m.lon, acc: +m.acc || 0, ft: +m.ft || m.t, t: m.t });
     paintSos();
-    if (!old || old.t !== m.t) alertSos(id);
+    if (!old || old.t !== m.t) alertSos(id); else if (sheetOpenFor('sosin') && sosShown === id) showSosFrom(id);   // a newer position: refresh quietly
     return;
   }
   if (kind === 'p') {
@@ -2433,11 +2510,29 @@ async function onGroupExtra(kind, id, m) {   // m may be replaced below by a pri
 }
 
 // ---- SOS ----
+// Always the real GPS position (myPos) – never the drawn one on the route, and never a simulated one.
+let sosSent = null, sosWaiting = false;
+function freshFix() {   // ask the phone to measure again right now; the usual updates keep running
+  startGeo();
+  if (navigator.geolocation) navigator.geolocation.getCurrentPosition(onPos, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+}
+const sosMsg = async () => seal(K.G, { id: me.id, epoch: K.epoch, name: me.name || 'No name', emoji: me.emoji, lat: +myPos.lat.toFixed(6), lon: +myPos.lon.toFixed(6), acc: Math.round(myPos.acc || 0), ft: myPos.t, t: mySos.t });
+async function sosTrack() {   // called on every real GPS fix: while my alert is on, better or newer positions follow it
+  paintSosPos();
+  if (sosWaiting) { sosWaiting = false; return sendSos(); }
+  if (!mySos || !K.G || !approved() || Date.now() - mySos.t > SOS_TTL) return;
+  const s = sosSent, now = Date.now();
+  if (s && (now - s.at < 8000 || !(dist([s.lon, s.lat], [myPos.lon, myPos.lat]) > 15 || (myPos.acc || 0) < s.acc * 0.6 || myPos.t - s.ft > 120e3))) return;
+  sosSent = { at: now, lat: myPos.lat, lon: myPos.lon, acc: myPos.acc || 0, ft: myPos.t };
+  pubSure(K.base + '/s/' + me.id, await sosMsg());
+}
 async function sendSos() {
-  if (!approved() || !myPos) { status(myPos ? 'Join a group first' : 'Waiting for your location…', 3000); return; }
-  mySos = { t: Date.now() }; store.set('mySos', mySos);
-  const msg = { id: me.id, epoch: K.epoch, name: me.name || 'No name', emoji: me.emoji, lat: +myPos.lat.toFixed(6), lon: +myPos.lon.toFixed(6), t: mySos.t };
-  const ok = pubSure(K.base + '/s/' + me.id, await seal(K.G, msg));
+  if (!approved()) { status('Join a group first', 3000); return; }
+  leaveSim();
+  if (!myPos) { sosWaiting = true; freshFix(); status('Finding your exact position – the alert goes out as soon as it’s found. If someone is hurt, call 144 now.', 8000); return; }
+  mySos = { t: Date.now() }; store.set('mySos', mySos); snapPos = null; paintArrow(); freshFix();
+  sosSent = { at: 0, lat: myPos.lat, lon: myPos.lon, acc: myPos.acc || 0, ft: myPos.t };
+  const ok = pubSure(K.base + '/s/' + me.id, await sosMsg());
   if (sharing === false) setSharing(true);
   publishLoc(true);
   status(ok ? 'Alert sent to your group with your location' : 'No signal – your group will get the alert as soon as there is. If someone is hurt, call 144 now.', 6000);
@@ -2445,7 +2540,7 @@ async function sendSos() {
   if (sheetOpenFor('sos')) { closeSheet(); showEmergency(); }
 }
 function cancelSos() {
-  mySos = null; store.set('mySos', null);
+  mySos = null; sosSent = null; sosWaiting = false; store.set('mySos', null);
   if (K.base) clearTopic(K.base + '/s/' + me.id);
   status('Alert cancelled', 2500);
   if (sheetOpenFor('sos')) { closeSheet(); showEmergency(); }
@@ -2463,13 +2558,14 @@ function alertSos(id) {
   say(`${s.name} needs help.`, true);
   showSosFrom(id);
 }
+let sosShown = null;
 function showSosFrom(id) {
-  const s = sosIn.get(id); if (!s) return;
-  const f = friends.get(id), lat = f && f.t > s.t ? f.lat : s.lat, lon = f && f.t > s.t ? f.lon : s.lon;
+  const s = sosIn.get(id); if (!s) return; sosShown = id;
+  const f = friends.get(id), live = f && (f.ft || f.t) > s.ft, lat = live ? f.lat : s.lat, lon = live ? f.lon : s.lon, acc = live ? f.acc : s.acc, ft = live ? f.ft || f.t : s.ft;
   const d = myPos ? dist([myPos.lon, myPos.lat], [lon, lat]) : null;
   openSheet(`${s.emoji ? s.emoji + ' ' : ''}${s.name} needs help`, `
     <div class="explain warn"><b>${esc(s.name)} sent an emergency alert at ${hm(new Date(s.t))}.</b> If they may be hurt, call 144 and give their position below.</div>
-    <div class="sos-pos"><div><small>Their position${d != null ? ' · ' + fmtM(d) + ' from you' : ''}</small><b id="sosTheir">${lat.toFixed(5)}, ${lon.toFixed(5)}</b></div><button class="btn alt" id="sosTheirCopy">Copy</button></div>
+    <div class="sos-pos"><div><small>Their position${d != null ? ' · ' + fmtM(d) + ' from you' : ''}</small><b id="sosTheir">${lat.toFixed(5)}, ${lon.toFixed(5)}</b><small>GPS${acc ? ' ± ' + Math.round(acc) + ' m' : ''} · measured at ${hm(new Date(ft))}</small></div><button class="btn alt" id="sosTheirCopy">Copy</button></div>
     <div class="btns"><button class="btn brand" data-nav="${lon},${lat}" data-label="${esc(s.name)}">Take me to ${esc(s.name)}</button></div>
     <div class="btns"><a class="btn alt" href="tel:144">Call 144</a><button class="btn alt" data-fly="${lon},${lat},16">Show on map</button></div>`, 'Emergency alert', 'sosin');
   $('sosTheirCopy').onclick = () => navigator.clipboard && navigator.clipboard.writeText($('sosTheir').textContent).then(() => status('Position copied', 2000));
@@ -2551,7 +2647,7 @@ async function showMeet() {
     else {
       const steps = await quietRoute({ ll: m.ll }, p.ll).catch(() => null);
       if (steps) {
-        const sec = steps.reduce((a, s) => a + stepSeconds(s), 0), arr = new Date(Date.now() + sec * 1000);
+        const sec = steps.reduce((a, s) => a + stepSeconds(s, 'avg'), 0), arr = new Date(Date.now() + sec * 1000);
         const late = (arr - when) / 60e3;
         txt = `≈ ${Math.round(sec / 60)} min · ${late > 2 ? `≈ ${Math.round(late)} min late` : 'on time'}`; cls = late > 2 ? 'late' : 'ok';
         if (lateLifts(steps).length) { txt += ' · a lift on the way may be closed'; cls = 'late'; }
