@@ -1,7 +1,7 @@
 name: Update lift status
 on:
   schedule:
-    - cron: '30 5 * * *'   # every day 05:30 UTC = 07:30 Israel / 06:30 Switzerland (GitHub may start it a few minutes late)
+    - cron: '30 5,8,11 * * *'   # 05:30, 08:30, 11:30 UTC = 07:30, 10:30, 13:30 Israel (winter time; GitHub may start late)
   workflow_dispatch: {}
 permissions:
   contents: write
