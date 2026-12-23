@@ -1,1 +1,1 @@
-https://cloud.maptiler.com/account/keys/e5474c92-c884-488b-8bc3-91bbb1804c9d/settings
+github.com/orierben/4vallees/edit/main/maptiler.txt
