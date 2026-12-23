@@ -7,6 +7,7 @@
 // ---------- config ----------
 const BBOX = { s: 46.02, w: 7.14, n: 46.245, e: 7.47 };
 const START = { center: [7.29, 46.128], zoom: 11.45, pitch: 56, bearing: -12 };
+const INTRO = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : { center: [7.27, 46.09], zoom: 10.6, pitch: 40, bearing: -50 };   // where the opening flight starts
 const EXAG = 1.35;
 const DATA_VERSION = 4;
 const OVERPASS = [
@@ -383,8 +384,8 @@ const style = {
     wl({ id: 'w-rock', type: 'fill', source: 'omt', 'source-layer': 'landcover', filter: ['in', ['get', 'class'], ['literal', ['rock', 'sand']]], paint: { 'fill-color': '#c9cfd8', 'fill-opacity': 0.25 } }),
     wl({ id: 'w-town', type: 'fill', source: 'omt', 'source-layer': 'landuse', filter: ['in', ['get', 'class'], ['literal', ['residential', 'suburb', 'neighbourhood', 'commercial', 'industrial']]],
       paint: { 'fill-color': '#d6dbe4', 'fill-opacity': 0.55 } }),
-    wl({ id: 'w-shade', type: 'hillshade', source: 'demShade', paint: { 'hillshade-method': 'multidirectional', 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 10, 0.34, 13, 0.42, 15, 0.5],
-      'hillshade-shadow-color': ['#35527c', '#446896', '#5b80b0', '#7a9bc6'], 'hillshade-highlight-color': ['#ffffff', '#ffffff', '#f4f8ff', '#ffffff'],
+    wl({ id: 'w-shade', type: 'hillshade', source: 'demShade', paint: { 'hillshade-method': 'multidirectional', 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 10, 0.33, 13, 0.4, 15, 0.46],
+      'hillshade-shadow-color': ['#5f7ca6', '#6e8bb4', '#829fc4', '#9cb5d4'], 'hillshade-highlight-color': ['#ffffff', '#ffffff', '#f4f8ff', '#ffffff'],
       'hillshade-illumination-direction': [270, 315, 0, 45], 'hillshade-illumination-altitude': [30, 30, 30, 30] } }),
     wl({ id: 'w-water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': '#5f9ad6' } }),
     wl({ id: 'w-river', type: 'line', source: 'omt', 'source-layer': 'waterway', minzoom: 11, paint: { 'line-color': '#5f9ad6', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 15, 2] } }),
@@ -405,7 +406,8 @@ const style = {
     { id: 'sat-shade', type: 'hillshade', source: 'demShade', metadata: { base: 'sat' }, layout: { visibility: 'none' }, paint: { 'hillshade-exaggeration': 0.25, 'hillshade-shadow-color': '#1d2c44' } },
     { id: 'snowmap', type: 'raster', source: 'snowmap', layout: { visibility: 'none' } },
     { id: 'peak', type: 'symbol', source: 'omt', 'source-layer': 'mountain_peak', minzoom: 10.5, metadata: { base: 'labels' }, filter: ['step', ['zoom'], ['all', ['has', 'name'], ['>=', ['to-number', ['get', 'ele'], 0], 2900]], 12, ['has', 'name']],
-      layout: { 'text-field': ['concat', '▲ ', ['get', 'name'], '\n', ['to-string', ['get', 'ele']], ' m'], 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 10.5, 10, 14, 12.5], 'text-anchor': 'bottom', 'text-max-width': 9 },
+      // the triangle marks the exact summit; the name moves to whichever side doesn't cover a run
+      layout: { 'icon-image': 'summit', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'text-field': ['concat', ['get', 'name'], '\n', ['to-string', ['get', 'ele']], ' m'], 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 10.5, 10, 14, 12.5], 'text-variable-anchor': ['bottom', 'top', 'left', 'right', 'bottom-left', 'bottom-right', 'top-left', 'top-right'], 'text-radial-offset': 0.9, 'text-padding': 1, 'text-justify': 'auto', 'text-max-width': 9 },
       paint: { 'text-color': '#22324a', 'text-halo-color': 'rgba(255,255,255,.92)', 'text-halo-width': 1.6 } },
     { id: 'place', type: 'symbol', source: 'omt', 'source-layer': 'place', metadata: { base: 'labels' }, filter: ['step', ['zoom'], ['in', ['get', 'class'], ['literal', ['city', 'town']]], 11, ['in', ['get', 'class'], ['literal', ['city', 'town', 'village']]], 12.8, ['in', ['get', 'class'], ['literal', ['city', 'town', 'village', 'hamlet']]]],
       layout: { 'text-field': ['coalesce', ['get', 'name:fr'], ['get', 'name']], 'text-font': FONTB, 'text-size': ['match', ['get', 'class'], ['city', 'town'], 14, 'village', 12.5, 11.5], 'text-max-width': 8 },
@@ -418,7 +420,7 @@ const style = {
 // sharpness: start sharp, and step down on this phone only if moving the map isn't smooth
 let pr = Math.min(window.devicePixelRatio || 1, TOUCH ? store.get('pr', 2) : 2);
 const map = new maplibregl.Map({
-  container: 'map', style, ...START, maxPitch: TOUCH ? 70 : 75, attributionControl: { compact: true },
+  container: 'map', style, ...START, ...(INTRO || {}), maxPitch: TOUCH ? 70 : 75, attributionControl: { compact: true },
   prefetchZoomDelta: TOUCH ? 1 : 3, refreshExpiredTiles: false,
   pixelRatio: pr, fadeDuration: 0, minZoom: 2, maxZoom: 16.5, renderWorldCopies: false,
   // We set the camera's target height ourselves (from the real elevation model). MapLibre's own
@@ -481,6 +483,8 @@ function forkKnife(g) {
 }
 function addIcons() {
   const rr = (g, s, fill, ring) => { g.fillStyle = fill; g.strokeStyle = ring; g.lineWidth = 4; g.beginPath(); g.roundRect ? g.roundRect(4, 4, s - 8, s - 8, 13) : g.rect(4, 4, s - 8, s - 8); g.fill(); g.stroke(); };
+  map.addImage('block', { width: 14, height: 14, data: new Uint8Array(14 * 14 * 4) });   // see 'piste-block'
+  map.addImage('summit', makeIcon((g, s) => { g.fillStyle = '#22324a'; g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineJoin = 'round'; g.beginPath(); g.moveTo(s * .5, s * .22); g.lineTo(s * .78, s * .74); g.lineTo(s * .22, s * .74); g.closePath(); g.stroke(); g.fill(); }), { pixelRatio: 3.6 });
   map.addImage('down', makeIcon((g, s) => { g.lineCap = g.lineJoin = 'round'; for (const [c, w] of [['#0b1b2e', 15], ['#fff', 8]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(s * .38, s * .24); g.lineTo(s * .64, s * .5); g.lineTo(s * .38, s * .76); g.stroke(); } }), { pixelRatio: 2.6 });
   map.addImage('resto', makeIcon((g, s) => { rr(g, s, '#ff5a3c', '#fff'); forkKnife(g); }), { pixelRatio: 2 });
   map.addImage('resto-star', makeIcon((g, s) => { rr(g, s, '#ff5a3c', '#f5b400'); forkKnife(g); }), { pixelRatio: 2 });
@@ -655,6 +659,8 @@ function applyData(els) {
     map.addSource('osm', { type: 'geojson', data: fc });
     const F = FONTB, L = o => map.addLayer(o);
     const isRun = ['all', ['==', ['get', 'down'], 1], ['==', ['get', 'area'], 0]];
+    // invisible: keeps the space of runs and lifts free, so peak and village names never cover them
+    L({ id: 'piste-block', type: 'symbol', source: 'osm', filter: ['any', isRun, ['==', ['get', 'kind'], 'lift']], minzoom: 10.5, layout: { 'symbol-placement': 'line', 'symbol-spacing': 18, 'icon-image': 'block', 'icon-allow-overlap': true, 'icon-ignore-placement': false, 'icon-padding': 0 }, paint: { 'icon-opacity': 0 } });
     L({ id: 'piste-area', type: 'fill', source: 'osm', filter: ['all', ['==', ['get', 'kind'], 'piste'], ['==', ['get', 'area'], 1]], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.12 } });
     L({ id: 'piste-other', type: 'line', source: 'osm', filter: ['all', ['==', ['get', 'kind'], 'piste'], ['==', ['get', 'down'], 0], ['==', ['get', 'area'], 0]],
       layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' }, paint: { 'line-color': '#7b4bb3', 'line-width': 2, 'line-dasharray': [2, 2] } });
@@ -1849,7 +1855,7 @@ function updateNavBar(k, toNext) {
     $('navInstr').innerHTML = s ? title(s) : esc(route.label);
     $('navThen').hidden = !then; $('navThen').innerHTML = then ? `<span style="color:var(--muted)">Then</span> ${title(then)}` : '';
     const [dur, at] = etaText(navHere).replace('≈ ', '').split(' · arrive ≈ ');
-    $('navTxt').innerHTML = `${simOn ? '<small>SIMULATION</small><br>' : ''}<span class="eta">${at || ''}</span> <small>arrival ≈</small><br><small>≈ ${dur} · to ${esc(route.label)}</small>`;
+$('navTxt').innerHTML = `<span class="ln"><span class="eta">${at || ''}</span>${simOn ? '' : ' <small>arrival</small>'}</span><span class="ln sub2">≈ ${dur} · ${simOn ? 'Simulation' : esc(route.label)}</span>`;
   } else {
     $('navTxt').innerHTML = s ? `<small>Route ready · tap for steps</small><br><b>${title(s)}</b>` : `<b>${esc(route.label)}</b>`;
   }
@@ -1861,13 +1867,13 @@ function showRoute() {
       ? `<div class="explain warn"><b>The lifts are closed now.</b> On this route they close between ${hm(new Date(Math.min(...route.late.map(x => +x.close))))} and ${hm(new Date(Math.max(...route.late.map(x => +x.close))))}. Fine for planning tomorrow.</div>`
       : `<div class="explain warn"><b>Closed by the time you get there:</b> ${route.late.slice(0, 3).map(x => `the ${esc(x.lift)} (closes ${hm(x.close)})`).join(', ')}${route.late.length > 3 ? ` and ${route.late.length - 3} more` : ''}. Pick another destination or leave earlier.</div>`) : ''}
     ${route.joinedLow ? `<div class="explain warn">The top of this run can’t be reached by lift (it starts off-piste). This route takes you to the lowest part you can get to.</div>` : ''}
-    ${route.partial ? `<div class="explain warn">No lift or run reaches this exact spot. This route takes you as close as possible – ${fmtM(route.partial)} away.</div>` : route.harder ? `<div class="explain warn">There’s no way using only the runs you chose, so this route includes harder runs (black or yellow).</div>` : ''}
+    ${route.walk || (route.partial && route.partial <= 60) ? '' : route.partial ? `<div class="explain warn">No lift or run reaches this exact spot. This route takes you as close as possible – ${fmtM(route.partial)} away.</div>` : route.harder ? `<div class="explain warn">There’s no way using only the runs you chose, so this route includes harder runs (black or yellow).</div>` : ''}
     <button class="row" id="navFrom"><span class="grow"><div class="sub">From</div><b>${route.from ? esc(route.fromLabel || 'chosen spot') : 'My location'}</b></span><span class="sub">Change</span></button>
     ${route.from ? `<p class="note">Live guidance follows your GPS, so it starts from your own location. Choose “My location” above to use it.</p>`
       : `<div class="btns"><button class="btn brand" id="navGo"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></svg>Start</button><button class="btn alt" id="navGoV">🔊 Start with voice</button></div>`}
     <p class="note" style="margin:10px 0 0">Try it from anywhere – fast-forward along the route:</p>
     <div class="btns"><button class="btn alt" id="navSim">▶ Simulate</button><button class="btn alt" id="navSimV">▶ Simulate with voice</button></div>
-    ${levelSeg()}${route.steps.map((s, i) => `<button class="row" data-step="${i}">${stepHtml(s, i)}</button>`).join('')}
+    ${levelSeg()}${route.steps.map((s, i) => `<button class="row" data-step="${i}">${stepHtml(s, i)}</button>`).join('')}${route.walk ? walkHtml(route) : ''}
     <p class="note">${statusFresh() ? 'Skips lifts and runs the resort marked closed this morning. Things can change during the day' : 'Couldn’t get today’s official status, so closed lifts or runs may be included'} – always follow the signs on the mountain.</p>
     <div class="btns"><button class="btn alt" id="navEnd">End route</button></div>`, 'Using ' + { easy: 'blue runs only', intermediate: 'blue and red runs', all: 'all runs' }[navLevel], 'route');
   $('sheetBody').querySelectorAll('[data-step]').forEach(b => b.onclick = () => { const s = route.steps[+b.dataset.step], bb = new maplibregl.LngLatBounds(); s.coords.forEach(p => bb.extend(p)); closeSheet(); fitView(bb, 15); });
@@ -1893,6 +1899,21 @@ async function goalsFor(target) {
   if (!m.size) for (const [id, d] of G.near(target.ll, 200)) put(id, d / 1.2);
   return m;
 }
+// Not reachable on skis: the best place to end – quick to reach, a short walk from there, and not uphill if possible
+async function closestEnd(starts, ll) {
+  const all = dijkstraAll(starts, null), c = [];
+  for (const [n, t] of all.distTo) { const d = dist(G.nodes[n], ll); if (d < 3000) c.push([t * 0.3 + d / 1.2 * 3, n, d]); }
+  c.sort((x, y) => x[0] - y[0]);
+  const top = []; for (const x of c) { if (top.every(y => dist(G.nodes[y[1]], G.nodes[x[1]]) > 60)) top.push(x); if (top.length > 11) break; }
+  if (!top.length) return null;
+  const e0 = await elevAt(ll);
+  const cost = await Promise.all(top.map(async x => { const e = e0 == null ? null : await elevAt(G.nodes[x[1]]); return x[0] + (e == null ? 0 : Math.max(0, e0 - e) * 25); }));
+  const i = cost.indexOf(Math.min(...cost)); return { prev: all.prev, n: top[i][1], d: top[i][2] };
+}
+const inVillage = ll => PLACES.some(p => /^Village|Resort|^Base/.test(p[1]) && dist([p[2], p[3]], ll) < 1800) || dist([7.2135, 46.081], ll) < 900;   // … and Le Châble
+const walkMin = m => Math.max(1, Math.round(m * 1.3 / 75));   // streets are longer than a straight line; about 4.5 km/h in ski boots
+const walkUrl = ll => `https://www.google.com/maps/dir/?api=1&destination=${ll[1]},${ll[0]}&travelmode=walking`;
+const walkHtml = r => `<div class="row"><span class="ico" style="background:#7a8796">🚶</span><span class="grow"><b>Then walk to ${esc(r.label)}</b><div class="sub">≈ ${fmtM(Math.round(r.partial * 1.3 / 10) * 10)} · ≈ ${walkMin(r.partial)} min through the village</div></span></div><div class="btns"><a class="btn alt" target="_blank" rel="noopener" href="${walkUrl(r.to)}">Walking directions</a></div>`;
 async function planRoute(target, label, from, opt = {}) {
   if (!DB.byId.size) { status('Still loading runs and lifts…', 3000); return; }
   if (!opt.silent) status('Finding the best way…');
@@ -1903,10 +1924,9 @@ async function planRoute(target, label, from, opt = {}) {
   const goals = await goalsFor(target);
   let r = findPath(rings, goals) || { best: null }, harder = !!r.harder, partial = 0;
   if (r.best == null) {   // still nothing: go as close as the lifts and runs allow
-    const lvl = navLevel; navLevel = 'all'; const all = dijkstraAll(starts, null); navLevel = lvl;
-    let bestN = null, bestD = Infinity;
-    for (const [n] of all.distTo) { const d = dist(G.nodes[n], target.ll); if (d < bestD) { bestD = d; bestN = n; } }
-    if (bestN != null && bestD < 3000) { r = { prev: all.prev, best: bestN }; partial = Math.round(bestD); harder = true; }
+    const a = await closestEnd(starts, target.ll), b = navLevel === 'all' ? null : await (async () => { const lvl = navLevel; navLevel = 'all'; try { return await closestEnd(starts, target.ll); } finally { navLevel = lvl; } })();
+    const useB = b && (!a || a.d > b.d + 800), e = useB ? b : a;   // harder runs only if they really save walking
+    if (e) { r = { prev: e.prev, best: e.n }; partial = Math.round(e.d); harder = !!useB; }
   }
   if (opt.silent && !navOn) return;   // navigation was ended while we were looking
   status('');
@@ -1918,7 +1938,7 @@ async function planRoute(target, label, from, opt = {}) {
   const steps = path.length ? addToward(stepsOf(path), label) : [];
   const wasNav = navOn;
   const joinedLow = target.runFid && (goalFrac.get(r.best) || 0) > 0.5;
-  route = { to: target.ll, target, label, from, fromLabel: opt.fromLabel, steps, harder, partial, joinedLow, ski: steps.filter(s => s.kind === 'run').reduce((a, s) => a + s.len, 0), lifts: steps.filter(s => s.kind === 'lift').length };
+  route = { to: target.ll, target, walk: partial > 60 && inVillage(target.ll), label, from, fromLabel: opt.fromLabel, steps, harder, partial, joinedLow, ski: steps.filter(s => s.kind === 'run').reduce((a, s) => a + s.len, 0), lifts: steps.filter(s => s.kind === 'lift').length };
   route.late = lateLifts(steps);
   buildLine(); drawRoute();
   if (opt.silent) { navReset(); if (wasNav) navOn = true; return; }
@@ -2048,7 +2068,7 @@ function navTick() {   // called on every GPS fix while a route is shown
   const k = L[Math.min(bi + 1, L.length - 1)].k, here = L[bi].cum + bt * (L[Math.min(bi + 1, L.length - 1)].cum - L[bi].cum), next = route.steps[k + 1];
   const left = L[L.length - 1].cum - here;   // passing near (or riding over) the destination isn't arriving
   if ((dist(route.to, me) < 40 && left < 200) || (!next && route.line[L.length - 1].cum - here < 30)) {
-    if (navOn) { const arr = route.partial ? `You’re as close as the lifts and runs go. ${route.label} is ${fmtM(route.partial)} away.` : `You have arrived at ${route.label}.`; endNav(arr); status(arr, 6000); }
+    if (navOn) { const w = route.walk ? { ...route } : null, arr = w ? `Skis off. ${route.label} is about ${walkMin(route.partial)} minutes on foot.` : route.partial > 60 ? `You’re as close as the lifts and runs go. ${route.label} is ${fmtM(route.partial)} away.` : `You have arrived at ${route.label}.`; endNav(arr); status(arr, 6000); if (w && !document.querySelector('#sheet.open')) openSheet(w.label, walkHtml(w), 'You’ve reached the end of the runs', 'route'); }
     return;
   }
   if (navOn) {
@@ -2166,6 +2186,9 @@ function showDirections(fids) {
   for (const ft of DB.features) if (set.has(ft.properties.fid) && ft.geometry.type === 'LineString') { const f = DB.byId.get(ft.properties.fid); ft.geometry = { type: 'LineString', coordinates: f.rev ? f.coords.slice().reverse() : f.coords }; }
   whenStyle(() => { const src = map.getSource('osm'); if (src) src.setData({ type: 'FeatureCollection', features: DB.features }); });
 }
+
+// keep the small "Then…" pill and the side buttons right under the instruction, whatever its height
+if ('ResizeObserver' in window) for (const [id, v] of [['navTop', '--nt'], ['navBar', '--nb']]) new ResizeObserver(() => { const n = $(id).offsetHeight; if (n) document.documentElement.style.setProperty(v, n + 'px'); }).observe($(id));
 // ---------- official lift & run status (status/status.json, refreshed three times a day by GitHub) ----------
 const normName = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(la|le|les|de|du|des|l|d|piste)\b/g, ' ').replace(/[^a-z0-9]/g, '');
 // official name → name used on the map, where the two are written differently
@@ -3111,21 +3134,26 @@ function handleJoinHash() {
 
 // ---------- start ----------
 // ---------- opening animation ----------
-const splashT0 = performance.now(); let splashDone = null;
-const splashGone = new Promise(r => (splashDone = r));
-function endSplash() {
-  const s = $('splash'); if (!s || s.classList.contains('out')) return;
-  s.classList.add('out'); setTimeout(() => s.remove(), 650); splashDone();
-}
-if ($('splash')) { $('splash').onclick = endSplash; setTimeout(endSplash, 6000); } else splashDone();
-map.once('load', () => {
-  status('', 0);
-  setTimeout(endSplash, Math.max(0, (matchMedia('(prefers-reduced-motion: reduce)').matches ? 700 : 2300) - performance.now()));
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionStorage.getItem('fv4_intro')) {
-    try { sessionStorage.setItem('fv4_intro', '1'); } catch {}
-    map.jumpTo({ center: [7.27, 46.06], zoom: 10.3, pitch: 35, bearing: -75 });
-    Promise.all([groundAt(START.center), splashGone]).then(([e]) => map.easeTo(Object.assign({ ...START, duration: 4200, easing: t => 1 - Math.pow(1 - t, 3) }, e != null ? { elevation: e } : {})));
+// The length is fixed in the CSS and doesn't wait for the network; here we only notice when it ends (or was tapped away).
+let splashDone = null; const splashGone = new Promise(r => (splashDone = r));
+{
+  const s = $('splash'), gone = () => { if (s) s.remove(); splashDone(); };
+  if (!s) gone();
+  else {
+    s.addEventListener('animationend', e => { if (e.target === s) gone(); });
+    s.onclick = () => s.classList.add('out');
+    if (getComputedStyle(s).visibility === 'hidden') gone(); else setTimeout(gone, 5000);
   }
+}
+const mapReady = new Promise(r => map.once('load', r));
+let touched = false; map.once('mousedown', () => (touched = true)); map.once('touchstart', () => (touched = true)); map.once('wheel', () => (touched = true));
+splashGone.then(() => { if (!map.loaded()) status('Loading map…'); });
+mapReady.then(() => { if (loadEl.textContent === 'Loading map…') status('', 0); });
+// the same short flight to the ski area on every launch, right after the opening animation
+if (INTRO) Promise.all([splashGone, Promise.race([mapReady, new Promise(r => setTimeout(r, 5000))])]).then(async () => {
+  if (touched || route || $('sheet').classList.contains('open') || map.isMoving()) return;
+  const e = await Promise.race([groundAt(START.center), new Promise(r => setTimeout(r, 300))]);
+  if (!touched) map.easeTo(Object.assign({ ...START, duration: 2600, easing: t => 1 - Math.pow(1 - t, 3) }, e != null ? { elevation: e } : {}));
 });
 setTimeout(() => { if (loadEl.textContent === 'Loading map…') status('', 0); }, 8000);
 (async () => {

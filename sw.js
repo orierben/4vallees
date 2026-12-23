@@ -56,14 +56,15 @@ async function appFile(req, ev) {
   const hit = await cache.match(key);
   if (v && hit && hit.headers.get('x-v') === v) return hit;         // this exact version is already saved
   if (hit && /\.(png|css|webmanifest)$|\/(maplibre|mqtt)[^/]*\.js$/.test(key)) { ev.waitUntil(fetch(req).then(r => r.ok ? cache.put(key, r) : 0).catch(() => {})); return hit; }   // libraries hardly ever change
-  const net = fetch(req).then(async res => {
+  const page = req.mode === 'navigate';   // the page itself: always ask for the newest, but don't hold up the opening for long
+  const net = (page ? fetch(req.url, { cache: 'no-cache' }) : fetch(req)).then(async res => {
     if (res.ok) { const copy = res.clone(); ev.waitUntil(stamp(copy, v).then(r => cache.put(key, r)).catch(() => {})); }
     return res;
   });
   if (!hit || v) return net.catch(err => { if (hit) return hit; throw err; });
   // a saved copy exists: give the network a few seconds, then stop waiting (it still updates the copy when it arrives)
   ev.waitUntil(net.catch(() => {}));
-  const slow = new Promise(r => setTimeout(() => r(null), SLOW_MS));
+  const slow = new Promise(r => setTimeout(() => r(null), page ? 900 : SLOW_MS));
   try { const res = await Promise.race([net, slow]); return res && (res.ok || res.status === 304) ? res : hit; } catch { return hit; }
 }
 async function tileJson(req, ev) {

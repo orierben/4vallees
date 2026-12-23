@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="maplibre-gl.css">
 <style>
 :root{
@@ -283,24 +283,32 @@ body.two-bars #meetBar{top:calc(var(--st) + 130px)}
 body:has(#sheet.open) #a2hs{display:none}
 #a2hs{position:fixed;left:12px;right:12px;bottom:calc(var(--sb) + 96px);z-index:9;display:flex;gap:10px;align-items:flex-start;border-radius:20px;padding:12px 12px 12px 16px;font-size:14px;max-width:520px;margin:0 auto}#a2hs small{color:var(--muted);font-size:12.5px;line-height:1.35}#a2hs button{background:none;border:0;font-size:16px;opacity:.6;padding:2px 6px}
 
-/* opening animation */
-#splash{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;background:radial-gradient(120% 90% at 50% 20%,#1d4f9e 0,#0f2c5c 45%,#071426 100%);transition:opacity .6s ease,transform .6s cubic-bezier(.5,0,.2,1)}
-#splash.out{opacity:0;transform:scale(1.12);pointer-events:none}
-#splash svg{width:min(62vw,280px);overflow:visible}
-#splash path{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
-#splash .sp-peak,#splash .sp-cap,#splash .sp-run{stroke-dasharray:1 2;stroke-dashoffset:1.03}
-#splash .sp-cap{stroke-width:5}
-#splash .sp-peak{animation:spDraw .85s .1s cubic-bezier(.6,0,.2,1) forwards}
-#splash .sp-cap{animation:spDraw .3s .8s ease-out forwards}
-#splash .sp-fill{stroke:none;fill:url(#spG);opacity:0;animation:spFade .6s .75s forwards}
-#splash .sp-run{stroke:#3b9bff;stroke-width:5;animation:spDraw .95s 1s cubic-bezier(.45,.05,.55,.95) forwards}
-#splash .sp-ski{fill:#fff;offset-path:path("M87 46c-20 20 26 24 8 44s-46 16-28 34 58 6 74 24");offset-distance:0;opacity:0;animation:spGo .95s 1s cubic-bezier(.45,.05,.55,.95) forwards}
-#splash b{font-size:34px;font-weight:800;letter-spacing:-.03em;margin-top:14px;opacity:0;animation:spUp .55s 1.15s cubic-bezier(.2,.8,.2,1) forwards}
-#splash small{font-size:13.5px;font-weight:500;color:#b9d2f5;opacity:0;animation:spUp .55s 1.35s cubic-bezier(.2,.8,.2,1) forwards}
-@keyframes spDraw{to{stroke-dashoffset:0}}@keyframes spFade{to{opacity:.32}}
-@keyframes spGo{0%{opacity:1}100%{opacity:1;offset-distance:100%}}
+/* opening animation: always the same length. Only transform and opacity move, so it stays smooth while the map loads behind it */
+#splash{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:radial-gradient(120% 90% at 50% 20%,#1d4f9e 0,#0f2c5c 45%,#071426 100%);animation:spOut .5s 2.5s cubic-bezier(.4,0,.2,1) both}
+#splash.out{animation:spSkip .3s ease both;pointer-events:none}
+.sp-logo{position:relative;width:min(66vw,300px);aspect-ratio:260/190}
+.sp-logo svg,.sp-w,.sp-w>div,.sp-ski{position:absolute;inset:0;width:100%;height:100%;display:block}
+.sp-w{overflow:hidden}
+.sp-logo path{stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.sp-logo .sp-fill path{stroke:none;fill:url(#spG)}.sp-logo .sp-cap path{stroke-width:5}.sp-logo .sp-y path{stroke:#3b9bff;stroke-width:5}
+.sp-w,.sp-w>div,.sp-ski,.sp-fill,.sp-cap,#splash b,#splash small{will-change:transform,opacity}
+.sp-x{animation:spXo .8s .1s cubic-bezier(.6,0,.2,1) both}.sp-x>div{animation:spXi .8s .1s cubic-bezier(.6,0,.2,1) both}
+.sp-fill{animation:spFill .5s .7s ease both}.sp-cap{animation:spIn .3s .75s ease both}
+.sp-y{animation:spYo 1s .95s linear both,spIn .01s .96s both}.sp-y>div{animation:spYi 1s .95s linear both}
+.sp-ski{animation:spSki 1s .95s linear both,spIn .12s .95s both}
+.sp-ski i{position:absolute;left:-5px;top:-5px;width:11px;height:11px;border-radius:50%;background:#fff}
+#splash b{font-size:34px;font-weight:800;letter-spacing:-.03em;margin-top:10px;animation:spUp .5s 1.15s cubic-bezier(.2,.8,.2,1) both}
+#splash small{font-size:13.5px;font-weight:500;color:#b9d2f5;animation:spUp .5s 1.35s cubic-bezier(.2,.8,.2,1) both}
+@keyframes spXo{from{transform:translateX(-100%)}to{transform:none}}@keyframes spXi{from{transform:translateX(100%)}to{transform:none}}
+@keyframes spIn{from{opacity:0}to{opacity:1}}@keyframes spFill{from{opacity:0}to{opacity:.32}}
 @keyframes spUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){#splash .sp-peak,#splash .sp-cap,#splash .sp-run{stroke-dashoffset:0}#splash .sp-fill{opacity:.32}#splash b,#splash small{opacity:1}#splash .sp-ski{display:none}}
+@keyframes spOut{from{opacity:1;transform:none}99%{visibility:visible}to{opacity:0;transform:scale(1.1);visibility:hidden}}
+@keyframes spSkip{to{opacity:0;visibility:hidden}}
+@keyframes spSki{0.00%{transform:translate(37.31%,29.47%)}4.17%{transform:translate(37.08%,29.79%)}8.33%{transform:translate(36.34%,30.99%)}12.50%{transform:translate(35.55%,32.93%)}16.67%{transform:translate(35.49%,35.94%)}20.83%{transform:translate(36.99%,39.04%)}25.00%{transform:translate(39.26%,41.91%)}29.17%{transform:translate(41.59%,45.62%)}33.33%{transform:translate(41.44%,50.68%)}37.50%{transform:translate(38.77%,54.80%)}41.67%{transform:translate(35.26%,58.18%)}45.83%{transform:translate(31.32%,60.94%)}50.00%{transform:translate(27.64%,64.33%)}54.17%{transform:translate(29.04%,69.70%)}58.33%{transform:translate(32.44%,73.31%)}62.50%{transform:translate(36.57%,75.32%)}66.67%{transform:translate(40.53%,76.28%)}70.83%{transform:translate(44.46%,76.89%)}75.00%{transform:translate(47.87%,77.43%)}79.17%{transform:translate(50.98%,78.17%)}83.33%{transform:translate(53.69%,79.25%)}87.50%{transform:translate(55.73%,80.56%)}91.67%{transform:translate(57.09%,81.85%)}95.83%{transform:translate(57.79%,82.74%)}100.00%{transform:translate(58.08%,83.16%)}}
+@keyframes spYo{0.00%{transform:translateY(-72.13%)}4.17%{transform:translateY(-71.81%)}8.33%{transform:translateY(-70.61%)}12.50%{transform:translateY(-68.67%)}16.67%{transform:translateY(-65.66%)}20.83%{transform:translateY(-62.56%)}25.00%{transform:translateY(-59.69%)}29.17%{transform:translateY(-55.98%)}33.33%{transform:translateY(-50.92%)}37.50%{transform:translateY(-46.80%)}41.67%{transform:translateY(-43.42%)}45.83%{transform:translateY(-40.66%)}50.00%{transform:translateY(-37.27%)}54.17%{transform:translateY(-31.90%)}58.33%{transform:translateY(-28.29%)}62.50%{transform:translateY(-26.28%)}66.67%{transform:translateY(-25.32%)}70.83%{transform:translateY(-24.71%)}75.00%{transform:translateY(-24.17%)}79.17%{transform:translateY(-23.43%)}83.33%{transform:translateY(-22.35%)}87.50%{transform:translateY(-21.04%)}91.67%{transform:translateY(-19.75%)}95.83%{transform:translateY(-18.06%)}100.00%{transform:translateY(-14.74%)}}
+@keyframes spYi{0.00%{transform:translateY(72.13%)}4.17%{transform:translateY(71.81%)}8.33%{transform:translateY(70.61%)}12.50%{transform:translateY(68.67%)}16.67%{transform:translateY(65.66%)}20.83%{transform:translateY(62.56%)}25.00%{transform:translateY(59.69%)}29.17%{transform:translateY(55.98%)}33.33%{transform:translateY(50.92%)}37.50%{transform:translateY(46.80%)}41.67%{transform:translateY(43.42%)}45.83%{transform:translateY(40.66%)}50.00%{transform:translateY(37.27%)}54.17%{transform:translateY(31.90%)}58.33%{transform:translateY(28.29%)}62.50%{transform:translateY(26.28%)}66.67%{transform:translateY(25.32%)}70.83%{transform:translateY(24.71%)}75.00%{transform:translateY(24.17%)}79.17%{transform:translateY(23.43%)}83.33%{transform:translateY(22.35%)}87.50%{transform:translateY(21.04%)}91.67%{transform:translateY(19.75%)}95.83%{transform:translateY(18.06%)}100.00%{transform:translateY(14.74%)}}
+@media (prefers-reduced-motion:reduce){#splash *{animation:none!important}.sp-fill{opacity:.32}.sp-ski{display:none!important}#splash{animation:spSkip .3s 1.2s both}}
+#map{background:linear-gradient(#a9c3e2,#dfe9f5 45%,#f4f8fc)}
 /* ===== polish ===== */
 .glass,#navTop,#navThen,#navBar,#rail{background:linear-gradient(160deg,rgba(255,255,255,.95),rgba(255,255,255,.82))}
 #sheet{background:linear-gradient(180deg,#fff,#f8fafd)}
@@ -323,18 +331,34 @@ input.t.otp{height:60px;text-align:center;font-size:28px;font-weight:700;letter-
 .obhero{height:150px;border-radius:20px;margin:4px 0 14px;display:grid;place-items:center;background:radial-gradient(circle 64px at 50% 50%,rgba(37,99,235,.3),rgba(37,99,235,.08) 98%,transparent),#eaf1fb}
 .obhero i{width:24px;height:24px;border-radius:50%;background:#2563eb;border:4px solid #fff;box-shadow:0 2px 10px rgba(15,40,90,.35);animation:obPulse 2.2s ease-out infinite}
 @keyframes obPulse{0%{outline:0 solid rgba(37,99,235,.35)}100%{outline:34px solid rgba(37,99,235,0)}}
+/* navigation: big, solid and high-contrast – for gloves and bright sun */
+body.navigating #navTop,body.navigating #navThen,body.navigating #navBar:not(.sim),body.navigating #rail{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;border-color:rgba(11,27,46,.12)}
+body.navigating #navTop{padding:14px 16px}
+#navTop .nico{width:62px;height:62px}#navTop b{font-size:34px;color:#0b1b2e}
+#navTop #navInstr{font-size:18px;font-weight:700;color:#0b1b2e;line-height:1.22;margin-top:4px}
+#navThen{top:calc(var(--st) + 18px + var(--nt,96px));font-size:15px;color:#0b1b2e;padding:9px 16px}
+body.navigating #rail{top:calc(var(--st) + 70px + var(--nt,96px))}
+body.navigating #rail .fab{width:54px;height:54px}
+@media(max-height:740px){body.navigating #rail .fab{width:46px;height:46px}}
+body.navigating #navBar #navX{height:58px;padding:0 24px;font-size:18px}
+body.navigating #navBar #navVoice{width:58px;height:58px;font-size:23px}
+body.navigating #navBar #navFF{height:58px}
+body.navigating #navBar #navTxt{font-size:15px;color:#0b1b2e}body.navigating #navBar #navTxt small{font-size:13px;color:#3d4d63}
+body.navigating #navBar #navTxt .eta{font-size:30px;color:#0f6a31}
+body.navigating #dock{display:none}
+body.navigating #navBar{bottom:calc(var(--sb) + 14px);padding:12px 12px 12px 20px}
+@media(max-width:350px){body.navigating #navBar.sim #navVoice{display:none}body.navigating #navBar #navX{padding:0 18px}}
+#navTxt .ln{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#navTxt .sub2{font-weight:600;color:#3d4d63;margin-top:2px}
+body.navigating #speedo{bottom:calc(var(--sb) + 28px + var(--nb,86px));background:#fff}body.navigating #speedo b{font-size:32px}
 </style>
 </head>
 <body>
-<div id="splash" aria-label="4 Vallées">
-  <svg viewBox="0 0 240 170" aria-hidden="true">
-    <defs><linearGradient id="spG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#9cc3ff" stop-opacity=".15"/></linearGradient></defs>
-    <path class="sp-fill" d="M10 150 87 37l44 62 27-36 72 87z"/>
-    <path class="sp-peak" pathLength="1" d="M10 150 87 37l44 62 27-36 72 87"/>
-    <path class="sp-cap" pathLength="1" d="m69 63 9 8 9-9 8 10 9-9"/>
-    <path class="sp-run" pathLength="1" d="M87 46c-20 20 26 24 8 44s-46 16-28 34 58 6 74 24"/>
-    <circle class="sp-ski" r="5"/>
-  </svg>
+<div id="splash" aria-label="4 Vallées"><div class="sp-logo">
+  <svg class="sp-fill" viewBox="-10 -10 260 190" aria-hidden="true"><defs><linearGradient id="spG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#9cc3ff" stop-opacity=".15"/></linearGradient></defs><path fill="url(#spG)" d="M10 150 87 37l44 62 27-36 72 87z"/></svg>
+  <div class="sp-w sp-x"><div><svg viewBox="-10 -10 260 190" aria-hidden="true"><path d="M10 150 87 37l44 62 27-36 72 87"/></svg></div></div>
+  <svg class="sp-cap" viewBox="-10 -10 260 190" aria-hidden="true"><path d="m69 63 9 8 9-9 8 10 9-9"/></svg>
+  <div class="sp-w sp-y"><div><svg viewBox="-10 -10 260 190" aria-hidden="true"><path d="M87 46c-20 20 26 24 8 44s-46 16-28 34 58 6 74 24"/></svg></div></div>
+  <div class="sp-ski"><i></i></div></div>
   <b>4 Vallées</b><small>Nendaz · Verbier · Veysonnaz · Thyon</small>
 </div>
 <div id="map" aria-label="3D map of Les 4 Vallées"></div>
@@ -382,6 +406,6 @@ input.t.otp{height:60px;text-align:center;font-size:28px;font-weight:700;letter-
 <script src="maplibre-gl.js"></script>
 <script src="mqtt.min.js"></script>
 <script src="maplibre-contour.min.js"></script>
-<script src="app.js?v=59"></script>
+<script src="app.js?v=60"></script>
 </body>
 </html>
