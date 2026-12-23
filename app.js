@@ -351,6 +351,44 @@ async function profileOf(coords, step = 15) {
 const pct = g => Math.round(g * 100) + '%';
 const deg = g => Math.round(Math.atan(g) * 180 / Math.PI) + '°';
 
+// ---------- detailed terrain ----------
+// Mapterhorn: open tiles made from swisstopo's own height model. If one can't be loaded (no signal, or the service is down),
+// the same tile is made from the older terrain tiles, which are also the ones saved for offline use.
+const FINE_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
+const oldTiles = new Map();
+async function oldDem(z, x, y) {
+  const k = z + '/' + x + '/' + y; if (oldTiles.has(k)) return oldTiles.get(k);
+  const job = (async () => { try {
+    const r = await fetch(DEM_URL.replace('{z}', z).replace('{x}', x).replace('{y}', y)); if (!r.ok) return null;
+    const c = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(await createImageBitmap(await r.blob()), 0, 0); const d = g.getImageData(0, 0, 256, 256).data, o = new Float32Array(65536);
+    for (let i = 0; i < 65536; i++) o[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; return o;
+  } catch { return null; } })();
+  oldTiles.set(k, job); if (oldTiles.size > 60) oldTiles.delete(oldTiles.keys().next().value);
+  job.then(v => { if (!v) oldTiles.delete(k); }); return job;
+}
+async function tileFromOld(z, x, y) {
+  const oz = Math.min(DEM_Z, z + 1), k = 2 ** (oz - z), span = 256 * k, N = 512, out = new ImageData(N, N), tiles = {};
+  const x0 = Math.floor(x * k), y0 = Math.floor(y * k), n = Math.max(1, k);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const t = await oldDem(oz, x0 + i, y0 + j); if (!t) return null; tiles[(x0 + i) + '/' + (y0 + j)] = t; }
+  const X0 = x0 * 256, Y0 = y0 * 256, W = n * 256, at = (px, py) => { px = Math.min(X0 + W - 1, Math.max(X0, px)); py = Math.min(Y0 + W - 1, Math.max(Y0, py)); return tiles[(px >> 8) + '/' + (py >> 8)][(py & 255) * 256 + (px & 255)]; };
+  for (let j = 0; j < N; j++) { const fy = y * span + (j + 0.5) / N * span - 0.5, py = Math.floor(fy), v = fy - py;
+    for (let i = 0; i < N; i++) { const fx = x * span + (i + 0.5) / N * span - 0.5, px = Math.floor(fx), u = fx - px;
+      const e = (at(px, py) * (1 - u) + at(px + 1, py) * u) * (1 - v) + (at(px, py + 1) * (1 - u) + at(px + 1, py + 1) * u) * v + 32768, q = (j * N + i) * 4;
+      out.data[q] = e >> 8; out.data[q + 1] = e & 255; out.data[q + 2] = (e % 1) * 256; out.data[q + 3] = 255; } }
+  return createImageBitmap(out);
+}
+let fineOff = 0;   // after a failure, don't keep asking for a minute
+maplibregl.addProtocol('fine', async (p, ac) => {
+  const [z, x, y] = p.url.slice(7).split('/').map(Number);
+  if (Date.now() > fineOff) {
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 9000); ac.signal.addEventListener('abort', () => stop.abort());
+    try { const r = await fetch(FINE_URL.replace('{z}', z).replace('{x}', x).replace('{y}', y), { signal: stop.signal }); if (r.ok) return { data: await r.arrayBuffer() }; if (r.status >= 500) fineOff = Date.now() + 60e3; }
+    catch (e) { if (ac.signal.aborted) throw e; fineOff = Date.now() + 60e3; } finally { clearTimeout(t); }
+  }
+  const b = await tileFromOld(z, x, y); if (!b) throw new Error('no terrain tile'); return { data: b };
+});
+window.addEventListener('online', () => { fineOff = 0; });
 // ---------- map style ----------
 let contourUrl = null;
 try {
@@ -370,9 +408,11 @@ const style = {
     omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet', attribution: '© OpenStreetMap contributors · OpenFreeMap' },
     topo: { type: 'raster', tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png', 'https://b.tile.opentopomap.org/{z}/{x}/{y}.png', 'https://c.tile.opentopomap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 17, attribution: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)' },
     sat: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 18, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' },
+    // the official Swiss aerial photos, for the ski area itself
+    satCh: { type: 'raster', tiles: ['https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg'], tileSize: 192, minzoom: 10, maxzoom: 19, bounds: [6.98, 46.0, 7.56, 46.32], attribution: 'Aerial photos © swisstopo' },
     snowmap: { type: 'raster', tiles: ['https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 18, attribution: '© OpenSnowMap.org' },
-    dem: { type: 'raster-dem', tiles: [DEM_URL], tileSize: 256, maxzoom: TOUCH ? 12 : 13, encoding: 'terrarium', attribution: 'Elevation: Mapzen Terrain Tiles (AWS Open Data)' },
-    demShade: { type: 'raster-dem', tiles: [DEM_URL], tileSize: 256, maxzoom: 13, encoding: 'terrarium' }
+    dem: { type: 'raster-dem', tiles: ['fine://{z}/{x}/{y}'], tileSize: 512, maxzoom: TOUCH ? 12 : 13, encoding: 'terrarium', attribution: 'Terrain © Mapterhorn, swisstopo · Mapzen' },
+    demShade: { type: 'raster-dem', tiles: ['fine://{z}/{x}/{y}'], tileSize: 384, maxzoom: 14, encoding: 'terrarium' }
   }, contourUrl ? { contours: { type: 'vector', tiles: [contourUrl], maxzoom: 14 } } : {}),
   layers: [
     { id: 'bg', type: 'background', paint: { 'background-color': '#eef3f8' } },
@@ -403,6 +443,7 @@ const style = {
       paint: { 'fill-extrusion-color': '#e2e6ed', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': 0.92 } }),
     { id: 'topo', type: 'raster', source: 'topo', metadata: { base: 'topo' }, layout: { visibility: 'none' }, paint: { 'raster-saturation': -0.25 } },
     { id: 'sat', type: 'raster', source: 'sat', metadata: { base: 'sat' }, layout: { visibility: 'none' }, paint: { 'raster-contrast': 0.08, 'raster-saturation': -0.05 } },
+    { id: 'sat-ch', type: 'raster', source: 'satCh', metadata: { base: 'sat' }, layout: { visibility: 'none' }, paint: { 'raster-contrast': 0.05, 'raster-brightness-min': 0.04 } },
     { id: 'sat-shade', type: 'hillshade', source: 'demShade', metadata: { base: 'sat' }, layout: { visibility: 'none' }, paint: { 'hillshade-exaggeration': 0.25, 'hillshade-shadow-color': '#1d2c44' } },
     { id: 'snowmap', type: 'raster', source: 'snowmap', layout: { visibility: 'none' } },
     { id: 'peak', type: 'symbol', source: 'omt', 'source-layer': 'mountain_peak', minzoom: 10.5, metadata: { base: 'labels' }, filter: ['step', ['zoom'], ['all', ['has', 'name'], ['>=', ['to-number', ['get', 'ele'], 0], 2900]], 12, ['has', 'name']],
@@ -1067,20 +1108,15 @@ $('btnLayers').onclick = () => {
   openSheet('Map', `<div class="basecards" id="baseSel">${cards.map(([k, v, g]) => `<button data-base="${k}" class="${layerPrefs.base === k ? 'sel' : ''}"><i style="background:${g}"></i><span>${v}</span></button>`).join('')}</div>` +
     tg('tResto', 'Mountain restaurants', layerPrefs.resto) + tg('tAllResto', 'Village restaurants too', layerPrefs.allResto) +
     tg('tBlue', 'Blue runs only', blueOnly, 'Fades red and black runs') + tg('tOther', 'Touring, cross-country & sledging', layerPrefs.other) +
-    `<h3>Use without signal</h3><p class="note">Saves the map, terrain and labels of the whole 4 Vallées on this phone (about 80 MB). Do it once on Wi-Fi before the trip.${store.get('offlineAt', 0) ? ' Last saved: ' + new Date(store.get('offlineAt', 0)).toLocaleDateString('en-GB') + '.' : ''}</p>
-    <div class="btns"><button class="btn brand" id="dlOff">${offlineBusy ? 'Saving map…' : 'Save map for offline use'}</button></div>
-    <div class="btns"><button class="btn alt" id="reData">Refresh run & lift data</button></div>
-    <p class="note">Runs, lifts and restaurants: OpenStreetMap${dataStamp ? ', updated ' + esc(new Date(dataStamp).toLocaleDateString('en-GB')) : ''}. Saved on the phone, so they show even without signal.</p>`, 'Style, layers and offline', 'layers');
+    `<p class="note">Runs, lifts and restaurants: OpenStreetMap${dataStamp ? ', updated ' + esc(new Date(dataStamp).toLocaleDateString('en-GB')) : ''}. Saved on the phone, so they show even without signal.</p>`, 'Style and layers', 'layers');
   $('baseSel').onclick = e => { const b = e.target.closest('[data-base]'); if (!b) return; layerPrefs.base = b.dataset.base; store.set('layers', layerPrefs); for (const x of $('baseSel').children) x.classList.toggle('sel', x === b); applyLayerPrefs(); };
   const bind = (id, k) => $(id).onchange = e => { layerPrefs[k] = e.target.checked; store.set('layers', layerPrefs); applyLayerPrefs(); };
   bind('tResto', 'resto'); bind('tAllResto', 'allResto'); bind('tOther', 'other');
   $('tBlue').onchange = e => { blueOnly = e.target.checked; store.set('blueOnly', blueOnly); applyBlueOnly(); };
-  $('reData').onclick = () => { closeSheet(); loadData(true); };
-  $('dlOff').onclick = () => downloadOffline($('dlOff'));
 };
 
 // ---------- offline ----------
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(reg => setTimeout(() => reg.update().catch(() => {}), 4000)).catch(e => console.warn('sw', e));   // ask for the newest one, don't wait for the browser to get round to it
 function tilesFor(z) {
   const lon2x = lon => Math.floor((lon + 180) / 360 * 2 ** z);
   const lat2y = lat => Math.floor((1 - Math.log(Math.tan(rad(lat)) + 1 / Math.cos(rad(lat))) / Math.PI) / 2 * 2 ** z);
@@ -1156,8 +1192,8 @@ async function showMe() {
     ['Distance', stats.dist ? (stats.dist / 1000).toFixed(1) + ' km' : '—'],
     ['Highest point', stats.top ? nf(stats.top) + ' m' : '—']
   ]) + (myPos ? kv([['Altitude now', here ? '≈ ' + nf(here) + ' m' : ''], ['GPS accuracy', '± ' + Math.round(myPos.acc || 0) + ' m']]) : '<div class="explain">Turn on location (the target button) to start measuring your day.</div>') +
-    trackSection() + tripSection() + sportSection() + homeSection() + accountSection() + '<p class="note">Measured only while the app is open on screen; resets every day. Friends in your group can see your stats, but not your route.</p>' + (myPos ? actions([myPos.lon, myPos.lat]) : ''), 'Today · ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }), 'me');
-  bindTrackSection(); bindTrip(); bindHome(); bindAccount(); bindSportSeg('mySport', () => { closeSheet(); showMe(); });
+    trackSection() + tripSection() + '<p class="note">Measured only while the app is open on screen; resets every day. Friends in your group can see your stats, but not your route.</p>' + (myPos ? actions([myPos.lon, myPos.lat]) : ''), 'Today · ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }), 'me');
+  bindTrackSection(); bindTrip();
 }
 function showPastDay() {
   const st = store.get('stats_' + viewDay, {}) || {};
@@ -2858,12 +2894,12 @@ function enterCode(o) {
   again.onclick = async () => { left = 60; paint(); try { await accApi('/auth/v1/otp', { body: { email: o.mail, create_user: true } }); } catch (e) { if (again.isConnected) $('acErr').textContent = accError(e) || 'The code couldn’t be sent. Try again.'; } };
   setTimeout(() => inp.isConnected && inp.focus(), 350);
 }
-// row in My day
+// section in Settings
 const accountSection = () => !hasAccounts() ? '' : acc
   ? `<h3>Account</h3><div class="row"><span class="grow"><b>${esc(acc.email)}</b><div class="sub">Signed in</div></span></div><div class="btns"><button class="btn alt" id="acOut">Sign out</button><button class="btn alt" id="acDel">Delete account</button></div>`
   : `<h3>Account</h3><div class="btns"><button class="btn alt" id="acIn">Sign in with email</button></div><p class="note">Optional. Brings your nickname and emoji back on a new phone.</p>`;
 function bindAccount() {
-  const back = () => { closeSheet(); showMe(); };
+  const back = () => { closeSheet(); showSettings(); };
   if ($('acIn')) $('acIn').onclick = () => signIn({ done: back });
   if ($('acOut')) $('acOut').onclick = () => { signOut(); back(); };
   if ($('acDel')) $('acDel').onclick = async () => {
@@ -2874,6 +2910,61 @@ function bindAccount() {
     catch (e) { if (b.isConnected) { b.disabled = false; delete b.dataset.sure; b.textContent = 'Delete account'; } status(accError(e) || 'Couldn’t delete the account. Try again.', 5000); }
   };
 }
+// ---------- settings: everything about me and this phone, in one place ----------
+const APP_VERSION = +(([...document.scripts].map(s => s.src).find(s => /app\.js/.test(s)) || '').match(/[?&]v=(\d+)/) || [])[1] || 0;
+let meTimer = 0;
+function saveProfile() {   // saved as you go; friends get the change a moment later
+  store.set('me', me); styleMe(); clearTimeout(meTimer);
+  meTimer = setTimeout(() => {
+    pushProfile(); if (!grp) return;
+    if (grp.role === 'admin' && adm && adm.members[me.id]) { Object.assign(adm.members[me.id], { name: me.name, emoji: me.emoji, color: me.color }); saveAdm(); publishRoster(); publishAdmin(); }
+    if (grp.role === 'member' && grp.status === 'pending') publishRequest();
+    if (sharing) publishLoc(true);
+  }, 900);
+}
+function showSettings() {
+  if (sheetOpenFor('settings')) return closeSheet();
+  const at = store.get('offlineAt', 0), day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  openSheet('Settings', `<h3>Me</h3>
+    <label class="f" for="stName">Nickname</label><input class="t" id="stName" maxlength="20" value="${esc(me.name)}" placeholder="e.g. Ori" autocomplete="nickname">
+    <label class="f">Emoji on the map</label><div class="emojis" id="stEmo">${EMOJIS.map(e => `<button type="button" data-e="${e}" class="${e === me.emoji ? 'sel' : ''}" aria-label="Emoji ${e}">${e}</button>`).join('')}</div>
+    <label class="f">Colour</label><div class="colors" id="stCol">${COLORS.map(c => `<button type="button" style="background:${c}" data-c="${c}" class="${c === me.color ? 'sel' : ''}" aria-label="Colour ${c}"></button>`).join('')}</div>
+    ${sportSection()}${homeSection()}
+    <h3>Navigation</h3><label class="tog"><span><b>Voice directions</b></span><input type="checkbox" id="stVoice" ${voiceOn ? 'checked' : ''}></label>
+    <h3>Use without signal</h3><p class="note" style="margin-top:0">Saves the map of the whole 4 Vallées on this phone (about 80 MB). Do it once on Wi-Fi before the trip.${at ? ' Last saved ' + day(at) + '.' : ''}</p>
+    <div class="btns"><button class="btn brand" id="dlOff">${offlineBusy ? 'Saving map…' : at ? 'Save the map again' : 'Save the map'}</button></div>
+    ${accountSection()}
+    <h3>App</h3><div class="row"><span class="grow"><b>Version ${APP_VERSION || '–'}</b><div class="sub" id="stUpd">Runs and lifts: OpenStreetMap${dataStamp ? ', ' + day(dataStamp) : ''}</div></span></div>
+    <div class="btns"><button class="btn alt" id="stCheck">Check for update</button><button class="btn alt" id="reData">Refresh map data</button></div>`, 'Saved automatically', 'settings');
+  const nm = $('stName');
+  nm.oninput = () => { const n = nm.value.trim(); if (n || !grp) { me.name = n; saveProfile(); } };
+  nm.onblur = () => { if (!nm.value.trim() && grp) nm.value = me.name; };   // friends in a group need a name
+  nm.onkeydown = e => { if (e.key === 'Enter') nm.blur(); };
+  const pick = (id, attr, key) => $(id).onclick = e => { const b = e.target.closest(`[data-${attr}]`); if (!b) return; me[key] = b.dataset[attr]; for (const x of $(id).children) x.classList.toggle('sel', x === b); saveProfile(); };
+  pick('stEmo', 'e', 'emoji'); pick('stCol', 'c', 'color');
+  bindSportSeg('mySport', () => { saveProfile(); const y = $('sheetBody').scrollTop; closeSheet(); showSettings(); $('sheetBody').scrollTop = y; }); bindHome(); bindAccount();
+  $('stVoice').onchange = e => { voiceOn = e.target.checked; store.set('voice', voiceOn); if (!voiceOn && 'speechSynthesis' in window) speechSynthesis.cancel(); if (navOn) updateNavBar(); };
+  $('dlOff').onclick = () => downloadOffline($('dlOff'));
+  $('reData').onclick = () => { closeSheet(); loadData(true); };
+  $('stCheck').onclick = checkVersion;
+}
+async function checkVersion() {
+  const b = $('stCheck'), say = t => { if ($('stUpd')) $('stUpd').textContent = t; };
+  b.disabled = true; say('Checking…');
+  try {
+    const r = await fetch('index.html?fresh=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0;
+    const v = +((await r.text()).match(/app\.js\?v=(\d+)/) || [])[1]; if (!v) throw 0;
+    if (v <= APP_VERSION) say('You have the latest version ✓');
+    else if (navOn) say(`Version ${v} is ready. End navigation first.`);
+    else {
+      say(`Getting version ${v}…`);
+      try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch {}
+      return setTimeout(() => location.reload(), 600);
+    }
+  } catch { say('Couldn’t check. Try again when you have signal.'); }
+  if (b.isConnected) b.disabled = false;
+}
+$('brand').onclick = showSettings;
 
 // ---- friends on the map ----
 const inRoster = id => !roster || !roster.members || !!roster.members[id];
@@ -2978,7 +3069,7 @@ async function groupSheet() {
       : `<div class="wait"><div class="code">${code}</div><p><b>Your verification code.</b> Send it to the group admin (e.g. on WhatsApp) so they can check it’s really you before approving.</p></div>
         <p class="note">As soon as you’re approved you’ll appear on the map and see everyone. You can close this and keep using the map meanwhile.</p>
         <div class="btns"><button class="btn alt" id="bEdit">Edit name & emoji</button><button class="btn alt" id="bLeave">Cancel request</button></div>`, 'Friends', 'group');
-    bindLeave(); if ($('bEdit')) $('bEdit').onclick = setupDialog;
+    bindLeave(); if ($('bEdit')) $('bEdit').onclick = showSettings;
     return;
   }
   const isAdm = grp.role === 'admin';
@@ -3008,7 +3099,7 @@ async function groupSheet() {
     const data = { title: '4 Vallées – our ski map', text: 'Our 4 Vallées ski map 🏔️ Open it, pick a nickname and emoji, and I’ll approve you:', url: joinLink() };
     try { if (navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(joinLink()); status('Link copied ✓', 2000); } } catch {}
   };
-  $('bEdit').onclick = setupDialog;
+  $('bEdit').onclick = showSettings;
   for (const id of ['bBackup', 'bBackup2']) if ($(id)) $(id).onclick = backupSheet;
   bindLeave();
   for (const b of $('sheetBody').querySelectorAll('[data-ok]')) b.onclick = () => { b.disabled = true; approve(b.dataset.ok); };
@@ -3067,6 +3158,7 @@ const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform 
 const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const iosTip = () => isIOS && !isStandalone ? `<div class="explain warn"><b>On iPhone:</b> first add the app to your Home Screen (Share button in Safari → “Add to Home Screen”), open it from there, and only then join. Otherwise the Home Screen app won’t remember your group. Got a link? Copy it and paste it inside the app.</div>` : '';
 function setupDialog() {
+  if (grp && !location.hash.startsWith('#j=')) return showSettings();
   let col = me.color, emo = me.emoji;
   const j = parseJoin(location.hash), mode = grp ? 'edit' : j ? 'join' : 'create';
   openSheet({ edit: 'My profile', join: 'Join the group', create: 'Friends on the map' }[mode], `

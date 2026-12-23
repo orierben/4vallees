@@ -4,7 +4,7 @@
    - Map tiles, terrain and fonts: saved copy first (fast, works without signal), then the network. */
 const APP_CACHE = 'fv4-app-2';
 const TILE_CACHE = 'fv4-tiles-1';
-const TILE_HOSTS = ['fonts.gstatic.com', 'fonts.googleapis.com', 's3.amazonaws.com', 'tiles.openfreemap.org', 'tile.opentopomap.org', 'server.arcgisonline.com', 'tiles.opensnowmap.org'];
+const TILE_HOSTS = ['fonts.gstatic.com', 'fonts.googleapis.com', 's3.amazonaws.com', 'tiles.mapterhorn.com', 'wmts.geo.admin.ch', 'tiles.openfreemap.org', 'tile.opentopomap.org', 'server.arcgisonline.com', 'tiles.opensnowmap.org'];
 const MAX_TILES = 14000, SLOW_MS = 3000;
 const CORE = ['maplibre-gl.js', 'maplibre-gl.css', 'mqtt.min.js', 'maplibre-contour.min.js', 'manifest.webmanifest', 'icon-192.png', 'osm.json', 'status/status.json'];
 
@@ -41,7 +41,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin === self.location.origin) { if (url.href.startsWith(scope())) e.respondWith(appFile(req, e)); return; }
+  if (url.origin === self.location.origin) { if (url.searchParams.has('fresh')) return;   // the "new version?" check must reach the network
+    if (url.href.startsWith(scope())) e.respondWith(appFile(req, e)); return; }
   if (url.hostname === 'tiles.openfreemap.org' && url.pathname.endsWith('/planet')) { e.respondWith(tileJson(req, e)); return; }
   if (isTile(url)) e.respondWith(cacheFirst(req, url, e));
 });
@@ -88,6 +89,6 @@ async function cacheFirst(req, url, ev) {
 }
 async function trim(cache) {   // photo and topo tiles go first – the saved winter map and terrain stay
   const keys = await cache.keys(); let over = keys.length - MAX_TILES; if (over <= 0) return;
-  const extra = keys.filter(k => /arcgisonline|opentopomap|opensnowmap/.test(k.url));
+  const extra = keys.filter(k => /arcgisonline|geo\.admin|opentopomap|opensnowmap/.test(k.url));
   for (const k of [...extra, ...keys.filter(k => !extra.includes(k))]) { if (over-- <= 0) return; await cache.delete(k); }
 }

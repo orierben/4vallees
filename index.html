@@ -350,6 +350,7 @@ body.navigating #navBar{bottom:calc(var(--sb) + 14px);padding:12px 12px 12px 20p
 @media(max-width:350px){body.navigating #navBar.sim #navVoice{display:none}body.navigating #navBar #navX{padding:0 18px}}
 #navTxt .ln{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#navTxt .sub2{font-weight:600;color:#3d4d63;margin-top:2px}
 body.navigating #speedo{bottom:calc(var(--sb) + 28px + var(--nb,86px));background:#fff}body.navigating #speedo b{font-size:32px}
+#brand{border:1px solid rgba(255,255,255,.75);text-align:left;color:inherit;font:inherit;cursor:pointer;min-width:0;padding-right:14px}#brand .bt{min-width:0}#brand .gear{width:21px;height:21px;color:#5a6b80;flex:none;margin-left:2px}#brand{flex:0 1 auto}#friendsBtn{flex:none}#brand small{max-width:36vw}#spacer{min-width:0}@media(max-width:350px){#brand small{display:none}}#brand:active{transform:scale(.985)}
 </style>
 </head>
 <body>
@@ -364,10 +365,11 @@ body.navigating #speedo{bottom:calc(var(--sb) + 28px + var(--nb,86px));backgroun
 <div id="map" aria-label="3D map of Les 4 Vallées"></div>
 
 <div id="top">
-  <div id="brand" class="glass">
-    <div class="logo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"><path d="M2 19 9 7l4 6 2.5-3.5L22 19z"/><path d="m9 7 1.6 2.7L12 8.5" /></svg></div>
-    <div><b>4 Vallées</b><small>Nendaz · Verbier · Veysonnaz · Thyon</small></div>
-  </div>
+  <button id="brand" class="glass" aria-label="Settings">
+    <span class="logo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"><path d="M2 19 9 7l4 6 2.5-3.5L22 19z"/><path d="m9 7 1.6 2.7L12 8.5" /></svg></span>
+    <span class="bt"><b>4 Vallées</b><small>Nendaz · Verbier · Veysonnaz · Thyon</small></span>
+    <svg class="i gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.1a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.7l-.1.1a2 2 0 1 1-2.8-2.9l.1-.1A1.7 1.7 0 0 0 3 14h-.1a2 2 0 1 1 0-4H3a1.7 1.7 0 0 0 1.2-2.9L4.100 7A2 2 0 1 1 7 4.200l.1.1A1.700 1.700 0 0 0 10 3v-.1a2 2 0 1 1 4 0V3a1.700 1.700 0 0 0 2.900 1.200l.1-.1a2 2 0 1 1 2.800 2.900l-.1.1A1.700 1.700 0 0 0 21 10h.1a2 2 0 1 1 0 4H21a1.700 1.700 0 0 0-1.600 1z"/></svg>
+  </button>
   <div id="spacer"></div>
   <button id="friendsBtn" class="glass" aria-label="Friends"><span class="dot" id="netDot"></span><span class="stack" id="fStack"></span><span id="friendsCount">Friends</span><span class="pbadge" id="pendBadge" hidden>0</span></button>
 </div>
@@ -406,6 +408,6 @@ body.navigating #speedo{bottom:calc(var(--sb) + 28px + var(--nb,86px));backgroun
 <script src="maplibre-gl.js"></script>
 <script src="mqtt.min.js"></script>
 <script src="maplibre-contour.min.js"></script>
-<script src="app.js?v=60"></script>
+<script src="app.js?v=62"></script>
 </body>
 </html>
