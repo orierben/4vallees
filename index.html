@@ -72,6 +72,9 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke
   border-radius:24px 24px 0 0;box-shadow:0 -10px 40px rgba(9,30,66,.25);max-height:78vh;display:flex;flex-direction:column;
   transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);padding-bottom:var(--sb)}
 #sheet.open{transform:none}
+/* installed on an iPhone: the page must also cover the strip as high as the status bar that iOS otherwise leaves at the bottom */
+@media(display-mode:standalone) and (orientation:portrait){html{height:100vh;min-height:calc(100% + var(--st))}body{height:100vh}#map{bottom:auto;height:100vh}}
+#awayTxt{white-space:nowrap}
 @media(min-width:760px){#sheet{left:12px;right:auto;bottom:12px;top:calc(var(--st) + 76px);width:420px;max-height:none;border-radius:24px;transform:translateX(-110%)}#sheet.open{transform:none}}
 .grab{width:40px;height:5px;border-radius:3px;background:#c5d0dc;margin:8px auto 0;flex:none}
 @media(min-width:760px){.grab{display:none}}
@@ -312,6 +315,7 @@ body:has(#sheet.open) #a2hs{display:none}
 /* ===== polish ===== */
 .glass,#navTop,#navThen,#navBar,#rail{background:linear-gradient(160deg,rgba(255,255,255,.95),rgba(255,255,255,.82))}
 #sheet{background:linear-gradient(180deg,#fff,#f8fafd)}
+@media(max-width:759px){#sheet{visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s .28s}#sheet.open{visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1),max-height .25s ease}}
 #sheetHead{touch-action:none}.grab{width:44px;height:5px;background:#b9c5d3;margin:9px auto 0}
 #sheetHead h2{font-size:22px;letter-spacing:-.02em}
 h3{text-transform:none;letter-spacing:-.01em;font-size:15px;color:var(--ink);margin:22px 0 8px}
@@ -408,6 +412,6 @@ body.navigating #speedo{bottom:calc(var(--sb) + 28px + var(--nb,86px));backgroun
 <script src="maplibre-gl.js"></script>
 <script src="mqtt.min.js"></script>
 <script src="maplibre-contour.min.js"></script>
-<script src="app.js?v=62"></script>
+<script src="app.js?v=63"></script>
 </body>
 </html>

@@ -475,7 +475,7 @@ if (TOUCH) {
   const tick = now => { if (!moving) return; if (last) { n++; if (now - last > 45) slow++; } last = now; requestAnimationFrame(tick); };
   map.on('movestart', () => { if (!moving && performance.now() - t0 > 12000) { moving = true; last = 0; requestAnimationFrame(tick); } });
   map.on('moveend', () => { moving = false; if (n < 90) return;
-    if (slow / n > 0.2 && pr > 1.25) { pr = Math.max(1.25, pr - 0.25); store.set('pr', pr); map.setPixelRatio(pr); }
+    if (slow / n > 0.2 && pr > 1.25) { pr = Math.max(1.25, pr - 0.25); store.set('pr', pr); }   // used from the next launch – changing it now would freeze the map for a moment
     n = slow = 0; });
 }
 window.__fv4 = { get map() { return map; } };
@@ -483,11 +483,44 @@ window.__fv4 = { get map() { return map; } };
 // Keep the camera's pivot on the real ground under the screen centre
 let groundSeq = 0;
 async function groundAt(ll) { const e = await elevAt(ll); return e == null ? null : e * EXAG; }
-async function fixGround() {
+// After a move the pivot can be above or below the ground there. Slide it along the line of sight to the ground:
+// the picture stays exactly as it is, nothing jumps, and a finger that is already back on the map is not interrupted.
+let fingers = 0;
+{ const c = map.getCanvasContainer(), f = e => { fingers = e.touches.length; if (!fingers) fixGround(e); else groundSeq++; };
+  c.addEventListener('touchstart', f, { passive: true }); c.addEventListener('touchend', f, { passive: true }); c.addEventListener('touchcancel', f, { passive: true }); }
+async function fixGround(ev) {
+  if (!(ev && ev.originalEvent) && !(ev && ev.touches)) {   // the app moved the map itself: the target belongs in the middle
+    const seq = ++groundSeq, c = map.getCenter(), e = is3d ? await groundAt([c.lng, c.lat]) : null;
+    if (seq === groundSeq && e != null && !map.isMoving() && !fingers && Math.abs(map.getCenterElevation() - e) > 15) map.setCenterElevation(e);
+    return;
+  }
   if (!is3d) return;
-  const seq = ++groundSeq, c = map.getCenter(), e = await groundAt([c.lng, c.lat]);
-  if (seq !== groundSeq || e == null || map.isMoving()) return;
-  if (Math.abs(map.getCenterElevation() - e) > 15) map.setCenterElevation(e);
+  const seq = ++groundSeq, tr = map.transform, cam = tr.getCameraLngLat(), A = tr.getCameraAltitude(), z0 = tr.zoom, c0 = tr.center, e0 = tr.elevation;
+  const p = rad(tr.pitch), b = rad(tr.bearing), d0 = (A - e0) / Math.cos(p);
+  if (!(d0 > 0)) return;
+  const at = d => { const h = d * Math.sin(p); return [cam.lng + h * Math.sin(b) / (111319.49 * Math.cos(rad(cam.lat))), cam.lat + h * Math.cos(b) / 111319.49]; };
+  let lo = 0, d = Math.max(1, d0 * 0.15), hit = false;
+  for (let i = 0; i < 90 && d < d0 * 4; i++) {
+    const g = await groundAt(at(d)); if (g == null) return;
+    const over = A - d * Math.cos(p) - g;
+    if (over <= 0) { hit = true; break; }
+    lo = d; d += Math.max(d0 * 0.01, over * 0.6);
+  }
+  if (!hit) return;
+  for (let i = 0; i < 9; i++) { const m = (lo + d) / 2, g = await groundAt(at(m)); if (g == null) return; if (A - m * Math.cos(p) > g) lo = m; else d = m; }
+  if (seq !== groundSeq || fingers || map.isMoving() || map.transform.zoom !== z0 || map.transform.elevation !== e0) return;
+  const zAt = x => z0 + Math.log2(d0 / x * Math.cos(rad(at(x)[1])) / Math.cos(rad(c0.lat)));
+  d = Math.min(Math.max(d, d0 / 2 ** (map.getMaxZoom() - z0 - 0.01)), d0 * 2 ** (z0 - map.getMinZoom() - 0.01));
+  if (Math.abs(zAt(d) - z0) < 0.1) return;
+  // over half a second, so that line widths and labels don't pop either; any touch or movement stops it
+  const t1 = performance.now();
+  const glide = now => {
+    if (seq !== groundSeq || fingers || map.isMoving()) return;
+    const k = Math.min(1, Math.max(0, (now - t1) / 500)), q = k * k * (3 - 2 * k), x = d0 + (d - d0) * q, c = at(x), t = map.transform;
+    t.setElevation(A - x * Math.cos(p)); t.setZoom(zAt(x)); t.setCenter(new maplibregl.LngLat(c[0], c[1])); map.triggerRepaint();
+    if (k < 1) requestAnimationFrame(glide);
+  };
+  requestAnimationFrame(glide);
 }
 map.on('moveend', fixGround);
 map.once('load', fixGround);
@@ -711,7 +744,7 @@ function applyData(els) {
       paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.6, 12, 4.8, 14, 7, 16, 12], 'line-opacity': 0.9 } });
     L({ id: 'piste', type: 'line', source: 'osm', filter: isRun, layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-opacity': ['case', ['==', ['get', 'closed'], 1], 0.28, 1], 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.2, 12, 3, 14, 4.6, 16, 8.5] } });
-    L({ id: 'piste-dir', type: 'symbol', source: 'osm', filter: isRun, minzoom: 13.8, layout: { 'symbol-placement': 'line', 'symbol-spacing': 95, 'icon-image': 'down', 'icon-size': ['interpolate', ['linear'], ['zoom'], 13.8, 0.62, 16, 1], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-padding': 0 }, paint: { 'icon-opacity': ['case', ['==', ['get', 'closed'], 1], 0.25, 0.95] } });
+    L({ id: 'piste-dir', type: 'symbol', source: 'osm', filter: isRun, minzoom: 13.8, layout: { 'symbol-placement': 'line', 'symbol-spacing': 120, 'icon-image': 'down', 'icon-size': ['interpolate', ['linear'], ['zoom'], 13.8, 0.62, 16, 1], 'icon-allow-overlap': false, 'icon-ignore-placement': false, 'icon-padding': 1 }, paint: { 'icon-opacity': ['case', ['==', ['get', 'closed'], 1], 0.25, 0.95] } });
     L({ id: 'lift-casing', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'lift'],
       paint: { 'line-color': '#fff', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['+', ['*', ['get', 'w'], 0.35], 1.4], 14, ['+', ['get', 'w'], 3], 16, ['+', ['*', ['get', 'w'], 1.5], 4]] } });
     L({ id: 'lift', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'lift'],
@@ -725,8 +758,8 @@ function applyData(els) {
     L({ id: 'piste-ref', type: 'symbol', source: 'osm', filter: ['all', ['==', ['get', 'down'], 1], ['!=', ['get', 'ref'], '']], minzoom: 12,
       layout: { 'symbol-placement': 'line', 'symbol-spacing': 450, 'text-field': ['get', 'ref'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-rotation-alignment': 'viewport', 'text-padding': 4 },
       paint: { 'text-color': '#fff', 'text-halo-color': ['get', 'color'], 'text-halo-width': 3.2 } });
-    L({ id: 'lift-label', type: 'symbol', source: 'osm', filter: ['==', ['get', 'kind'], 'lift'], minzoom: 12,
-      layout: { 'symbol-placement': 'line', 'text-field': ['get', 'label'], 'text-font': F, 'text-size': 12, 'text-offset': [0, -0.9] },
+    L({ id: 'lift-label', type: 'symbol', source: 'osm', filter: ['all', ['==', ['get', 'kind'], 'lift'], ['!=', ['get', 'ltype'], 'zip_line']], minzoom: 12,
+      layout: { 'symbol-placement': 'line', 'symbol-spacing': 420, 'text-field': ['get', 'label'], 'text-font': F, 'text-size': 12, 'text-offset': [0, -0.9] },
       paint: { 'text-color': '#0b1b2e', 'text-halo-color': '#fff', 'text-halo-width': 2 } });
     L({ id: 'resto', type: 'symbol', source: 'osm', filter: restoFilter(), minzoom: 11.5,
       layout: { 'icon-image': ['case', ['==', ['get', 'off'], 1], 'resto-star', 'resto'], 'symbol-sort-key': ['-', 1, ['get', 'off']],
@@ -1227,7 +1260,7 @@ function updateAway(ll) {
   const away = !inArea(ll);
   if (away === awayShown) { if (away) $('awayTxt').textContent = `You’re ${fmtM(dist(ll, START.center))} from the 4 Vallées`; return; }
   awayShown = away; $('away').hidden = !away;
-  if (away) $('awayTxt').textContent = `You’re ${fmtM(dist(ll, START.center))} from the 4 Vallées`;
+  if (away) { $('awayTxt').textContent = `You’re ${fmtM(dist(ll, START.center))} from the 4 Vallées`; setTimeout(() => ($('away').hidden = true), 6000); }   // say it once, then get out of the way
 }
 const fixTime = p => { const a = Date.now() - p.timestamp; return !p.sim && a >= 0 && a < 12 * 3600e3 ? p.timestamp : Date.now(); };   // when the phone really measured it
 function onPos(p) {
