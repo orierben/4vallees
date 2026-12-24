@@ -522,12 +522,35 @@ async function fixGround(ev) {
   };
   requestAnimationFrame(glide);
 }
+// The camera stays above the ground – otherwise, zoomed in close, it dives into the mountain and half the screen is empty.
+// Moved by hand: it rises over the ridge. Moved by the app: it looks down more steeply, so the target stays in the middle.
+let byHand = false, wantPitch = null;   // wantPitch: the tilt to return to after a steeper look
+map.on('movestart', e => { byHand = !!e.originalEvent; if (byHand) wantPitch = null; });
+function camLack(t, pitch) {   // metres missing between the line of sight and the ground, near the camera
+  const mpp = 40075016.7 * Math.cos(rad(t.center.lat)) / (512 * 2 ** t.zoom), D = t.cameraToCenterDistance * mpp, p = rad(pitch), b = rad(t.bearing);
+  const H = D * Math.sin(p), V = D * Math.cos(p), c = t.center, clear = Math.min(130, D * 0.2); let lack = 0;
+  for (const f of [0, 0.08, 0.16, 0.26, 0.38, 0.5]) {
+    const h = H * (1 - f), g = map.terrain.getElevationForLngLatZoom(new maplibregl.LngLat(c.lng - h * Math.sin(b) / (111319.49 * Math.cos(rad(c.lat))), c.lat - h * Math.cos(b) / 111319.49), t.zoom);
+    lack = Math.max(lack, g + clear * (1 - f * 1.6) - (t.elevation + V * (1 - f)));
+  }
+  return lack;
+}
+map._elevateCameraIfInsideTerrain = () => ({});   // the library's own guard stops exactly on the surface
+map.transformCameraUpdate = t => {
+  if (!is3d || !map.terrain || t.pitch < 5) return {};
+  const lack = camLack(t, t.pitch); if (!(lack > 0)) return {};
+  if (byHand || fingers) return { elevation: t.elevation + lack };
+  let lo = 0, hi = t.pitch; if (camLack(t, 0) > 0) return { elevation: t.elevation + lack };
+  for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (camLack(t, m) > 0) hi = m; else lo = m; }
+  wantPitch = Math.max(wantPitch || 0, t.pitch);
+  return { pitch: lo };
+};
 map.on('moveend', fixGround);
 map.once('load', fixGround);
 
 let is3d = true;
 $('btn3d').onclick = () => {
-  is3d = !is3d;
+  is3d = !is3d; wantPitch = null;
   $('btn3d').textContent = is3d ? '3D' : '2D';
   $('btn3d').classList.toggle('on', is3d);
   map.easeTo(is3d ? { pitch: 60, duration: 700 } : { pitch: 0, bearing: 0, duration: 700 });
@@ -1286,7 +1309,7 @@ function onPos(p) {
 async function followTo(ll) {   // gentle pan instead of a full fly-to on every GPS update
   const e = is3d ? await groundAt(ll) : null;
   const turn = navOn && heading != null && (myPos.spd || 0) > 2 ? { bearing: heading } : {};   // heading-up while navigating, like Waze
-  map.easeTo(Object.assign({ center: ll, duration: simOn ? 1000 : 900, easing: t => t }, navOn ? { offset: navOffset() } : {}, turn, e != null ? { elevation: e } : {}));
+  map.easeTo(Object.assign({ center: ll, duration: simOn ? 1000 : 900, easing: t => t }, navOn ? { offset: navOffset() } : {}, turn, wantPitch != null ? { pitch: wantPitch } : {}, e != null ? { elevation: e } : {}));
 }
 function styleMe() {
   if (!meMarker) return;
@@ -1796,9 +1819,11 @@ async function buildGraph() {
       }
     });
     const liftEnds = [];
-    for (const [fid, f] of lifts) {   // OSM draws lifts bottom → top
-      const a = nodeAt(f.coords[0], 3), b = nodeAt(f.coords[f.coords.length - 1], 3);
-      const len = lineLen(f.coords), mid = f.coords.slice(1, -1); edge(a, b, { fid, kind: 'lift', len, mid });   // mid: lifts with a bend are followed along the cable
+    const tops = await Promise.all(lifts.map(([, f]) => Promise.all([elevAt(f.coords[0]), elevAt(f.coords[f.coords.length - 1])])));
+    for (const [i, [fid, f]] of lifts.entries()) {   // OSM draws lifts bottom → top; the few drawn the other way are turned round
+      const [ea, eb] = tops[i], cs = ea != null && eb != null && eb < ea - 10 ? f.coords.slice().reverse() : f.coords;
+      const a = nodeAt(cs[0], 3), b = nodeAt(cs[cs.length - 1], 3);
+      const len = lineLen(f.coords), mid = cs.slice(1, -1); edge(a, b, { fid, kind: 'lift', len, mid });   // mid: lifts with a bend are followed along the cable
       liftEnds.push(a, b);
       // closed cabins can usually be ridden down too (used only when no run leads there)
       if (/^(cable_car|gondola|mixed_lift|funicular)$/.test(f.ltype)) edge(b, a, { fid, kind: 'lift', len, down: 1, mid: mid.slice().reverse() });

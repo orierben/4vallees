@@ -23,7 +23,8 @@ Needs internet for the height checks. Needs Python with `playwright` and `pillow
 - **Data:** amount, age, colours, names, duplicates, shapes, nothing cut at the edge
 - **Official status:** every lift and run in the resort's list is found on the map
 - **Routes:** every place to every place; no jumps; follow the mapped line; no harder run without saying so; correct end; closed lifts never used
-- **Heights:** nobody is sent uphill; lifts go up
+- **Heights:** nobody is sent uphill; the planner takes every lift upwards, also when the map draws it the other way
 - **Reach:** every lift, run and mountain restaurant; a way back to a village from every lift
+- **View:** zoomed in on 3D, the camera stays above the ground
 - **Screen:** taps, search, emergency position, program errors
 - **Own details:** nothing left over from another resort

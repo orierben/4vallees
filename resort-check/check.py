@@ -6,7 +6,7 @@ RULE: every new feature or new kind of test in the app also gets a check here (s
 """
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 64      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 65      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -63,10 +63,10 @@ async def app_checks(cfg, L, site):
     chrome = next((p for p in ('/usr/bin/google-chrome', '/usr/bin/chromium') if os.path.exists(p)), None); errs = []
     async with async_playwright() as pw:
         b = await pw.chromium.launch(executable_path=chrome, args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
-        async def slope(r):   # an invented mountainside that rises to the south
-            import io; from PIL import Image; y = int(r.request.url.split('/')[-1].split('.')[0]); im = Image.new('RGB', (256, 256))
+        async def slope(r):   # an invented mountainside that has steep ridges and rises to the south
+            import io; from PIL import Image; z, _, y = [int(v) for v in r.request.url.split('.png')[0].split('/')[-3:]]; im = Image.new('RGB', (256, 256))
             for j in range(256):
-                for_h = 32768 + 1000 + ((y * 256 + j) % 60000) // 4 % 8000; im.paste((for_h >> 8, for_h & 255, 0), (0, j, 256, j + 1))
+                t = (y * 256 + j) * 2 ** (13 - z); for_h = int(32768 + 1000 + t % 60000 / 4 % 8000 + 1300 * abs(t % 260 / 130 - 1)); im.paste((for_h >> 8, for_h & 255, 0), (0, j, 256, j + 1))
             o = io.BytesIO(); im.save(o, 'PNG'); await r.fulfill(body=o.getvalue(), content_type='image/png', headers={'access-control-allow-origin': '*'})
         async def page(h=844, geo=None):
             c = await b.new_context(viewport={'width': 390, 'height': h}, has_touch=True, is_mobile=True, service_workers='block', **({'geolocation': geo, 'permissions': ['geolocation']} if geo else {}))
@@ -91,6 +91,15 @@ async def app_checks(cfg, L, site):
         lst('reach.restaurants', 'Mountain restaurants can be reached', o['restoNo'], int(n['restos']*L['resto_unreachable']), n['restos'], cfg)
         lst('reach.home', 'From every lift there is a way back to a village', o['stuck'] if not o['homeless'] else ['no village in the list of places'], 0, n['lifts'], cfg)
 
+        if o['elev']:
+            p = await page(700); V = await p.evaluate('''async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),out=[];m.painter.render=()=>{};let seen=0;
+              const clr=()=>{const t=m.transform,g=m.terrain.getElevationForLngLatZoom(t.getCameraLngLat(),t.zoom);if(g>0)seen++;return t.getCameraAltitude()-g};
+              for(const q of __chk.PLACES)for(const [z,pi,b] of [[16.5,70,0],[16,65,120],[16.5,60,240]]){m.jumpTo({center:[q[2],q[3]],zoom:z,pitch:pi,bearing:b});await W(1500);let min=1e9;
+                for(let i=0;i<50;i++){m.panBy([Math.sin(i/9)*12,-28],{duration:0},{originalEvent:{}});min=Math.min(min,clr());if(i%6==0)await W(60)}if(min<25)out.push(q[0]+': '+Math.round(min)+' m above the ground')}
+              return seen>100?out:null}'''); await p.context.close()
+            if V is None: rec('view.camera', 'Zoomed in, the view never dives into the mountain', None, 'the 3D terrain did not load')
+            else: lst('view.camera', 'Zoomed in, the view never dives into the mountain', V, 0, None, cfg)
+        else: rec('view.camera', 'Zoomed in, the view never dives into the mountain', None, 'same reason')
         if cfg.get('_only_routes'): await b.close(); srv.shutdown(); return
         p = await page()
         T = await p.evaluate("""(()=>{const o=[];for(const [id,f] of __DB.byId){const n=f.tags['piste:name']||f.tags.name;if(!n)continue;if(f.kind==='resto'&&f.ski)o.push(['resto',n,f.coords[0]]);

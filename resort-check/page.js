@@ -56,8 +56,8 @@ async sampleSeed => {
   let tried = 0; const closedInfo = { status: 'closed', name: 'x', hours: '' };
   for (const [fid, { a, b }] of [...used].slice(0, 25)) { stByFid.set(fid, closedInfo); const r = await plan({ ll: [b[2], b[3]] }, b[0], [a[2], a[3]]); tried++; if (r && r.steps.some(s => s.fid === fid)) bad.closed.push(`${nm(DB.byId.get(fid))}: still used ${a[0]} → ${b[0]}`); stByFid.clear(); }
   out.closedTried = tried;
-  // --- drawing direction against the heights (only where a run is long enough to tell)
-  out.dir = null; if (out.elev) { let n = 0, up = 0; const L = []; for (const [id, f] of lifts) { const [a, b] = await Promise.all([C.elevAt(f.coords[0]), C.elevAt(f.coords[f.coords.length - 1])]); n++; if (b < a - 10) { up++; L.push(`${tag(f)} [${id}] is drawn from top to bottom`); } } out.dir = { n, L }; }
+  // --- the planner takes every lift from the lower to the upper station, whichever way it is drawn on the map
+  out.dir = null; if (out.elev) { const L = new Set(); let n = 0; for (let k = 0; k < G.adj.length; k++) for (const e of G.adj[k]) if (e.kind === 'lift' && !e.down) { n++; const [a, b] = await Promise.all([C.elevAt(G.nodes[k]), C.elevAt(G.nodes[e.to])]); if (b < a - 10) L.add(`${tag(DB.byId.get(e.fid))} [${e.fid}] goes down ${Math.round(a - b)} m`); } out.dir = { n, L: [...L] }; }
   out.bad = bad;
   return out;
 }
