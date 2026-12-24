@@ -1,0 +1,20 @@
+name: Check a ski resort
+# Runs only when started by hand. Does not change the app or the site; the result is attached to the run.
+on:
+  workflow_dispatch:
+    inputs:
+      resort: { description: 'File name in resort-check/resorts, without .json', default: '4vallees' }
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { RESORT: '${{ inputs.resort }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install playwright pillow && python -m playwright install --with-deps chromium
+      - run: python resort-check/check.py "resort-check/resorts/$RESORT.json" --app .
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: resort-report, path: resort-check/reports }
