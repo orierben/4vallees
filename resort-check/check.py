@@ -6,7 +6,7 @@ RULE: every new feature or new kind of test in the app also gets a check here (s
 """
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 67      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 68      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -99,7 +99,10 @@ async def app_checks(cfg, L, site):
               return seen>100?out:null}'''); await p.context.close()
             if V is None: rec('view.camera', 'Zoomed in, the view never dives into the mountain', None, 'the 3D terrain did not load')
             else: lst('view.camera', 'Zoomed in, the view never dives into the mountain', V, 0, None, cfg)
-        else: rec('view.camera', 'Zoomed in, the view never dives into the mountain', None, 'same reason')
+            p = await page(700); V = await p.evaluate('''async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),out=[];m.painter.render=()=>{};await W(1500);const cam=()=>{const c=m.transform.getCameraLngLat();return [c.lng*77200,c.lat*111320,m.transform.getCameraAltitude()]};
+              for(const q of __chk.PLACES){m.flyTo({center:[q[2],q[3]],zoom:15,pitch:58,duration:1500,essential:true});await new Promise(r=>m.once('moveend',r));const a=cam();await W(1200);const b=cam(),d=Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);if(d>40)out.push(q[0]+': the view moves '+Math.round(d)+' m after landing')}return out}'''); await p.context.close()
+            lst('view.landing', 'Flying to a place ends without a jump', V, 0, None, cfg)
+        else: rec('view.landing', 'Flying to a place ends without a jump', None, 'same reason'); rec('view.camera', 'Zoomed in, the view never dives into the mountain', None, 'same reason')
         if cfg.get('_only_routes'): await b.close(); srv.shutdown(); return
         p = await page()
         T = await p.evaluate("""(()=>{const o=[];for(const [id,f] of __DB.byId){const n=f.tags['piste:name']||f.tags.name;if(!n)continue;if(f.kind==='resto'&&f.ski)o.push(['resto',n,f.coords[0]]);

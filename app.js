@@ -512,7 +512,13 @@ let fingers = 0;
 async function fixGround(ev) {
   if (!(ev && ev.originalEvent) && !(ev && ev.touches)) {   // the app moved the map itself: the target belongs in the middle
     const seq = ++groundSeq, c = map.getCenter(), e = is3d ? await groundAt([c.lng, c.lat]) : null;
-    if (seq === groundSeq && e != null && !map.isMoving() && !fingers && Math.abs(map.getCenterElevation() - e) > 15) map.setCenterElevation(e);
+    const e0 = map.getCenterElevation(), t1 = performance.now(); if (seq !== groundSeq || e == null || map.isMoving() || fingers || Math.abs(e0 - e) <= 15) return;
+    const rise = now => {   // normally already right (see 'flight'); a late height is reached gradually, never in a jump
+      if (seq !== groundSeq || fingers || map.isMoving()) return;
+      const k = Math.min(1, Math.max(0, (now - t1) / 600)); map.transform.setElevation(e0 + (e - e0) * k * k * (3 - 2 * k)); map.triggerRepaint();
+      if (k < 1) requestAnimationFrame(rise);
+    };
+    requestAnimationFrame(rise);
     return;
   }
   if (!is3d) return;
@@ -556,15 +562,30 @@ function camLack(t, pitch) {   // metres missing between the line of sight and t
   }
   return lack;
 }
+// Flying somewhere: the height of the view travels along with it. (The library keeps the height of the starting point until it lands, and then jumps.)
+let flight = null;
+for (const name of ['flyTo', 'easeTo']) {
+  const go = map[name].bind(map);
+  map[name] = (o, ev) => {
+    if (is3d && o && o.center && !(ev && ev.originalEvent)) {
+      const now = performance.now(), f = flight = { from: map.transform.elevation, to: o.elevation, t0: now, dur: Math.max(1, o.duration ?? 500), ease: o.easing || (k => k * k * (3 - 2 * k)) }, end = now + f.dur;
+      if (f.to == null) groundAt(maplibregl.LngLat.convert(o.center).toArray()).then(e => { if (e == null || flight !== f) return; const t = performance.now(); f.from = map.transform.elevation; f.to = e; f.t0 = t; f.dur = Math.max(1, end - t); });
+    } else if (o && o.center) flight = null;
+    return go(o, ev);
+  };
+}
+map.on('movestart', e => { if (e.originalEvent) flight = null; });
 map._elevateCameraIfInsideTerrain = () => ({});   // the library's own guard stops exactly on the surface
 map.transformCameraUpdate = t => {
-  if (!is3d || !map.terrain || t.pitch < 5) return {};
-  const lack = camLack(t, t.pitch); if (!(lack > 0)) return {};
+  if (!is3d || !map.terrain) return {};
+  const out = {}; if (flight && flight.to != null && !byHand && !fingers) { out.elevation = flight.from + (flight.to - flight.from) * flight.ease(Math.min(1, (performance.now() - flight.t0) / flight.dur)); t.setElevation(out.elevation); }
+  if (t.pitch < 5) return out;
+  const lack = camLack(t, t.pitch); if (!(lack > 0)) return out;
   if (byHand || fingers) return { elevation: t.elevation + lack };
   let lo = 0, hi = t.pitch; if (camLack(t, 0) > 0) return { elevation: t.elevation + lack };
   for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (camLack(t, m) > 0) hi = m; else lo = m; }
   wantPitch = Math.max(wantPitch || 0, t.pitch);
-  return { pitch: lo };
+  out.pitch = lo; return out;
 };
 map.on('moveend', fixGround);
 map.once('load', fixGround);
@@ -582,10 +603,7 @@ map.on('rotate', syncCompass); syncCompass();
 $('compass').onclick = () => map.easeTo({ bearing: 0, duration: 500 });
 
 async function flyTo(ll, z = 15) {
-  const e = is3d ? await Promise.race([groundAt(ll), new Promise(r => setTimeout(() => r(null), 600))]) : null;
-  const o = { center: ll, zoom: z, pitch: is3d ? 58 : 0, duration: 1800, essential: true };
-  if (e != null) o.elevation = e;
-  map.flyTo(o);
+  map.flyTo({ center: ll, zoom: z, pitch: is3d ? 58 : 0, duration: 1800, essential: true });
 }
 
 // map icons
@@ -906,8 +924,7 @@ async function fitView(b, maxZ = 14.6) {
   const ox = sx * Math.cos(br) - sy * Math.sin(br), oy = sx * Math.sin(br) + sy * Math.cos(br);
   const cx = wx + ox, cy = wy + oy;
   const center = [cx / W * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * cy / W))) / rad_];
-  const e = is3d ? await Promise.race([groundAt(center), new Promise(r => setTimeout(() => r(null), 600))]) : null;
-  const o = { center, zoom: z, pitch: is3d ? 50 : 0, duration: 1400, essential: true }; if (e != null) o.elevation = e;
+  const o = { center, zoom: z, pitch: is3d ? 50 : 0, duration: 1400, essential: true };
   map.easeTo(o);
 }
 function closeSheet() { sheet.classList.remove('open'); sheetTag = ''; for (const b of $('dock').children) b.classList.remove('on'); clearHighlight(); }
