@@ -27,5 +27,6 @@ Needs internet for the height checks. Needs Python with `playwright` and `pillow
 - **Reach:** every lift, run and mountain restaurant; a way back to a village from every lift
 - **View:** zoomed in on 3D, the camera stays above the ground; flying to a place ends without a jump
 - **Smooth:** moving the map never waits for the graphics chip
-- **Screen:** the first-time tour; taps, search, emergency position, program errors; speed and distance are measured only after Start and on the mountain, not in the car
+- **Screen:** the first-time tour; bars never cover each other; taps, search, emergency position, program errors; speed and distance are measured only after Start and on the mountain, not in the car
+- **Hebrew:** all screens and spoken directions: no sentence left in English, nothing beyond the edge of the screen, minus signs on the right side
 - **Own details:** nothing left over from another resort

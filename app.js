@@ -131,6 +131,836 @@ function ago(t) {
 }
 function elev(ll) { try { const e = map.queryTerrainElevation(ll); return e == null ? null : e / EXAG; } catch { return null; } }
 const nearestVillage = ll => { let best = PLACES[0], bd = Infinity; for (const p of PLACES) { const d = dist(ll, [p[2], p[3]]); if (d < bd) { bd = d; best = p; } } return best[5]; };
+// ---------- language ----------
+// The app is written in English; in Hebrew every text on the screen is replaced from this list as it appears (before it is painted).
+// Names of runs, lifts and restaurants stay as they are on the signs. "§" = any text (translated too if it is known), "#" = a number.
+const LANG = store.get('lang', location.hostname === 'localhost' ? 'en' : 'he'), HEB = LANG === 'he', LOC = HEB ? 'he-IL' : 'en-GB';
+const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקים",
+"Toggle 3D":"מעבר בין תלת־ממד למפה שטוחה",
+"Map style":"סגנון המפה",
+"Reset north":"צפון למעלה",
+"Main":"תפריט ראשי",
+"Speed – open My day":"מהירות – פתיחת היום שלי",
+"Route steps":"שלבי המסלול",
+"Dismiss":"סגירה",
+"Simulation speed":"מהירות ההדמיה",
+"Voice on or off":"הפעלה או כיבוי של הקול",
+"Close":"סגירה",
+"My location":"המיקום שלי",
+"km/h · top":"קמ״ש · שיא",
+"waiting for the slopes":"מחכה למסלולים",
+"Who’s coming":"מי מגיע",
+"Route":"מסלול",
+"Back online – your alert was sent to your group":"הקליטה חזרה – ההתראה נשלחה לקבוצה",
+"Back online – your invite was sent":"הקליטה חזרה – ההזמנה נשלחה",
+"The admin declined your request":"מנהל הקבוצה דחה את הבקשה",
+"You’re in! 🎉 You’re now on the map":"אתם בפנים! 🎉 עכשיו רואים אתכם על המפה",
+"§ wants to join · tap Friends":"$1 רוצה להצטרף · לחצו על חברים",
+"No internet connection right now. Try again in a moment.":"אין כרגע חיבור לאינטרנט. נסו שוב עוד רגע.",
+"§ § approved ✓":"$1 $2 בקבוצה ✓",
+"§ was removed and the group key was replaced":"$1 כבר לא בקבוצה, ומפתח ההצפנה הוחלף",
+"Admin access restored ✓":"הרשאת המנהל שוחזרה ✓",
+"Looking for your group…":"מחפש את הקבוצה…",
+"No name":"בלי שם",
+"Top station":"תחנה עליונה",
+"Resort":"אתר סקי",
+"Village":"כפר",
+"Village · Tracouet gondola":"כפר · הגונדולה לטרקואה",
+"Base · Super-Nendaz":"בסיס · סופר־ננדז",
+"Village · gondola":"כפר · גונדולה",
+"Cable car hub":"צומת רכבלים",
+"Summit station":"תחנת הפסגה",
+"Cable car top station":"תחנה עליונה של הרכבל",
+"Village · Médran station":"כפר · תחנת מדראן",
+"Beginner":"מתחילים",
+"Green":"ירוק",
+"Easy":"קל",
+"Blue":"כחול",
+"Intermediate":"בינוני",
+"Red":"אדום",
+"Difficult":"קשה",
+"Black":"שחור",
+"Expert":"מומחים",
+"Ski route (itinéraire)":"מסלול לא מוחלק (itinéraire)",
+"Yellow":"צהוב",
+"Extreme route":"מסלול אקסטרים",
+"Not rated":"ללא דירוג",
+"Grey":"אפור",
+"Cable car":"רכבל",
+"Gondola":"גונדולה",
+"Chair + gondola mix":"כיסאות וגונדולות יחד",
+"Chairlift":"רכבל כיסאות",
+"Drag lift":"מעלית גרירה",
+"T-bar":"מעלית T",
+"J-bar":"מעלית J",
+"Button lift":"מעלית צלחת",
+"Rope tow":"חבל גרירה",
+"Magic carpet":"מסוע שלג",
+"Funicular":"פוניקולר",
+"Zip line":"אומגה",
+"One or two large cabins shuttle back and forth. You stand inside holding your skis or board; there is a timetable or a short wait for the next cabin.":"קרון גדול אחד או שניים נוסעים הלוך ושוב. עומדים בפנים ומחזיקים את המגלשיים או הסנובורד. יש לוח זמנים או המתנה קצרה לקרון הבא.",
+"Many small closed cabins (usually 4–10 people) that run continuously. Take your skis or board off, put them in the rack and sit down. Warm and comfortable in bad weather.":"הרבה קרונות קטנים וסגורים (בדרך כלל ל־4 עד 10 אנשים) שנוסעים ברצף. מורידים את המגלשיים או הסנובורד, שמים אותם במתקן ומתיישבים. חם ונוח במזג אוויר גרוע.",
+"Chairs and gondola cabins on the same cable – choose a chair (skis on) or a closed cabin.":"כיסאות וקרונות סגורים על אותו כבל. בוחרים כיסא (עם המגלשיים על הרגליים) או קרון סגור.",
+"Open chairs for 2–8 people. Ride with your skis or board on (snowboard: back foot out). Lower the safety bar and raise it before the top.":"כיסאות פתוחים ל־2 עד 8 אנשים. עולים עם המגלשיים או הסנובורד על הרגליים (בסנובורד הרגל האחורית בחוץ). מורידים את מוט הבטיחות, ומרימים אותו לפני הירידה למעלה.",
+"Pulls you up on the snow – you stay on your skis or board the whole way. Snowboard: back foot out.":"מושכת אתכם במעלה השלג. נשארים על המגלשיים או הסנובורד כל הדרך. בסנובורד הרגל האחורית בחוץ.",
+"A T-shaped bar for two people behind your thighs. Don’t sit on it!":"מוט בצורת T לשני אנשים, מאחורי הירכיים. לא מתיישבים עליו!",
+"A one-person bar that pulls you from behind the thighs.":"מוט לאדם אחד שמושך מאחורי הירכיים.",
+"A small disc between your legs pulls you up. Don’t sit on it.":"צלחת קטנה בין הרגליים מושכת אתכם למעלה. לא מתיישבים עליה.",
+"A low rope for beginner and kids’ areas – hold on and get pulled.":"חבל נמוך לאזורי מתחילים וילדים. מחזיקים ונמשכים.",
+"A conveyor belt on the snow for beginners and kids. Stand on it with your gear.":"מסוע על השלג למתחילים ולילדים. עומדים עליו עם הציוד.",
+"A train on a steep track.":"רכבת על מסילה תלולה.",
+"An attraction, not a ski lift.":"אטרקציה, לא מעלית סקי.",
+"Ski run":"מסלול סקי",
+"Cross-country trail":"מסלול סקי למרחקים",
+"Ski-touring route":"מסלול סקי טיולים",
+"Sledge run":"מסלול מזחלות",
+"Winter walking path":"שביל הליכה בחורף",
+"Snow park":"סנופארק",
+"Snow playground":"מגרש משחקים בשלג",
+"Sleigh route":"מסלול מזחלת סוסים",
+"Connection":"מעבר מקשר",
+"Fat-bike trail":"מסלול אופני שלג",
+"Groomed":"מוחלק",
+"Groomed (skating)":"מוחלק (סקייטינג)",
+"Moguls":"מוגולים",
+"Not groomed":"לא מוחלק",
+"Lightly groomed":"מוחלק חלקית",
+"Restaurant":"מסעדה",
+"Café":"בית קפה",
+"Bar":"בר",
+"Pub":"פאב",
+"Snack bar":"מזנון",
+"Local (Valais)":"מקומי (ואלה)",
+"Swiss":"שווייצרי",
+"French":"צרפתי",
+"Italian":"איטלקי",
+"Pizza":"פיצה",
+"Burgers":"המבורגרים",
+"International":"בינלאומי",
+"Fondue":"פונדו",
+"Raclette":"רקלט",
+"Cheese":"גבינות",
+"Local":"מקומי",
+"Steakhouse":"בשרים",
+"Grill":"גריל",
+"Sandwiches":"כריכים",
+"Coffee":"קפה",
+"Crêpes":"קרפים",
+"Asian":"אסייתי",
+"Thai":"תאילנדי",
+"Japanese":"יפני",
+"Sushi":"סושי",
+"Chinese":"סיני",
+"Indian":"הודי",
+"Mexican":"מקסיקני",
+"Kebab":"קבב",
+"Vegetarian":"צמחוני",
+"Fish":"דגים",
+"Seafood":"פירות ים",
+"Ice cream":"גלידה",
+"Bakery":"מאפייה",
+"This browser can’t draw the 3D map. Try Safari or Chrome, and update it if you can.":"הדפדפן הזה לא מצליח להציג את המפה. נסו בספארי או בכרום, ועדכנו אותו אם אפשר.",
+"just now":"עכשיו",
+"# min ago":"לפני $1 דק׳",
+"# h ago":"לפני $1 שע׳",
+"Loading runs, lifts and restaurants…":"טוען מסלולים, מעליות ומסעדות…",
+"Refreshing data from OpenStreetMap…":"מרענן נתונים מ־OpenStreetMap…",
+"Data updated ✓":"הנתונים עודכנו ✓",
+"Can’t reach the data servers right now – showing saved data.":"אין כרגע גישה לשרתי הנתונים – מוצגים הנתונים השמורים.",
+"Couldn’t load run data. Showing a simpler run layer for now – try again from Map.":"לא הצלחתי לטעון את המסלולים. בינתיים מוצגת שכבה פשוטה יותר – נסו שוב דרך תפריט המפה.",
+"Take me here":"קחו אותי לכאן",
+"Take me there":"קחו אותי לשם",
+"👋 Let’s meet":"👋 בואו ניפגש",
+"Let’s meet":"בואו ניפגש",
+"Show on map":"הצגה במפה",
+"Elevation profile":"פרופיל גבהים",
+"Run":"מסלול",
+"Runs":"מסלולים",
+"Lift":"מעלית",
+"Lifts":"מעליות",
+"Areas":"אזורים",
+"Restaurants":"מסעדות",
+"No. §":"מס׳ $1",
+"Floodlit":"מואר בלילה",
+"Yellow ski route (itinéraire):":"מסלול צהוב (itinéraire):",
+"not groomed. Check the resort’s piste map and today’s conditions before skiing it.":"לא מוחלק. לפני שיורדים בו, בדקו את מפת האתר ואת התנאים היום.",
+"Length":"אורך",
+"Measuring the slope…":"מודד את השיפוע…",
+"Measuring…":"מודד…",
+"# connected sections":"$1 קטעים מחוברים",
+"one section":"קטע אחד",
+"along the slope":"לאורך המדרון",
+"Vertical":"הפרש גובה",
+"Avg. slope":"שיפוע ממוצע",
+"Avg. gradient":"שיפוע ממוצע",
+"Steepest":"הכי תלול",
+"Length is measured along the run’s centre line; slopes come from an elevation model and are smoothed, so a short steep pitch can be steeper than shown.":"האורך נמדד לאורך אמצע המסלול. השיפועים מחושבים ממודל גבהים ומוחלקים, כך שקטע קצר ותלול יכול להיות תלול יותר ממה שמוצג.",
+"on the map":"על המפה",
+"Elevation data unavailable right now (no connection?).":"נתוני הגובה לא זמינים כרגע (אין קליטה?).",
+"Bubble":"כיסוי מגן",
+"Heated seats":"מושבים מחוממים",
+"Lift no.":"מס׳ מעלית",
+"Lift no. §":"מעלית מס׳ $1",
+"Rise":"עלייה",
+"Seats":"מושבים",
+"Capacity":"תפוקה",
+"★ Known mountain restaurant":"★ מסעדת הרים מוכרת",
+"In the village":"בכפר",
+"Cuisine":"מטבח",
+"Hours":"שעות פתיחה",
+"(OpenStreetMap)":"(OpenStreetMap)",
+"Phone":"טלפון",
+"Website":"אתר",
+"Terrace":"מרפסת",
+"Yes":"יש",
+"Altitude":"גובה",
+"From you":"ממך",
+"straight line":"בקו ישר",
+"Lift station":"תחנת מעלית",
+"Explore":"חיפוש",
+"Run, lift or restaurant…":"מסלול, מעלית או מסעדה…",
+"The whole 4 Vallées":"כל 4 העמקים",
+"Overview":"מבט כללי",
+"Nothing found.":"לא נמצא כלום.",
+"Still loading the data…":"הנתונים עדיין נטענים…",
+"Jump to an area":"מעבר לאזור",
+"Guide":"מדריך",
+"Two fingers up/down to tilt, twist to rotate, pinch to zoom. Tap any run, lift or restaurant for details.":"שתי אצבעות למעלה או למטה מטות את המפה, סיבוב שלהן מסובב אותה, וצביטה עושה זום. לחצו על מסלול, מעלית או מסעדה כדי לראות פרטים.",
+"Drag to move, scroll to zoom, hold the right mouse button and drag to turn and tilt. Click any run, lift or restaurant for details.":"גוררים כדי לזוז, גוללים כדי לעשות זום, וגוררים עם הכפתור הימני כדי לסובב ולהטות. לחצו על מסלול, מעלית או מסעדה כדי לראות פרטים.",
+"👋 Show me around":"👋 סיור באפליקציה",
+"A short tour of all the buttons":"הסבר קצר על כל הכפתורים",
+"Run colours in Switzerland":"צבעי המסלולים בשווייץ",
+"Swiss runs are blue, red and black – blue is the easiest. Yellow routes are not groomed.":"בשווייץ המסלולים הם כחולים, אדומים ושחורים. כחול הוא הקל ביותר. מסלולים צהובים לא מוחלקים.",
+"Lift types":"סוגי מעליות",
+"On the map":"על המפה",
+"Restaurant, café or bar on the mountain – tap for details":"מסעדה, בית קפה או בר על ההר – לחצו לפרטים",
+"Well-known mountain restaurant":"מסעדת הרים מוכרת",
+"You":"אתם",
+"A friend – tap to see where they are and when they were last seen":"חבר – לחצו כדי לראות איפה הוא ומתי נראה לאחרונה",
+"Gestures":"תנועות",
+"Data: © OpenStreetMap contributors. Runs and lifts can be incomplete or out of date – the official resort map and on-site signs always come first.":"נתונים: © התורמים ל־OpenStreetMap. ייתכנו מסלולים ומעליות חסרים או לא מעודכנים. המפה הרשמית של האתר והשלטים בשטח תמיד קובעים.",
+"Colours, lifts and symbols":"צבעים, מעליות וסימנים",
+"Winter":"חורף",
+"Satellite":"לוויין",
+"Topo":"טופוגרפית",
+"Map":"מפה",
+"Mountain restaurants":"מסעדות על ההר",
+"Village restaurants too":"גם מסעדות בכפרים",
+"Blue runs only":"רק מסלולים כחולים",
+"Fades red and black runs":"מחליש את האדומים והשחורים",
+"Touring, cross-country & sledging":"סקי טיולים, סקי למרחקים ומזחלות",
+"Runs, lifts and restaurants: OpenStreetMap, updated §. Saved on the phone, so they show even without signal.":"מסלולים, מעליות ומסעדות: OpenStreetMap, עודכן $1. שמורים בטלפון ומופיעים גם בלי קליטה.",
+"Style and layers":"סגנון ושכבות",
+"Not ready yet – close and reopen the app, then try again.":"עוד לא מוכן – סגרו ופתחו את האפליקציה ונסו שוב.",
+"Saving map… #% (# MB)":"שומר את המפה… $1% ($2 MB)",
+"Saving map… #%":"שומר את המפה… $1%",
+"Saving map…":"שומר את המפה…",
+"Some parts failed – try again":"חלק מהמפה לא נשמר – נסו שוב",
+"Map saved ✓":"המפה נשמרה ✓",
+"Saved # of # parts. Try again on Wi-Fi.":"נשמרו $1 מתוך $2 חלקים. נסו שוב ב־Wi-Fi.",
+"The whole 4 Vallées map is saved on this phone ✓":"המפה של כל 4 העמקים שמורה בטלפון ✓",
+"Location is blocked. Allow location access for this site in your phone settings.":"הגישה למיקום חסומה. אפשרו אותה לאתר הזה בהגדרות הטלפון.",
+"Waiting for GPS…":"מחכה ל־GPS…",
+"Nothing is measured until you press Start. Start again as often as you like – the day adds up.":"שום דבר לא נמדד עד שלוחצים על התחלה. אפשר לעצור ולהתחיל כמה פעמים שרוצים – הכול מצטבר ליום אחד.",
+"Measuring since §.":"מודד מאז $1.",
+"Measuring since § · counts as soon as you’re riding on the mountain.":"מודד מאז $1 · הספירה תתחיל כשתגלשו על ההר.",
+"▶ Start":"▶ התחלה",
+"■ Stop":"■ עצירה",
+"Start":"התחלה",
+"# km/h top":"שיא $1 קמ״ש",
+"§ m down":"$1 מ׳ ירידה",
+"My day":"היום שלי",
+"Top speed":"מהירות שיא",
+"Vertical down":"סך הירידה",
+"Distance":"מרחק",
+"Highest point":"הנקודה הגבוהה",
+"Altitude now":"הגובה עכשיו",
+"Measured only on the mountain and while the app is open on screen; resets every day. Friends in your group can see your stats, but not your route.":"נמדד רק על ההר וכשהאפליקציה פתוחה על המסך, ומתאפס כל יום. חברים בקבוצה רואים את הנתונים שלכם, אבל לא את הדרך שעשיתם.",
+"Today":"היום",
+"You’re § from the 4 Vallées":"אתם במרחק $1 מ־4 העמקים",
+"Me":"אני",
+"Finding you…":"מאתר אתכם…",
+"Friends":"חברים",
+"Pending":"ממתין",
+"# friends":"$1 חברים",
+"1 friend":"חבר אחד",
+"This phone doesn’t allow keeping the screen on from the browser.":"הטלפון הזה לא מאפשר לדפדפן להשאיר את המסך דלוק.",
+"§ from you":"$1 ממך",
+"Speed":"מהירות",
+"Status":"סטטוס",
+"Rides":"גולש ב",
+"Last seen":"נראה לאחרונה",
+"Near":"קרוב ל",
+"Near §":"ליד $1",
+"near §":"ליד $1",
+"Friend":"חבר",
+"Request declined":"הבקשה נדחתה",
+"Waiting for approval":"מחכה לאישור",
+"The group admin didn’t approve your request. If that’s a mistake, ask them for a new invite link.":"מנהל הקבוצה לא אישר את הבקשה. אם זו טעות, בקשו ממנו קישור הזמנה חדש.",
+"Leave":"יציאה",
+"Your verification code.":"קוד האימות שלכם.",
+"Send it to the group admin (e.g. on WhatsApp) so they can check it’s really you before approving.":"שלחו אותו למנהל הקבוצה (למשל בוואטסאפ), כדי שיוודא שזה באמת אתם לפני שיאשר.",
+"As soon as you’re approved you’ll appear on the map and see everyone. You can close this and keep using the map meanwhile.":"ברגע שתאושרו תופיעו על המפה ותראו את כולם. בינתיים אפשר לסגור ולהמשיך להשתמש במפה.",
+"Edit name & emoji":"עריכת שם ואימוג׳י",
+"Cancel request":"ביטול הבקשה",
+"Waiting for approval (#)":"מחכים לאישור ($1)",
+"Code:":"קוד:",
+"Approve":"אישור",
+"Decline":"דחייה",
+"Before approving, ask your friend for the code shown on their phone and check it matches. A different code means someone else is using the link.":"לפני שמאשרים, בקשו מהחבר את הקוד שמופיע אצלו ובדקו שהוא זהה. קוד אחר אומר שמישהו אחר משתמש בקישור.",
+"My group":"הקבוצה שלי",
+"Save your admin backup code.":"שמרו את קוד הגיבוי של המנהל.",
+"The admin key lives only on this device – without it you can’t approve new friends if the phone is lost.":"מפתח המנהל נמצא רק בטלפון הזה. אם הטלפון יאבד, בלי הקוד לא תוכלו לאשר חברים חדשים.",
+"Show backup code":"הצגת קוד הגיבוי",
+"Our 4 Vallées ski map 🏔️ Open the link, pick a nickname and emoji, and I’ll approve you:":"מפת הסקי שלנו ל־4 העמקים 🏔️ פתחו את הקישור, בחרו כינוי ואימוג׳י, ואני אאשר אתכם:",
+"Our 4 Vallées ski map 🏔️ Open it, pick a nickname and emoji, and I’ll approve you:":"מפת הסקי שלנו ל־4 העמקים 🏔️ פתחו אותה, בחרו כינוי ואימוג׳י, ואני אאשר אתכם:",
+"4 Vallées – our ski map":"4 Vallées – מפת הסקי שלנו",
+"Invite friends":"הזמנת חברים",
+"Send the link. Whoever opens it sends you a request – only after you approve can they see anyone or appear on the map.":"שלחו את הקישור. מי שפותח אותו שולח לכם בקשה, ורק אחרי שתאשרו הוא יראה את האחרים ויופיע על המפה.",
+"Share invite link":"שיתוף קישור הזמנה",
+"WhatsApp":"וואטסאפ",
+"Admin backup code":"קוד גיבוי של המנהל",
+"Close group":"סגירת הקבוצה",
+"Leave group":"יציאה מהקבוצה",
+"Share my location":"שיתוף המיקום שלי",
+"Only approved friends see it · encrypted":"רק חברים שאושרו רואים אותו · מוצפן",
+"Keep screen on":"השארת המסך דלוק",
+"Updates continuously, uses more battery":"מתעדכן ברציפות, צורך יותר סוללה",
+"Good to know:":"כדאי לדעת:",
+"your location updates while the app is open on screen. When the phone is locked, friends see your last position and when it was updated.":"המיקום מתעדכן כשהאפליקציה פתוחה על המסך. כשהטלפון נעול, החברים רואים את המיקום האחרון ומתי עודכן.",
+"You’re the admin":"אתם מנהלי הקבוצה",
+"Group":"קבוצה",
+"Sharing your location ✓":"המיקום שלכם משותף ✓",
+"Location sharing stopped":"שיתוף המיקום הופסק",
+"Link copied ✓":"הקישור הועתק ✓",
+"🏆 Today’s leaderboard":"🏆 טבלת היום",
+"No skiing yet today":"עוד לא גלש היום",
+"Sure? Nobody can approve after this":"בטוח? אחרי זה אף אחד לא יוכל לאשר",
+"Tap again to confirm":"לחצו שוב לאישור",
+"Remove §":"הסרת $1",
+"Remove":"הסרה",
+"Approved · hasn’t shared a location yet":"בקבוצה · עוד לא שיתף מיקום",
+"No approved friends yet – send them the invite link below.":"אין עדיין חברים בקבוצה – שלחו להם את קישור ההזמנה למטה.",
+"Nobody on the map yet.":"אף אחד עוד לא על המפה.",
+"Sure?":"בטוח?",
+"With this code you can restore admin access to the group on any phone. Keep it somewhere safe – for example in your notes or a message to yourself.":"עם הקוד הזה אפשר לשחזר את ניהול הקבוצה בכל טלפון. שמרו אותו במקום בטוח, למשל בפתקים או בהודעה לעצמכם.",
+"Don’t send it to anyone.":"אל תשלחו אותו לאף אחד.",
+"Whoever has this code can approve and remove friends.":"מי שמחזיק בקוד יכול לאשר ולהסיר חברים.",
+"Copy code":"העתקת הקוד",
+"I’ve saved it":"שמרתי",
+"Keep it private":"לשמור בסוד",
+"Code copied ✓":"הקוד הועתק ✓",
+"Select and copy the code":"סמנו והעתיקו את הקוד",
+"On iPhone:":"באייפון:",
+"first add the app to your Home Screen (Share button in Safari → “Add to Home Screen”), open it from there, and only then join. Otherwise the Home Screen app won’t remember your group. Got a link? Copy it and paste it inside the app.":"קודם הוסיפו את האפליקציה למסך הבית (כפתור השיתוף בספארי ← ״הוספה למסך הבית״), פתחו אותה משם, ורק אז הצטרפו. אחרת האפליקציה במסך הבית לא תזכור את הקבוצה. קיבלתם קישור? העתיקו והדביקו אותו בתוך האפליקציה.",
+"My profile":"הפרופיל שלי",
+"Join the group":"הצטרפות לקבוצה",
+"Friends on the map":"חברים על המפה",
+"Pick a nickname and an emoji. After you send the request, the group admin needs to approve you.":"בחרו כינוי ואימוג׳י. אחרי שליחת הבקשה, מנהל הקבוצה צריך לאשר אתכם.",
+"Paste the link here":"הדביקו כאן את הקישור",
+"I got an invite link from a friend":"קיבלתי קישור הזמנה מחבר",
+"Continue":"המשך",
+"Or start a new group (you’ll be the admin)":"או פתחו קבוצה חדשה (אתם תנהלו אותה)",
+"Emoji §":"אימוג׳י $1",
+"Colour §":"צבע $1",
+"Save":"שמירה",
+"Send request":"שליחת בקשה",
+"Create group":"יצירת קבוצה",
+"I have an admin backup code":"יש לי קוד גיבוי של מנהל",
+"Restore admin":"שחזור הניהול",
+"e.g. Ori":"למשל אורי",
+"Nickname":"כינוי",
+"I ride":"אני גולש/ת ב",
+"Your emoji on the map":"האימוג׳י שלכם על המפה",
+"Your colour":"הצבע שלכם",
+"Nickname, emoji and location are end-to-end encrypted. Only friends the admin approved can see them.":"הכינוי, האימוג׳י והמיקום מוצפנים מקצה לקצה. רק חברים שהמנהל אישר יכולים לראות אותם.",
+"You’ve been invited":"הוזמנתם",
+"Pick a nickname first":"קודם בחרו כינוי",
+"Something went wrong – please try again.":"משהו השתבש – נסו שוב.",
+"That link doesn’t look right – copy the whole link from the message.":"הקישור לא נראה תקין – העתיקו את כולו מההודעה.",
+"That code isn’t valid":"הקוד לא תקין",
+"Invite to another group":"הזמנה לקבוצה אחרת",
+"You opened an invite to a different group. Switching will take you out of your current group.":"פתחתם הזמנה לקבוצה אחרת. מעבר אליה יוציא אתכם מהקבוצה הנוכחית.",
+"Switch group":"מעבר לקבוצה",
+"Stay":"להישאר",
+"Loading map…":"טוען את המפה…",
+"Step # of #":"שלב $1 מתוך $2",
+"who you are":"מי אתם",
+"Welcome to the 4 Vallées":"ברוכים הבאים ל־4 העמקים",
+"Every run, lift and mountain restaurant in 2D and 3D, your friends live on the map, and turn-by-turn directions.":"כל המסלולים, המעליות והמסעדות בדו־ממד ובתלת־ממד, החברים בזמן אמת על המפה, וניווט צעד אחר צעד.",
+"Your nickname":"הכינוי שלכם",
+"Next":"הבא",
+"Skip":"דילוג",
+"How do you ride?":"על מה גולשים?",
+"routes are planned for you":"המסלולים מותאמים לכם",
+"See yourself on the map":"לראות את עצמכם על המפה",
+"Your phone will ask for your location. It’s used for your spot on the map, directions and SOS. Friends see it only if you join a group and turn sharing on.":"הטלפון יבקש גישה למיקום. הוא משמש להצגת המקום שלכם על המפה, לניווט ול־SOS. חברים רואים אותו רק אם תצטרפו לקבוצה ותפעילו שיתוף.",
+"Turn on location":"הפעלת מיקום",
+"Not now":"לא עכשיו",
+"your position":"המיקום שלכם",
+"Ready for the slopes":"מוכנים למסלולים",
+"Map saved ✓ – save again":"המפה שמורה ✓ – שמירה מחדש",
+"Save the map now":"שמירת המפה עכשיו",
+"There’s often no signal up on the mountain. Save the map on this phone once, on Wi-Fi (about 80 MB) – the map, your position and directions then work without internet.":"על ההר לפעמים אין קליטה. שמרו את המפה בטלפון פעם אחת, ב־Wi-Fi (כ־80 מגה), ואז המפה, המיקום והניווט יעבדו גם בלי אינטרנט.",
+"Set up friends":"הוספת חברים",
+"Start exploring":"יאללה, מתחילים",
+"before you go":"לפני שיוצאים",
+"Meeting point":"נקודת מפגש",
+"§ set a meet-up: § at §":"$1 קבע מפגש: $2 בשעה $3",
+"Join a group first":"קודם הצטרפו לקבוצה",
+"Finding your exact position – the alert goes out as soon as it’s found. If someone is hurt, call 144 now.":"מאתר את המיקום המדויק – ההתראה תישלח ברגע שיימצא. אם מישהו נפגע, חייגו 144 עכשיו.",
+"Alert sent to your group with your location":"ההתראה נשלחה לקבוצה עם המיקום שלכם",
+"No signal – your group will get the alert as soon as there is. If someone is hurt, call 144 now.":"אין קליטה – הקבוצה תקבל את ההתראה ברגע שתהיה. אם מישהו נפגע, חייגו 144 עכשיו.",
+"Alert cancelled":"ההתראה בוטלה",
+"Waiting for signal to alert your group":"מחכה לקליטה כדי להתריע לקבוצה",
+"Your group has been alerted":"הקבוצה קיבלה התראה",
+"Since § · they see where you are":"מאז $1 · הם רואים איפה אתם",
+"Cancel alert":"ביטול ההתראה",
+"Alert my group":"התראה לקבוצה שלי",
+"Sends your location to all your friends in the app":"שולח את המיקום שלכם לכל החברים באפליקציה",
+"§ needs help.":"$1 צריך עזרה.",
+"§ needs help":"$1 צריך עזרה",
+"§ sent an emergency alert at §.":"$1 שלח התראת חירום בשעה $2.",
+"If they may be hurt, call 144 and give their position below.":"אם ייתכן שהוא נפגע, חייגו 144 ומסרו את המיקום שלמטה.",
+"Their position":"המיקום שלו",
+"GPS ± # m":"GPS ± $1 מ׳",
+"measured at §":"נמדד בשעה $1",
+"Copy":"העתקה",
+"Take me to §":"קחו אותי אל $1",
+"Call 144":"חיוג 144",
+"Call §":"חיוג $1",
+"Emergency alert":"התראת חירום",
+"Position copied":"המיקום הועתק",
+"Meet at § · §":"מפגש: $1 · $2",
+"Meet at §":"מפגש: $1",
+"Join a group to set a meet-up":"הצטרפו לקבוצה כדי לקבוע מפגש",
+"Nobody else in the group yet.":"אין עדיין אף אחד אחר בקבוצה.",
+"Everyone":"כולם",
+"The whole group is invited.":"כל הקבוצה מוזמנת.",
+"The friends you invite see the meeting point on their map, with the way there and when they’ll arrive.":"החברים שתזמינו יראו את נקודת המפגש על המפה, איך להגיע ומתי יגיעו.",
+"Where":"איפה",
+"When":"מתי",
+"Who":"מי",
+"Send invite":"שליחת הזמנה",
+"Only this friend sees it.":"רק החבר הזה רואה את זה.",
+"Only these # friends see it.":"רק $1 החברים האלה רואים את זה.",
+"One of the friends you picked needs to open the app once (or ask the admin to) before you can invite them privately.":"אחד החברים שבחרתם צריך לפתוח את האפליקציה פעם אחת (או שהמנהל יפתח) לפני שאפשר להזמין אותו בפרטי.",
+"Invite sent: § at §":"ההזמנה נשלחה: $1 בשעה $2",
+"Invite sent to # friend: § at §":"ההזמנה נשלחה לחבר אחד: $2 בשעה $3",
+"Invite sent to # friends: § at §":"ההזמנה נשלחה ל־$1 חברים: $2 בשעה $3",
+"No connection – friends will get it when you’re back online":"אין חיבור – החברים יקבלו את זה כשהקליטה תחזור",
+"whole group":"כל הקבוצה",
+"# people":"$1 אנשים",
+"Cancel meet-up":"ביטול המפגש",
+"Set by you":"נקבע על ידיכם",
+"Set by §":"נקבע על ידי $1",
+"Show":"הצגה",
+"Who gets there when":"מתי כל אחד מגיע",
+"Working out the routes…":"מחשב את הדרכים…",
+"Times are estimates from the runs and lifts on the way.":"הזמנים הם הערכה לפי המסלולים והמעליות שבדרך.",
+"Hide":"הסתרה",
+"Meet-up cancelled":"המפגש בוטל",
+"No route found":"לא נמצאה דרך",
+"Not on the ski area":"לא באתר הסקי",
+"Already there":"כבר שם",
+"on time":"בזמן",
+"≈ # min late":"≈ $1 דק׳ איחור",
+"a lift on the way may be closed":"ייתכן שמעלית בדרך סגורה",
+"Nobody is sharing a location right now.":"אף אחד לא משתף מיקום כרגע.",
+"Leave now for § – you may miss the § (closes §)":"צאו עכשיו ל־$1 – $2 – סגירה ב־$3",
+"Head back to § by § – § closes §":"חזרו ל־$1 עד $2 – סגירה של $3 ב־$4",
+"Time to go back to § now. The § closes at §.":"הגיע הזמן לחזור ל־$1 עכשיו. הסגירה של $2 בשעה $3.",
+"Time to head back to § in # minutes.":"צריך לצאת חזרה ל־$1 בעוד $2 דקות.",
+"head back":"חזרה",
+"Home base":"הבסיס שלי",
+"Where you sleep. The app tells you when to head back before the lifts close.":"איפה אתם ישנים. האפליקציה תגיד לכם מתי לחזור לפני שהמעליות נסגרות.",
+"The map":"המפה",
+"Tap any run, lift or restaurant to see its details, and “Take me there” for directions. Drag to move, pinch to zoom. Two fingers up or down tilt the view, twisting turns it.":"לחצו על מסלול, מעלית או מסעדה כדי לראות פרטים, ועל ״קחו אותי לשם״ לניווט. גוררים כדי לזוז, צובטים כדי לעשות זום. שתי אצבעות למעלה או למטה מטות את המפה, וסיבוב שלהן מסובב אותה.",
+"Click any run, lift or restaurant to see its details, and “Take me there” for directions. Drag to move, scroll to zoom. Hold the right mouse button and drag to turn and tilt.":"לחצו על מסלול, מעלית או מסעדה כדי לראות פרטים, ועל ״קחו אותי לשם״ לניווט. גוררים כדי לזוז, גוללים כדי לעשות זום, וגוררים עם הכפתור הימני כדי לסובב ולהטות.",
+"Find any run, lift, restaurant or area by name, and see what’s open today.":"חיפוש מסלול, מעלית, מסעדה או אזור לפי שם, ומה פתוח היום.",
+"Weather":"מזג אוויר",
+"Snow, sun and wind on the mountain, with the avalanche bulletin and webcams.":"שלג, שמש ורוח על ההר, יחד עם דוח המפולות והמצלמות.",
+"What the run colours and lift types mean, and how to use the map.":"מה אומרים צבעי המסלולים וסוגי המעליות, ואיך משתמשים במפה.",
+"Press Start to measure speed, vertical and distance and to draw your route. Press Stop when you’re done. Keep the app open on the screen while measuring.":"לחצו על התחלה כדי למדוד מהירות, ירידה ומרחק ולצייר את הדרך שעשיתם. בסיום לחצו על עצירה. בזמן המדידה השאירו את האפליקציה פתוחה על המסך.",
+"Start a group or join one. Friends you approve appear live on the map, and you choose when to share your own position.":"פתחו קבוצה או הצטרפו לאחת. חברים שאישרתם מופיעים על המפה בזמן אמת, ואתם מחליטים מתי לשתף את המיקום שלכם.",
+"Where am I?":"איפה אני?",
+"Jumps to your position on the map.":"מעביר אתכם למיקום שלכם על המפה.",
+"Map view":"תצוגת המפה",
+"Switch between 3D and flat, and pick the winter, satellite or other map style.":"מעבר בין תלת־ממד למפה שטוחה, ובחירת סגנון: חורף, לוויין ועוד.",
+"Emergency":"חירום",
+"Your exact position, rescue phone numbers to call, and a button that alerts your group.":"המיקום המדויק שלכם, מספרי טלפון של חילוץ, וכפתור שמתריע לקבוצה.",
+"Settings":"הגדרות",
+"Your profile, voice directions and saving the map for use without signal. You can watch this tour again from there.":"הפרופיל שלכם, הנחיות קוליות ושמירת המפה לשימוש בלי קליטה. משם אפשר לראות את הסיור הזה שוב.",
+"Skip tour":"דילוג על הסיור",
+"Back":"חזרה",
+"Done":"סיום",
+"# of #":"$1 מתוך $2",
+"towards run §":"לכיוון מסלול $1",
+"Ride it down":"יורדים בה",
+"Up":"למעלה",
+"Ski":"סקי",
+"End":"סיום",
+"Now":"עכשיו",
+"Arriving":"מגיעים",
+"Then":"אחר כך",
+"arrival":"הגעה",
+"Simulation":"הדמיה",
+"Route ready · tap for steps":"המסלול מוכן · לחצו לשלבים",
+"Route to §":"הדרך אל $1",
+"Time":"זמן",
+"at your pace":"בקצב שלכם",
+"estimate":"הערכה",
+"Skiing":"גלישה",
+"The lifts are closed now.":"המעליות סגורות עכשיו.",
+"On this route they close between § and §. Fine for planning tomorrow.":"במסלול הזה הן נסגרות בין $1 ל־$2. מתאים לתכנון למחר.",
+"Closed by the time you get there:":"ייסגר עד שתגיעו:",
+"§. Pick another destination or leave earlier.":"$1. בחרו יעד אחר או צאו מוקדם יותר.",
+"The top of this run can’t be reached by lift (it starts off-piste). This route takes you to the lowest part you can get to.":"אי אפשר להגיע במעלית לראש המסלול הזה (הוא מתחיל מחוץ למסלולים). הדרך הזו מביאה אתכם לחלק שאפשר להגיע אליו.",
+"No lift or run reaches this exact spot. This route takes you as close as possible – § away.":"אין מעלית או מסלול שמגיעים בדיוק לנקודה הזו. הדרך הזו מביאה אתכם הכי קרוב שאפשר – $1 משם.",
+"There’s no way using only the runs you chose, so this route includes harder runs (black or yellow).":"אין דרך רק במסלולים שבחרתם, לכן הדרך הזו כוללת גם מסלולים קשים יותר (שחור או צהוב).",
+"chosen spot":"הנקודה שנבחרה",
+"📍 My location":"📍 המיקום שלי",
+"Live guidance follows your GPS, so it starts from your own location. Choose “My location” above to use it.":"ההנחיה בזמן אמת עוקבת אחרי ה־GPS, לכן היא מתחילה מהמיקום שלכם. כדי להשתמש בה בחרו למעלה ״המיקום שלי״.",
+"🔊 Start with voice":"🔊 התחלה עם קול",
+"Skips lifts and runs the resort marked closed this morning. Things can change during the day – always follow the signs on the mountain.":"מדלג על מעליות ומסלולים שהאתר סימן הבוקר כסגורים. המצב יכול להשתנות במהלך היום – תמיד צייתו לשלטים על ההר.",
+"Couldn’t get today’s official status, so closed lifts or runs may be included – always follow the signs on the mountain.":"לא הצלחתי לקבל את הסטטוס הרשמי להיום, אז ייתכן שנכללו מעליות או מסלולים סגורים – תמיד צייתו לשלטים על ההר.",
+"From":"מאיפה",
+"Change":"שינוי",
+"Try it from anywhere – fast-forward along the route:":"אפשר לנסות מכל מקום – הדמיה מהירה לאורך הדרך:",
+"▶ Simulate":"▶ הדמיה",
+"▶ Simulate with voice":"▶ הדמיה עם קול",
+"End route":"סיום הניווט",
+"Using blue runs only":"רק מסלולים כחולים",
+"Using blue and red runs":"מסלולים כחולים ואדומים",
+"Using all runs":"כל המסלולים",
+"Blue only":"רק כחול",
+"Blue + red":"כחול + אדום",
+"All runs":"הכול",
+"Then walk to §":"משם הולכים ברגל אל $1",
+"≈ # min through the village":"≈ $1 דק׳ דרך הכפר",
+"Walking directions":"הוראות הליכה",
+"Still loading runs and lifts…":"המסלולים והמעליות עדיין נטענים…",
+"Finding the best way…":"מחפש את הדרך הטובה ביותר…",
+"That spot isn’t on a run or lift – pick another start.":"הנקודה הזו לא על מסלול או מעלית – בחרו התחלה אחרת.",
+"You’re not on the slopes right now – pick where to start from.":"אתם לא על המסלולים כרגע – בחרו מאיפה להתחיל.",
+"Your location is off – pick where to start from.":"המיקום כבוי – בחרו מאיפה להתחיל.",
+"There’s no connected way on the mapped runs and lifts from here.":"אין מכאן דרך רציפה במסלולים ובמעליות שבמפה.",
+"Start from":"מאיפה מתחילים",
+"Live guidance with GPS":"הנחיה בזמן אמת עם GPS",
+"Turns on your location":"מפעיל את המיקום",
+"destination":"היעד",
+"Simulation ended":"ההדמיה הסתיימה",
+"Rerouting…":"מחשב דרך חדשה…",
+"Rerouting":"מחשב דרך חדשה",
+"Voice on":"הקול פועל",
+"Voice off":"הקול כבוי",
+"Dropped pin":"נקודה שסימנתם",
+"the pin near §":"הנקודה ליד $1",
+"the pin":"הנקודה",
+"🗑 Remove pin":"🗑 הסרת הנקודה",
+"Drag the pin to move it · tap it to open this again":"גררו את הנקודה כדי להזיז · לחצו עליה כדי לפתוח שוב",
+"Closed this morning (§)":"סגור הבוקר ($1)",
+"Closed today":"סגור היום",
+"Open today":"פתוח היום",
+"Due to open today":"אמור להיפתח היום",
+"closes in §":"נסגר בעוד $1",
+"Official resort info":"מידע רשמי מהאתר",
+"Official resort info, updated §":"מידע רשמי מהאתר, עודכן $1",
+"Old info – couldn’t update today":"מידע ישן – לא הצלחתי לעדכן היום",
+"# of # lifts":"$1 מתוך $2 מעליות",
+"# of # runs":"$1 מתוך $2 מסלולים",
+"links #/#":"מעברים $1/$2",
+"Lifts open or due":"מעליות פתוחות או עומדות להיפתח",
+"Lifts running":"מעליות פועלות",
+"Runs open or due":"מסלולים פתוחים או עומדים להיפתח",
+"Runs open":"מסלולים פתוחים",
+"None":"אין",
+"On the map, closed lifts and runs are faded and navigation avoids them.":"על המפה, מעליות ומסלולים סגורים מוצגים חלש, והניווט נמנע מהם.",
+"Lifts closed today":"מעליות סגורות היום",
+"Runs closed today":"מסלולים סגורים היום",
+"§. Checked three times a day: early morning, after the lifts open, and around noon. For this minute, see the live page.":"$1. נבדק שלוש פעמים ביום: מוקדם בבוקר, אחרי שהמעליות נפתחות ובסביבות הצהריים. למצב ברגע זה, ראו את הדף הרשמי.",
+"Official live page":"הדף הרשמי",
+"Lifts and runs":"מעליות ומסלולים",
+"No route yet today – press Start in My day.":"אין עדיין מסלול היום – לחצו על התחלה ב״היום שלי״.",
+"No route saved for that day.":"לא נשמר מסלול ליום הזה.",
+"My route today":"המסלול שלי היום",
+"My route":"המסלול שלי",
+"Drawn while you’re measuring":"מצויר בזמן מדידה",
+"No route saved":"לא נשמר מסלול",
+"colour = speed":"הצבע = מהירות",
+"Show my route on the map":"הצגת המסלול שלי על המפה",
+"slow":"לאט",
+"75+ km/h":"75+ קמ״ש",
+"See this route on the map":"הצגת המסלול הזה על המפה",
+"📤 Share my day":"📤 שיתוף היום שלי",
+"No connection. Try again when you have signal.":"אין חיבור. נסו שוב כשתהיה קליטה.",
+"Too many tries. Wait a minute and try again.":"יותר מדי ניסיונות. חכו דקה ונסו שוב.",
+"Sign in with email":"כניסה עם אימייל",
+"Continue without an account":"המשך בלי חשבון",
+"We’ll email you a 6-digit code. No password to remember. On a new phone your nickname and emoji come back.":"נשלח לכם באימייל קוד בן 6 ספרות. אין סיסמה לזכור. בטלפון חדש הכינוי והאימוג׳י יחזרו.",
+"Your email":"האימייל שלכם",
+"Send me a code":"שלחו לי קוד",
+"Your location and your group are never stored in the account.":"המיקום והקבוצה אף פעם לא נשמרים בחשבון.",
+"Check the email address.":"בדקו את כתובת האימייל.",
+"Sending…":"שולח…",
+"The code couldn’t be sent. Try again.":"לא הצלחתי לשלוח את הקוד. נסו שוב.",
+"Enter":"אישור",
+"Enter the code":"הזינו את הקוד",
+"6-digit code":"קוד בן 6 ספרות",
+"We sent a code to":"שלחנו קוד אל",
+". It can take a minute – check spam too.":". זה יכול לקחת דקה – בדקו גם בספאם.",
+"Use a different email":"אימייל אחר",
+"Send again in # s":"שליחה חוזרת בעוד $1 שנ׳",
+"Send the code again":"שליחת הקוד שוב",
+"Checking…":"בודק…",
+"That code isn’t right or has expired.":"הקוד שגוי או שפג תוקפו.",
+"Account":"חשבון",
+"Signed in":"מחובר",
+"Sign out":"יציאה",
+"Delete account":"מחיקת החשבון",
+"Optional. Brings your nickname and emoji back on a new phone.":"לא חובה. מחזיר את הכינוי והאימוג׳י בטלפון חדש.",
+"Tap again to delete":"לחצו שוב למחיקה",
+"Deleting…":"מוחק…",
+"Your account was deleted.":"החשבון נמחק.",
+"Couldn’t delete the account. Try again.":"לא הצלחתי למחוק את החשבון. נסו שוב.",
+"Low":"נמוכה",
+"Moderate":"מתונה",
+"Considerable":"ניכרת",
+"High":"גבוהה",
+"Very high":"גבוהה מאוד",
+"§ – upper range":"$1 – בטווח העליון",
+"§ – lower range":"$1 – בטווח התחתון",
+"New snow":"שלג חדש",
+"Wind-drifted snow":"שלג שנישא ברוח",
+"Old snow (weak layers)":"שלג ישן (שכבות חלשות)",
+"Wet snow":"שלג רטוב",
+"Gliding snow":"שלג מחליק",
+"Favourable situation":"מצב נוח",
+"No distinct problem":"אין בעיה מובהקת",
+"Avalanche danger":"סכנת מפולות",
+"Loading the official bulletin…":"טוען את הדוח הרשמי…",
+"the tree line":"קו העצים",
+"above §":"מעל $1",
+"below §":"מתחת ל־$1",
+"all elevations":"בכל הגבהים",
+"Morning: §":"בבוקר: $1",
+"Afternoon: §":"אחר הצהריים: $1",
+"All day: §":"כל היום: $1",
+"old bulletin – no newer one saved":"דוח ישן – אין חדש יותר שמור",
+"valid until §":"בתוקף עד $1",
+"slopes facing §":"מדרונות שפונים ל־$1",
+"next update §":"עדכון הבא $1",
+"Avalanche danger · off-piste":"סכנת מפולות · מחוץ למסלולים",
+"Open, marked runs are protected by the resort. The level matters off-piste and on yellow itinéraires (ski routes that are marked but not prepared or patrolled).":"האתר מאבטח את המסלולים הפתוחים והמסומנים. הדרגה חשובה מחוץ למסלולים ובמסלולים צהובים (itinéraires), שמסומנים אבל לא מוכנים ולא מפוטרלים.",
+"Avalanche bulletin:":"דוח מפולות:",
+"WSL Institute for Snow and Avalanche Research SLF":"המכון השווייצרי לחקר שלג ומפולות SLF",
+"Webcams":"מצלמות",
+"360° pictures from the resorts, renewed every 10–20 minutes during the day. Swipe the picture to look around.":"תמונות 360° מהאתרים, מתחדשות כל 10–20 דקות במשך היום. החליקו על התמונה כדי להסתכל מסביב.",
+"Having lunch":"בהפסקת צהריים",
+"Coffee break":"בהפסקת קפה",
+"Waiting at the lift":"מחכה במעלית",
+"Waiting at the bottom":"מחכה למטה",
+"Where is everyone?":"איפה כולם?",
+"Done for today":"סיים להיום",
+"Tell the group":"עדכון לקבוצה",
+"Shows under your name on everyone’s map for 3 hours.":"מופיע מתחת לשם שלכם אצל כולם למשך 3 שעות.",
+"Shows under your name on everyone’s map for 3 hours · tap it again to clear.":"מופיע מתחת לשם שלכם אצל כולם למשך 3 שעות · לחצו שוב כדי למחוק.",
+"Turn on “Share my location” so friends see it":"הפעילו ״שיתוף המיקום שלי״ כדי שהחברים יראו את זה",
+"Sent: §":"נשלח: $1",
+"Status cleared":"הסטטוס נמחק",
+"📍 Where I am now":"📍 איפה שאני עכשיו",
+"my position":"המיקום שלי",
+"📌 My dropped pin":"📌 הנקודה שסימנתי",
+"Let’s meet – where?":"ניפגש – איפה?",
+"Restaurant…":"מסעדה…",
+"At a restaurant":"במסעדה",
+"Or long-press anywhere on the map to drop a pin, then tap “👋 Let’s meet”.":"או לחצו לחיצה ארוכה על המפה כדי לסמן נקודה, ואז על ״👋 בואו ניפגש״.",
+"No match":"אין תוצאות",
+"Whole trip":"כל הטיול",
+"# days":"$1 ימים",
+"📤 Share my trip":"📤 שיתוף הטיול שלי",
+"Links between areas":"מעברים בין אזורים",
+"# of # open":"$1 מתוך $2 פתוחים",
+"A link is a whole chain of runs and lifts between two areas – if it’s closed you can’t ski from one area to the other that way.":"מעבר הוא רצף של מסלולים ומעליות בין שני אזורים. אם הוא סגור, אי אפשר לעבור ביניהם בגלישה בדרך הזו.",
+"Add the app to your Home Screen":"הוסיפו את האפליקציה למסך הבית",
+"Share":"שיתוף",
+"→ “Add to Home Screen”, then open it from there – it keeps your group and works full-screen.":"← ״הוספה למסך הבית״, ואז פתחו אותה משם – היא תזכור את הקבוצה ותעבוד על מסך מלא.",
+"Open 24 hours":"פתוח 24 שעות",
+"Today §":"היום $1",
+"Mid-mountain":"אמצע ההר",
+"Summits":"פסגות",
+"Clear":"בהיר",
+"Partly cloudy":"מעונן חלקית",
+"Overcast":"מעונן",
+"Fog":"ערפל",
+"Drizzle":"טפטוף",
+"Rain":"גשם",
+"Snow":"שלג",
+"Showers":"ממטרים",
+"Snow showers":"ממטרי שלג",
+"Thunderstorm":"סופת רעמים",
+"§° · Weather":"$1°",
+"Tomorrow":"מחר",
+"Loading forecast…":"טוען תחזית…",
+"No forecast right now – check your connection.":"אין תחזית כרגע – בדקו את החיבור.",
+"Last night":"הלילה שעבר",
+"summits §":"פסגות $1",
+"Sun today":"שמש היום",
+"feels §°":"מרגיש כמו $1°",
+"wind # km/h":"רוח $1 קמ״ש",
+"❄️ # cm new snow":"❄️ $1 ס״מ שלג חדש",
+"☀️ § h":"☀️ $1 שע׳",
+"Fresh snow · mid-mountain 2,200 m":"שלג טרי · אמצע ההר, 2,200 מ׳",
+"Right now":"עכשיו",
+"Freezing level now":"גובה קו הקיפאון עכשיו",
+"Forecast: Open-Meteo (weather models, not the resort’s own report) · updated §. Wind gusts on the summits can close lifts.":"תחזית: Open-Meteo (מודלים של מזג אוויר, לא דיווח של האתר) · עודכן $1. משבי רוח בפסגות עלולים לסגור מעליות.",
+"Snowboard":"סנובורד",
+"Snowbike":"אופני שלג",
+"Telemark":"טלמרק",
+"Other":"אחר",
+"Routes avoid T-bars and button lifts where there’s another way, and long flat sections. Shown to your friends on the map.":"הניווט נמנע ממעליות גרירה כשיש דרך אחרת, ומקטעים שטוחים ארוכים. מוצג לחברים על המפה.",
+"Routes avoid T-bars and button lifts where there’s another way. Shown to your friends on the map.":"הניווט נמנע ממעליות גרירה כשיש דרך אחרת. מוצג לחברים על המפה.",
+"Shown to your friends on the map.":"מוצג לחברים על המפה.",
+"arrive ≈ §":"הגעה ≈ $1",
+"Ambulance – any accident on the slopes":"אמבולנס – לכל תאונה על המסלולים",
+"In Valais this also calls rescue helicopters":"בקנטון ואלה המספר הזה מזעיק גם מסוקי חילוץ",
+"European emergency number":"מספר החירום האירופי",
+"Works from any phone, also foreign SIM cards":"עובד מכל טלפון, גם עם סים זר",
+"Rega – Swiss air rescue":"Rega – חילוץ אווירי שווייצרי",
+"Air-Glaciers – mountain air rescue (Valais)":"Air-Glaciers – חילוץ אווירי בהרים (ואלה)",
+"Police":"משטרה",
+"Fire brigade":"מכבי אש",
+"Poisoning (Tox Info)":"הרעלות (Tox Info)",
+"Doctor on duty (Valais, not life-threatening)":"רופא תורן (ואלה, לא סכנת חיים)",
+"Paid call":"שיחה בתשלום",
+"Doctors – call first if it isn’t urgent. For a serious accident on the slopes call":"רופאים – התקשרו קודם אם זה לא דחוף. בתאונה קשה על המסלולים חייגו",
+"Pharmacy – opening hours change with the season; call first.":"בית מרקחת – שעות הפתיחה משתנות לפי העונה, התקשרו קודם.",
+"Medical centre":"מרכז רפואי",
+"Pharmacy":"בית מרקחת",
+"measured now":"נמדד עכשיו",
+"measured # min ago – updating…":"נמדד לפני $1 דק׳ – מתעדכן…",
+"Real GPS, on or off the runs":"מיקום GPS אמיתי, על המסלול או מחוץ לו",
+"± # m":"± $1 מ׳",
+"Your position":"המיקום שלכם",
+"📍 Show my exact position":"📍 הצגת המיקום המדויק שלי",
+"To read out to rescuers":"להקראה לכוחות החילוץ",
+"Call":"חיוג",
+"Accident on the slopes? Call 144.":"תאונה על המסלול? חייגו 144.",
+"Say where you are (run name, lift, the number on the nearest piste marker) and what happened. Mark the spot above the injured person with crossed skis.":"אמרו איפה אתם (שם המסלול, המעלית, המספר על הסימון הקרוב) ומה קרה. סמנו את המקום מעל הפצוע במגלשיים מוצלבים.",
+"Doctors & pharmacies":"רופאים ובתי מרקחת",
+"Numbers and addresses from the official Swiss, Rega and 4 Vallées tourist office lists. Opening hours change – call first if it isn’t urgent.":"המספרים והכתובות מהרשימות הרשמיות של שווייץ, Rega ולשכות התיירות של 4 העמקים. שעות הפתיחה משתנות – התקשרו קודם אם זה לא דחוף.",
+"Switzerland · free from any phone":"שווייץ · חינם מכל טלפון",
+"§ m altitude":"גובה $1 מ׳",
+"under Migros":"מתחת ל־Migros",
+"emergencies until §":"מקרי חירום עד $1",
+"My trip":"הטיול שלי",
+"No route recorded this day":"לא נרשם מסלול ביום הזה",
+"Runs & lifts © OpenStreetMap contributors":"מסלולים ומעליות © OpenStreetMap",
+"Making your card…":"מכין את הכרטיס…",
+"My trip in the 4 Vallées":"הטיול שלי ב־4 העמקים",
+"My day in the 4 Vallées":"היום שלי ב־4 העמקים",
+"Save image":"שמירת התמונה",
+"Last saved §":"נשמר לאחרונה $1",
+"Save the map again":"שמירת המפה מחדש",
+"Save the map":"שמירת המפה",
+"Emoji on the map":"אימוג׳י על המפה",
+"Colour":"צבע",
+"Navigation":"ניווט",
+"Voice directions":"הנחיות קוליות",
+"Use without signal":"שימוש בלי קליטה",
+"Saves the map of the whole 4 Vallées on this phone (about 80 MB). Do it once on Wi-Fi before the trip.":"שומר את המפה של כל 4 העמקים בטלפון (כ־80 מגה). עשו את זה פעם אחת ב־Wi-Fi לפני הטיול.",
+"Saves the map of the whole 4 Vallées on this phone (about 80 MB). Do it once on Wi-Fi before the trip. §":"שומר את המפה של כל 4 העמקים בטלפון (כ־80 מגה). עשו את זה פעם אחת ב־Wi-Fi לפני הטיול. $1",
+"App":"אפליקציה",
+"Version #":"גרסה $1",
+"Runs and lifts: OpenStreetMap§":"מסלולים ומעליות: OpenStreetMap$1",
+"Check for update":"בדיקת עדכון",
+"Refresh map data":"רענון נתוני המפה",
+"Saved automatically":"נשמר אוטומטית",
+"You have the latest version ✓":"יש לכם את הגרסה האחרונה ✓",
+"Version # is ready. End navigation first.":"גרסה $1 מוכנה. קודם סיימו את הניווט.",
+"Getting version #…":"מוריד את גרסה $1…",
+"Couldn’t check. Try again when you have signal.":"לא הצלחתי לבדוק. נסו שוב כשתהיה קליטה.",
+"Starting route to §. First, §.":"יוצאים אל $1. קודם, $2.",
+"Now, §.":"עכשיו, $1.",
+"In # metres, §.":"בעוד $1 מטר, $2.",
+"Skis off. § is about # minutes on foot.":"מורידים את הציוד. $1 במרחק של כ־$2 דקות הליכה.",
+"You’re as close as the lifts and runs go. § is § away.":"זה הכי קרוב שאפשר להגיע במעליות ובמסלולים. $1 במרחק $2.",
+"You have arrived at §.":"הגעתם אל $1.",
+"You’ve reached the end of the runs":"הגעתם לסוף המסלולים",
+"Ski lift":"מעלית סקי",
+"Ski touring":"סקי טיולים",
+"Playground":"מגרש משחקים",
+"Tobbogan Run":"מסלול מזחלות",
+"Magic Carpet":"מסוע שלג",
+"Map marker":"סימון במפה",
+"Toggle attribution":"מקורות המפה",
+"GPS accuracy":"דיוק ה־GPS",
+", updated §":", עודכן $1",
+"📷 Top of the Piste de l’Ours":"📷 ראש Piste de l’Ours",
+"Glacier":"הקרחון",
+"the § gondola":"גונדולת $1",
+"§ gondola":"גונדולת $1",
+"§ chairlift":"רכבל הכיסאות $1",
+"§ cable car":"רכבל $1",
+"§ drag lift":"מעלית הגרירה $1",
+"§ button lift":"מעלית הגרירה $1",
+"§ t-bar":"מעלית הגרירה $1",
+"§ funicular":"הפוניקולר $1",
+", updated §. Saved on the phone, so they show even without signal.":", עודכן $1. שמורים בטלפון ומופיעים גם בלי קליטה.",
+"Runs, lifts and restaurants: OpenStreetMap. Saved on the phone, so they show even without signal.":"מסלולים, מעליות ומסעדות: OpenStreetMap. שמורים בטלפון ומופיעים גם בלי קליטה.",
+"Next days":"הימים הבאים",
+"Max temperature: summits (3,000 m) / village (1,400 m). Snow, sun and wind for mid-mountain (2,200 m).":"טמפרטורת מקסימום: פסגות (3,000 מ׳) / כפר (1,400 מ׳). שלג, שמש ורוח בגובה 2,200 מ׳.",
+"# per cabin":"$1 בקרון",
+"# per chair":"$1 בכיסא",
+"# per carrier":"$1 במתקן",
+"# / h":"$1 בשעה"};
+const heRules = [], heSeen = new Map(), heSkip = '[data-raw],#map .maplibregl-ctrl-attrib,script,style';
+if (HEB) for (const k in HE) if (/[§#]/.test(k)) {
+  let n = 0; const kinds = [];
+  heRules.push([new RegExp('^' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[§#]/g, c => { kinds.push(c); n++; return c === '#' ? '([\\d.,]+)' : '(.+?)'; }) + '$', 's'), HE[k], k.replace(/[§#]/g, '').length]);
+}
+heRules.sort((a, b) => b[2] - a[2]);
+const HE_UNITS = [
+  [/^(≈ )?([\d.,]+)( ?– ?[\d.,]+)? km$/, '$1$2$3 ק״מ'], [/^(≈ )?([−\-+]?[\d.,]+)( ?– ?[\d.,]+)? m$/, '$1$2$3 מ׳'], [/^([\d.,]+) km\/h$/, '$1 קמ״ש'], [/^(≈ )?(\d+) h (\d+) min$/, '$1$2 שע׳ ו־$3 דק׳'], [/^(≈ )?(\d+) min$/, '$1$2 דק׳'], [/^([\d.,]+) h$/, '$1 שע׳'], [/^([\d.,]+) s$/, '$1 שנ׳'],
+  [/^([\d.,]+) cm$/, '$1 ס״מ'], [/^([\d.,]+) → ([\d.,]+) m$/, '$1 ← $2 מ׳'], [/^([\d.,]+)\/h$/, '$1 לשעה'], [/^([\d.,]+) (?:people|persons)\/h$/, '$1 אנשים בשעה'], [/^([\d.,]+) people$/, '$1 אנשים'], [/^((?:N|NE|E|SE|S|SW|W|NW)(?: (?:N|NE|E|SE|S|SW|W|NW))*)$/, m => m.split(' ').map(x => ({ N: 'צפון', NE: 'צפון־מזרח', E: 'מזרח', SE: 'דרום־מזרח', S: 'דרום', SW: 'דרום־מערב', W: 'מערב', NW: 'צפון־מערב' }[x])).join(', ')]
+];
+function tr(s, depth = 0) {   // English → Hebrew; anything unknown stays as it is
+  if (!HEB || !s) return s;
+  const m = s.match(/^(\s*)([\s\S]*?)(\s*)$/), t = m[2].replace(/\s+/g, ' ');
+  if (!/[A-Za-z→]/.test(t)) return s;
+  const has = Object.prototype.hasOwnProperty;
+  if (has.call(HE, t)) return m[1] + HE[t] + m[3];
+  if (heSeen.has(t)) return m[1] + heSeen.get(t) + m[3];
+  let out = null;
+  for (const [re, to] of HE_UNITS) if (re.test(t)) { out = t.replace(re, to).replace(/undefined/g, ''); break; }
+  if (out == null) for (const [re, to] of heRules) { const g = t.match(re); if (g) { out = to.replace(/\$(\d)/g, (_, i) => depth < 3 ? tr(g[+i] || '', depth + 1) : g[+i] || ''); break; } }
+  if (out == null) for (const sep of [' · ', ', ']) if (t.includes(sep) && depth < 3) { const p = t.split(sep), q = p.map(x => tr(x, depth + 1)); if (q.some((x, i) => x !== p[i])) { out = q.join(sep); break; } }
+  if (out == null) { const g = t.match(/^([·–:(,]) (.+)$/) || t.match(/^(.+) ([·–:(,])$/); if (g && depth < 3) { const a = tr(g[1], depth + 1), b = tr(g[2], depth + 1); if (a !== g[1] || b !== g[2]) out = a + ' ' + b; } }
+  if (out == null && depth < 3) { const g = t.match(/^([^\w\s\u0080-\u024f]\S* )(.+)$/); if (g) { const a = tr(g[2], depth + 1); if (a !== g[2]) out = g[1] + a; } }   // an emoji in front
+  if (out == null) out = t;
+  if (heSeen.size > 4000) heSeen.clear(); heSeen.set(t, out);
+  return out === t ? s : m[1] + out + m[3];
+}
+// In right-to-left text, "027 288 70 88", "46.1169, 7.3065", "62 / 65" or "4 Vallées" would be shown back to front. An invisible mark keeps their order.
+function ltrNum(s) {
+  if (!HEB) return s;
+  if (/[\u0590-\u05ff]/.test(s)) return s.replace(/(\d)([–\/]| \/ )(?=\d)/g, '$1\u200e$2\u200e').replace(/(^|[\s(])(?=[-−+]\d)/g, '$1\u200e');
+  return /^\s*([-−+]\d|[\d±(])/.test(s) && /[A-Za-z]|^\s*[-−+]|\d[°\s,–\/:-]+\d/.test(s) ? s.replace(/^\s*/, m => m + '\u200e') : s;
+}
+function trNode(n) {
+  if (n.nodeType === 3) { if (n.parentElement && n.parentElement.closest(heSkip)) return; const v = ltrNum(tr(n.data)); if (v !== n.data) n.data = v; return; }
+  if (n.nodeType !== 1 || n.closest(heSkip)) return;
+  for (const e of [n, ...n.querySelectorAll('[placeholder],[aria-label],[title]')]) for (const a of ['placeholder', 'aria-label', 'title']) if (e.hasAttribute(a)) { const v = e.getAttribute(a), w = tr(v); if (v !== w) e.setAttribute(a, w); }
+  const w = document.createTreeWalker(n, 4); const list = []; while (w.nextNode()) list.push(w.currentNode); list.forEach(trNode);
+}
+if (HEB) {
+  document.documentElement.lang = 'he'; document.documentElement.dir = 'rtl'; document.documentElement.classList.add('he');
+  trNode(document.body);
+  new MutationObserver(L => { for (const r of L) { if (r.type === 'childList') r.addedNodes.forEach(trNode); else if (r.type === 'characterData') trNode(r.target); else { const v = r.target.getAttribute(r.attributeName), w = v && tr(v); if (v !== w && !r.target.closest(heSkip)) r.target.setAttribute(r.attributeName, w); } } })
+    .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'aria-label', 'title'] });
+}
+const langSeg = () => `<div class="seg" id="langSeg" data-raw><button type="button" data-lang="he" class="${HEB ? 'sel' : ''}">עברית</button><button type="button" data-lang="en" class="${HEB ? '' : 'sel'}">English</button></div>`;
+document.addEventListener('click', e => { const b = e.target.closest('[data-lang]'); if (b && b.dataset.lang !== LANG) { store.set('lang', b.dataset.lang); location.reload(); } });
 // ---------- avalanche danger (official SLF bulletin, CC BY 4.0) ----------
 // The whole 4 Vallées lies in SLF warning region CH-4115 "Martigny - Verbier" (checked point by point:
 // Haute-Nendaz, Tracouet, Siviez, Tortin, Mont-Fort, Veysonnaz, Thyon 2000, Verbier, Attelas, La Tzoumaz, Bruson).
@@ -166,7 +996,7 @@ function avaHtml() {
   const a = ava;
   if (!a) return `<div id="avaBox"><h3>Avalanche danger</h3><p class="note">Loading the official bulletin…</p></div>`;
   const w = avaWorst(a), L = w ? AVA_LEVEL[w.v] : null, old = !avaValid(a);
-  const when = d => new Date(d).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich' });
+  const when = d => new Date(d).toLocaleString(LOC, { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich' });
   const asp = list => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].filter(x => list.includes(x)).join(' ');
   const elev = e => e.lowerBound && e.upperBound ? `${e.lowerBound}–${e.upperBound} m` : e.lowerBound ? `above ${e.lowerBound === 'treeline' ? 'the tree line' : e.lowerBound + ' m'}` : e.upperBound ? `below ${e.upperBound === 'treeline' ? 'the tree line' : e.upperBound + ' m'}` : 'all elevations';
   const split = a.dr.length > 1 && a.dr.some(d => d.p !== 'all_day') ? a.dr.map(d => `${d.p === 'earlier' ? 'Morning' : d.p === 'later' ? 'Afternoon' : 'All day'}: ${AVA_LEVEL[d.v] ? AVA_LEVEL[d.v][0] + ' ' + AVA_LEVEL[d.v][1] : d.v}`).join(' · ') : '';
@@ -472,8 +1302,8 @@ const map = new maplibregl.Map({
 // The library also asks the graphics chip where each finger is on the terrain at every touch movement, and whether each friend is behind
 // a mountain ten times a second. Every such question makes the map wait. Only ask when somebody listens, or once the map stands still.
 {
-  const h = map.handlers && map.handlers._handlersById && map.handlers._handlersById.mapEvent, f = h && h.touchmove;
-  if (f) h.touchmove = function (...a) { if (map.listens('touchmove')) return f.apply(this, a); };
+  const h = map.handlers && map.handlers._handlersById && map.handlers._handlersById.mapEvent, tch = ['touchstart', 'touchmove', 'touchend', 'touchcancel'];
+  if (h) for (const k of tch) { const f = h[k]; if (f) h[k] = function (...a) { if (map.listens(k)) return f.apply(this, a); }; }
   const M = maplibregl.Marker.prototype, up = M._updateOpacity;
   if (up) M._updateOpacity = function (now) { if (now || !this._map || !this._map.isMoving()) return up.call(this, now); };
 }
@@ -1326,7 +2156,7 @@ async function showMe(again) {
     ['Distance', stats.dist ? (stats.dist / 1000).toFixed(1) + ' km' : '—'],
     ['Highest point', stats.top ? nf(stats.top) + ' m' : '—']
   ]) + (myPos ? kv([['Altitude now', here ? '≈ ' + nf(here) + ' m' : ''], ['GPS accuracy', '± ' + Math.round(myPos.acc || 0) + ' m']]) : '') +
-    trackSection() + tripSection() + '<p class="note">Measured only on the mountain and while the app is open on screen; resets every day. Friends in your group can see your stats, but not your route.</p>' + (myPos ? actions([myPos.lon, myPos.lat]) : ''), 'Today · ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }), 'me');
+    trackSection() + tripSection() + '<p class="note">Measured only on the mountain and while the app is open on screen; resets every day. Friends in your group can see your stats, but not your route.</p>' + (myPos ? actions([myPos.lon, myPos.lat]) : ''), 'Today · ' + new Date().toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'short' }), 'me');
   bindTrackSection(); bindTrip();
   $('bMeasure').onclick = () => { setMeasure(!measuring()); showMe(true); };
 }
@@ -1778,7 +2608,7 @@ function showTrack() {
   const b = new maplibregl.LngLatBounds(); for (const p of pts) b.extend([p[0], p[1]]);
   closeSheet(); fitView(b, 15);
 }
-const dayLabel = d => d === todayKey() ? 'Today' : new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const dayLabel = d => d === todayKey() ? 'Today' : new Date(d + 'T12:00').toLocaleDateString(LOC, { weekday: 'short', day: 'numeric', month: 'short' });
 const dayPicker = () => { const ds = savedDays(); return ds.length < 2 ? '' : `<div class="seg" id="daySel" style="overflow-x:auto;flex-wrap:nowrap">${ds.map(d => `<button data-day="${d}" class="${d === viewDay ? 'sel' : ''}" style="white-space:nowrap;flex:0 0 auto;padding:0 14px">${dayLabel(d)}</button>`).join('')}</div>`; };
 const trackSection = () => {
   const P = viewed().pts, n = P.length, first = n ? new Date(P[0][2]) : null, lastT = n ? new Date(P[n - 1][2]) : null;
@@ -1820,7 +2650,7 @@ function paintWxBtn() {
   const b = $('btnWx'); if (!b || !wx) return;
   const c = wx.lv[1].current; b.innerHTML = `<span class="wxi">${WX_CODE(c.weather_code)[0]}</span><span>${Math.round(c.temperature_2m)}° · Weather</span>`; b.dataset.tag = 'wx';
 }
-const dayName = (d, i) => i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' });
+const dayName = (d, i) => i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : new Date(d + 'T12:00').toLocaleDateString(LOC, { weekday: 'short', day: 'numeric' });
 async function showWx() {
   if (sheetOpenFor('wx')) return closeSheet();
   openSheet('Weather', wx ? '' : '<p class="note">Loading forecast…</p>', '4 Vallées', 'wx');
@@ -1993,7 +2823,17 @@ function addToward(steps, label) {
   return steps;
 }
 const DIFF_TEXT = d => (DIFF[d] || DIFF_UNKNOWN);
+// Hebrew needs its own sentences here, not word-by-word replacement
+const LIFT_HE = { cable_car: 'רכבל', gondola: 'גונדולה', mixed_lift: 'רכבל', chair_lift: 'רכבל הכיסאות', drag_lift: 'מעלית הגרירה', 't-bar': 'מעלית הגרירה', 'j-bar': 'מעלית הגרירה', platter: 'מעלית הגרירה', rope_tow: 'חבל הגרירה', magic_carpet: 'מסוע השלג', funicular: 'פוניקולר' };
+const COLOR_HE = d => ({ novice: 'הכחול', easy: 'הכחול', intermediate: 'האדום', advanced: 'השחור', expert: 'השחור', freeride: 'הצהוב', extreme: 'הצהוב' }[d] || '');
+const nameHe = s => s.name || (s.ref ? 'מספר ' + s.ref : s.toward ? s.toward.replace(/^to(wards)?( the)? /, 'לכיוון ').replace('run ', '') : '');
 function stepHtml(s, i) {
+  if (HEB) {
+    const d = DIFF_TEXT(s.diff), n = nameHe(s) ? ' ' + esc(nameHe(s)) : '', len = tr(fmtM(s.len));
+    if (s.kind === 'lift') return `<span class="ico" style="background:#0b1b2e">${liftGlyph(s.ltype)}</span><span class="grow"><b>${s.down ? 'יורדים' : 'עולים'} ב${LIFT_HE[s.ltype] || 'מעלית'}${s.name ? ' <bdi>' + esc(s.name) + '</bdi>' : ''}</b><div class="sub">${s.down ? 'למטה' : 'למעלה'} · ${len}</div></span>`;
+    if (s.kind === 'walk') return `<span class="ico" style="background:#7a8796">⛷</span><span class="grow"><b>מחליקים או הולכים לצד השני</b><div class="sub">${len}</div></span>`;
+    return `<span class="ico" style="background:${d.color};color:#fff;font-weight:800">${s.ref ? esc(s.ref).slice(0, 3) : ''}</span><span class="grow"><b>גולשים במסלול${s.name ? '' : ' ' + COLOR_HE(s.diff)}${n ? ' <bdi>' + n.trim() + '</bdi>' : ''}</b><div class="sub">${tr(d.ch)}${s.name && s.ref ? ' · מס׳ ' + esc(s.ref) : ''} · ${len}</div></span>`;
+  }
   if (s.kind === 'lift') { const L = LIFT[s.ltype] || { name: 'Lift' };
     return `<span class="ico" style="background:#0b1b2e">${liftGlyph(s.ltype)}</span><span class="grow"><b>${s.down ? 'Ride the' : 'Take the'} ${esc(L.name.toLowerCase())}${s.name ? ' ' + esc(s.name) : ''}${s.down ? ' down' : ''}</b><div class="sub">${s.down ? 'Ride it down' : 'Up'} · ${fmtM(s.len)}</div></span>`; }
   if (s.kind === 'walk') return `<span class="ico" style="background:#7a8796">⛷</span><span class="grow"><b>Skate / walk across</b><div class="sub">${fmtM(s.len)}</div></span>`;
@@ -2155,6 +2995,7 @@ function navReset() { navIdx = 0; said = new Set(); offCount = 0; }
 const COLOR_WORD = d => ({ novice: 'blue', easy: 'blue', intermediate: 'red', advanced: 'black', expert: 'black', freeride: 'yellow', extreme: 'yellow' }[d] || '');
 function stepSpeech(s) {
   if (!s) return '';
+  if (HEB) return s.kind === 'lift' ? `${s.down ? 'יורדים' : 'עולים'} ב${LIFT_HE[s.ltype] || 'מעלית'}${s.name ? ' ' + s.name : ''}` : s.kind === 'walk' ? 'מחליקים לצד השני, למסלול הבא' : `גולשים במסלול ${COLOR_HE(s.diff)}${nameHe(s) ? ' ' + nameHe(s) : ''}`;
   if (s.kind === 'lift') { const L = (LIFT[s.ltype] || { name: 'lift' }).name.toLowerCase(); return s.down ? `ride the ${s.name ? s.name + ' ' : ''}${L} down` : `take the ${s.name ? s.name + ' ' : ''}${L} up`; }
   if (s.kind === 'walk') return 'skate across to the next run';
   const c = COLOR_WORD(s.diff);
@@ -2163,7 +3004,7 @@ function stepSpeech(s) {
 function say(text, force) {
   if (navOn && text) buzz(60);
   if (!text || !('speechSynthesis' in window) || (!voiceOn && !force)) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = 1; speechSynthesis.speak(u); } catch {}
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(tr(text)); u.lang = HEB ? 'he-IL' : 'en-GB'; u.rate = 1; speechSynthesis.speak(u); } catch {}
 }
 // close, tilted view that looks ahead, with you in the lower part of the screen
 let backToMe = 0;
@@ -2177,7 +3018,7 @@ const norm180 = a => ((a + 540) % 360) - 180;
 function sideOf(target) {
   if (heading == null || !myPos || (myPos.spd != null && myPos.spd < 1.5)) return '';
   const rel = norm180(bearingTo([myPos.lon, myPos.lat], target) - heading);
-  return rel > 25 && rel < 155 ? ' on your right' : rel < -25 && rel > -155 ? ' on your left' : '';
+  return rel > 25 && rel < 155 ? (HEB ? ' מימין' : ' on your right') : rel < -25 && rel > -155 ? (HEB ? ' משמאל' : ' on your left') : '';
 }
 function startNav(withVoice) {
   if (!route || !route.steps.length) return;
@@ -2580,7 +3421,7 @@ async function showEmergency() {
     ${CLINICS.map(([n, a, p, k], i) => `<div class="row"><span class="grow"><b>${k === 'pharmacy' ? '💊' : '🩺'} ${esc(n)}</b><div class="sub">${esc(a)}</div></span><a class="btn alt sm" href="tel:${p}">${telFmt(p)}</a><button class="btn alt sm" data-clinic="${i}">Map</button></div>`).join('')}
     <p class="note">Numbers and addresses from the official Swiss, Rega and 4 Vallées tourist office lists. Opening hours change – call first if it isn’t urgent.</p>`, 'Switzerland · free from any phone', 'sos');
   bindSosGroup(); paintSosPos();
-  if ($('sosCopy')) $('sosCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('sosPos').textContent).then(() => status('Position copied', 2000)); };
+  if ($('sosCopy')) $('sosCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('sosPos').textContent.replace(/\u200e/g, '')).then(() => status('Position copied', 2000)); };
   if ($('sosLoc')) $('sosLoc').onclick = () => { startGeo(); status('Finding you…', 3000); setTimeout(() => { if (sheetOpenFor('sos')) { closeSheet(); showEmergency(); } }, 3500); };
   if (myPos && $('sosAlt')) { const e = await elevAt([myPos.lon, myPos.lat]); if (e && $('sosAlt')) $('sosAlt').textContent = '≈ ' + nf(Math.round(e / 10) * 10) + ' m altitude'; }
 }
@@ -2893,10 +3734,10 @@ async function dayCard(trip) {
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
   const font = (w, s) => `${w} ${s}px -apple-system, "SF Pro Display", "Segoe UI", Roboto, system-ui, sans-serif`;
   g.fillStyle = 'rgba(255,255,255,.7)'; g.font = font(700, 30); g.fillText('4 VALLÉES · NENDAZ · VERBIER', 72, 104);
-  g.fillStyle = '#fff'; g.font = font(800, 76); g.fillText(`${me.emoji ? me.emoji + ' ' : ''}${me.name || (trip ? 'My trip' : 'My day')}`.slice(0, 26), 72, 196);
+  g.fillStyle = '#fff'; g.font = font(800, 76); g.fillText(`${me.emoji ? me.emoji + ' ' : ''}${me.name || tr(trip ? 'My trip' : 'My day')}`.slice(0, 26), 72, 196);
   g.fillStyle = 'rgba(255,255,255,.85)'; g.font = font(600, 36);
-  if (trip) { const ds = tripStats().days.map(x => x.d).sort(), f = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); g.fillText(`My trip · ${ds.length} days · ${f(ds[0])} – ${f(ds[ds.length - 1])}`, 72, 252); }
-  else { const when = new Date(day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  if (trip) { const ds = tripStats().days.map(x => x.d).sort(), f = d => new Date(d + 'T12:00').toLocaleDateString(LOC, { day: 'numeric', month: 'short' }); g.fillText(tr('My trip') + ` · ${tr(ds.length + ' days')} · ${f(ds[0])} – ${f(ds[ds.length - 1])}`, 72, 252); }
+  else { const when = new Date(day + 'T12:00').toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     g.fillText(when + (P.length > 1 ? ' · ' + hm(new Date(P[0][2])) + '–' + hm(new Date(P[P.length - 1][2])) : ''), 72, 252); }
   // map panel
   const X0 = 60, Y0 = 300, PW = 960, PH = 640, R = 36;
@@ -2931,7 +3772,7 @@ async function dayCard(trip) {
     const a = xy(P[0]), b = xy(P[P.length - 1]);
     for (const [x, y, c] of [[a[0], a[1], '#22c55e'], [b[0], b[1], '#ef4444']]) { g.beginPath(); g.arc(x, y, 14, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(x, y, 9, 0, 7); g.fillStyle = c; g.fill(); }
   } else {
-    g.fillStyle = 'rgba(255,255,255,.6)'; g.font = font(600, 36); g.textAlign = 'center'; g.fillText('No route recorded this day', X0 + PW / 2, Y0 + PH / 2); g.textAlign = 'start';
+    g.fillStyle = 'rgba(255,255,255,.6)'; g.font = font(600, 36); g.textAlign = 'center'; g.fillText(tr('No route recorded this day'), X0 + PW / 2, Y0 + PH / 2); g.textAlign = 'start';
   }
   g.restore();
   // stat tiles
@@ -2939,10 +3780,10 @@ async function dayCard(trip) {
   tiles.forEach(([l, v], i) => {
     const x = 60 + (i % 2) * 490, y = 975 + Math.floor(i / 2) * 160;
     g.beginPath(); g.roundRect(x, y, 470, 140, 28); g.fillStyle = 'rgba(255,255,255,.12)'; g.fill();
-    g.fillStyle = 'rgba(255,255,255,.7)'; g.font = font(600, 28); g.fillText(l.toUpperCase(), x + 30, y + 50);
-    g.fillStyle = '#fff'; g.font = font(800, 56); g.fillText(v, x + 30, y + 112);
+    g.fillStyle = 'rgba(255,255,255,.7)'; g.font = font(600, 28); g.fillText(tr(l).toUpperCase(), x + 30, y + 50);
+    g.fillStyle = '#fff'; g.font = font(800, 56); g.fillText(tr(v), x + 30, y + 112);
   });
-  g.fillStyle = 'rgba(255,255,255,.5)'; g.font = font(500, 22); g.fillText('Runs & lifts © OpenStreetMap contributors', 72, H - 26);
+  g.fillStyle = 'rgba(255,255,255,.5)'; g.font = font(500, 22); g.fillText(tr('Runs & lifts © OpenStreetMap contributors'), 72, H - 26);
   return new Promise(r => cv.toBlob(r, 'image/png'));
 }
 async function shareDay(btn, trip) {
@@ -2952,7 +3793,7 @@ async function shareDay(btn, trip) {
   if (btn) btn.textContent = label;
   const file = new File([blob], name, { type: 'image/png' });
   try {
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: trip ? 'My trip in the 4 Vallées' : 'My day in the 4 Vallées' }); return; }
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: tr(trip ? 'My trip in the 4 Vallées' : 'My day in the 4 Vallées') }); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; }
   const url = URL.createObjectURL(blob);
   openSheet('My day', `<img src="${url}" alt="Day summary" style="width:100%;border-radius:18px;display:block">
@@ -3063,13 +3904,13 @@ function saveProfile() {   // saved as you go; friends get the change a moment l
 }
 function showSettings() {
   if (sheetOpenFor('settings')) return closeSheet();
-  const at = store.get('offlineAt', 0), day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const at = store.get('offlineAt', 0), day = t => new Date(t).toLocaleDateString(LOC, { day: 'numeric', month: 'short' });
   openSheet('Settings', `<button class="row" id="stTour"><span class="grow"><b>👋 Show me around</b><div class="sub">A short tour of all the buttons</div></span><span class="chev">›</span></button><h3>Me</h3>
     <label class="f" for="stName">Nickname</label><input class="t" id="stName" maxlength="20" value="${esc(me.name)}" placeholder="e.g. Ori" autocomplete="nickname">
     <label class="f">Emoji on the map</label><div class="emojis" id="stEmo">${EMOJIS.map(e => `<button type="button" data-e="${e}" class="${e === me.emoji ? 'sel' : ''}" aria-label="Emoji ${e}">${e}</button>`).join('')}</div>
     <label class="f">Colour</label><div class="colors" id="stCol">${COLORS.map(c => `<button type="button" style="background:${c}" data-c="${c}" class="${c === me.color ? 'sel' : ''}" aria-label="Colour ${c}"></button>`).join('')}</div>
     ${sportSection()}${homeSection()}
-    <h3>Navigation</h3><label class="tog"><span><b>Voice directions</b></span><input type="checkbox" id="stVoice" ${voiceOn ? 'checked' : ''}></label>
+    <h3 data-raw>שפה · Language</h3>${langSeg()}<h3>Navigation</h3><label class="tog"><span><b>Voice directions</b></span><input type="checkbox" id="stVoice" ${voiceOn ? 'checked' : ''}></label>
     <h3>Use without signal</h3><p class="note" style="margin-top:0">Saves the map of the whole 4 Vallées on this phone (about 80 MB). Do it once on Wi-Fi before the trip.${at ? ' Last saved ' + day(at) + '.' : ''}</p>
     <div class="btns"><button class="btn brand" id="dlOff">${offlineBusy ? 'Saving map…' : at ? 'Save the map again' : 'Save the map'}</button></div>
     ${accountSection()}
@@ -3155,6 +3996,13 @@ const tourWatch = () => tourDue() && splashGone.then(() => { let calm = 0; const
   calm = sheet.classList.contains('open') || navOn || $('a2hs') || tourAt >= 0 ? 0 : calm + 1;
   if (calm >= 3) { clearInterval(iv); tourStep(0); }
 }, 500); });
+
+// The time-to-go-back bar, the meet-up bar and the speed sit under each other, however tall their text is.
+if (window.ResizeObserver) {
+  const back = $('backBar'), meet = $('meetBar'), put = () => { const a = back.offsetHeight, m = meet.offsetHeight, st = document.documentElement.style;
+    st.setProperty('--ym', 72 + (a ? a + 8 : 0) + 'px'); st.setProperty('--ys', (a || m ? 72 : 76) + (a ? a + 8 : 0) + (m ? m + 8 : 0) + 'px'); };
+  const o = new ResizeObserver(put); o.observe(back); o.observe(meet);
+}
 
 // ---- friends on the map ----
 const inRoster = id => !roster || !roster.members || !!roster.members[id];
@@ -3279,14 +4127,14 @@ async function groupSheet() {
     <label class="tog"><span><b>Keep screen on</b><div class="sub note" style="margin:0">Updates continuously, uses more battery</div></span><input type="checkbox" id="tWake" ${store.get('wake', false) ? 'checked' : ''}></label>
     ${isAdm ? `<h3>Invite friends</h3>
     <p class="note">Send the link. Whoever opens it sends you a request – only after you approve can they see anyone or appear on the map.</p>
-    <div class="btns"><button class="btn brand" id="bShare">Share invite link</button><a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Our 4 Vallées ski map 🏔️ Open the link, pick a nickname and emoji, and I’ll approve you: ' + joinLink())}">WhatsApp</a></div>` : ''}
+    <div class="btns"><button class="btn brand" id="bShare">Share invite link</button><a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(tr('Our 4 Vallées ski map 🏔️ Open the link, pick a nickname and emoji, and I’ll approve you:') + ' ' + joinLink())}">WhatsApp</a></div>` : ''}
     <div class="explain"><b>Good to know:</b> your location updates while the app is open on screen. When the phone is locked, friends see your last position and when it was updated.</div>
     <div class="btns"><button class="btn alt" id="bEdit">Edit name & emoji</button>${isAdm ? '<button class="btn alt" id="bBackup">Admin backup code</button>' : ''}<button class="btn alt" id="bLeave">${isAdm ? 'Close group' : 'Leave group'}</button></div>`, isAdm ? 'You’re the admin' : 'Group', 'group');
   renderFriendList(); bindStatus(); if ($('bMeet')) $('bMeet').onclick = meetFromFriends;
   $('tShare').onchange = e => { setSharing(e.target.checked); status(e.target.checked ? 'Sharing your location ✓' : 'Location sharing stopped', 2000); };
   $('tWake').onchange = e => { store.set('wake', e.target.checked); setWake(e.target.checked); };
   if ($('bShare')) $('bShare').onclick = async () => {
-    const data = { title: '4 Vallées – our ski map', text: 'Our 4 Vallées ski map 🏔️ Open it, pick a nickname and emoji, and I’ll approve you:', url: joinLink() };
+    const data = { title: tr('4 Vallées – our ski map'), text: tr('Our 4 Vallées ski map 🏔️ Open it, pick a nickname and emoji, and I’ll approve you:'), url: joinLink() };
     try { if (navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(joinLink()); status('Link copied ✓', 2000); } } catch {}
   };
   $('bEdit').onclick = showSettings;
@@ -3430,14 +4278,14 @@ let splashDone = null; const splashGone = new Promise(r => (splashDone = r));
 const mapReady = new Promise(r => map.once('load', r));
 let touched = false; map.once('mousedown', () => (touched = true)); map.once('touchstart', () => (touched = true)); map.once('wheel', () => (touched = true));
 splashGone.then(() => { if (!map.loaded()) status('Loading map…'); });
-mapReady.then(() => { if (loadEl.textContent === 'Loading map…') status('', 0); });
+mapReady.then(() => { if (['Loading map…', tr('Loading map…')].includes(loadEl.textContent)) status('', 0); });
 // the same short flight to the ski area on every launch, right after the opening animation
 if (INTRO) Promise.all([splashGone, Promise.race([mapReady, new Promise(r => setTimeout(r, 5000))])]).then(async () => {
   if (touched || route || $('sheet').classList.contains('open') || map.isMoving()) return;
   const e = await Promise.race([groundAt(START.center), new Promise(r => setTimeout(r, 300))]);
   if (!touched) map.easeTo(Object.assign({ ...START, duration: 2600, easing: t => 1 - Math.pow(1 - t, 3) }, e != null ? { elevation: e } : {}));
 });
-setTimeout(() => { if (loadEl.textContent === 'Loading map…') status('', 0); }, 8000);
+setTimeout(() => { if (['Loading map…', tr('Loading map…')].includes(loadEl.textContent)) status('', 0); }, 8000);
 (async () => {
   loadData(false); loadStatus();
   if (grp) { try { await setupKeys(); connect(); } catch (e) { console.error(e); } }

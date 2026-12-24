@@ -7,6 +7,7 @@ async sampleSeed => {
   out.counts = { runs: runs.length, lifts: lifts.length, restos: restos.length };
 
   // --- heights: does the elevation model answer here?
+  out.at = C.PLACES[0].slice(2, 4);
   const pr = await Promise.all(C.PLACES.map(p => C.elevAt([p[2], p[3]]))); out.elev = pr.every(e => e != null);
   // --- official status: which entries of the resort's list have no match on the map
   out.status = null;

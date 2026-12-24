@@ -6,7 +6,7 @@ RULE: every new feature or new kind of test in the app also gets a check here (s
 """
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 68      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 69      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -46,7 +46,7 @@ def make_site(cfg, app):
     if cfg['app'] == 'patched':
         one(r"const BBOX = \{.*?\};", f"const BBOX = {j(cfg['bbox'])};"); one(r"const START = \{.*?\};", f"const START = {j(cfg['start'])};")
         one(r"const PLACES = \[.*?\n\];", f"const PLACES = {j(cfg['places'])};"); one(r"const EXCLUDE = \[.*?\]\];", f"const EXCLUDE = {j(cfg.get('exclude', []))};"); one(r"const OFFPISTE_FROM = \d+;", f"const OFFPISTE_FROM = {int(cfg['offpiste_from'])};")
-    one(r"window\.__plan = planRoute;", "window.__plan = planRoute; window.__chk = { elevAt, dist, PLACES, NAV_LIFTS, NAV_LEVELS, buildGraph, startsNear, dijkstraAll, isLink, inVillage, get stats() { return stats; }, get ST() { return ST; }, setLevel(l) { navLevel = l; } };")
+    one(r"window\.__plan = planRoute;", "window.__plan = planRoute; window.__chk = { elevAt, dist, PLACES, NAV_LIFTS, NAV_LEVELS, buildGraph, startsNear, dijkstraAll, isLink, inVillage, stepSpeech, get stats() { return stats; }, get ST() { return ST; }, setLevel(l) { navLevel = l; } };")
     open(d + '/app.js', 'w', encoding='utf-8').write(s); json.dump(cfg['_osm'], open(d + '/osm.json', 'w'))
     os.makedirs(d + '/status', exist_ok=True); p = d + '/status/status.json'
     if os.path.exists(p): os.remove(p)
@@ -68,12 +68,28 @@ async def app_checks(cfg, L, site):
             for j in range(256):
                 t = (y * 256 + j) * 2 ** (13 - z); for_h = int(32768 + 1000 + t % 60000 / 4 % 8000 + 1300 * abs(t % 260 / 130 - 1)); im.paste((for_h >> 8, for_h & 255, 0), (0, j, 256, j + 1))
             o = io.BytesIO(); im.save(o, 'PNG'); await r.fulfill(body=o.getvalue(), content_type='image/png', headers={'access-control-allow-origin': '*'})
-        async def page(h=844, geo=None):
+        async def page(h=844, geo=None, lang='en'):
             c = await b.new_context(viewport={'width': 390, 'height': h}, has_touch=True, is_mobile=True, service_workers='block', **({'geolocation': geo, 'permissions': ['geolocation']} if geo else {}))
-            await c.add_init_script("localStorage.setItem('fv4_welcomed2','true')")
+            await c.add_init_script("localStorage.setItem('fv4_welcomed2','true');localStorage.setItem('fv4_toured','true');localStorage.setItem('fv4_lang',JSON.stringify('" + lang + "'))")
             await c.route('**/*', lambda r: r.continue_() if 'localhost' in r.request.url or 'elevation-tiles-prod' in r.request.url else r.abort())
             if os.environ.get('RC_TEST_HEIGHTS'): await c.route('**/elevation-tiles-prod/**', slope)   # only for selftest.py
             p = await c.new_page(); p.on('pageerror', lambda e: errs.append(str(e))); await p.goto(url); await p.wait_for_function('window.__DB && __DB.byId.size > 0', timeout=60000); await p.wait_for_timeout(6000); return p
+        # Hebrew: every screen, no sentence left in English, nothing beyond the edge of a small phone, a minus in front of its number, spoken sentences too
+        async def hebrew(ll):
+            p = await page(667, dict(longitude=ll[0], latitude=ll[1], accuracy=5), 'he'); H = await p.evaluate("""async()=>{const W=t=>new Promise(r=>setTimeout(r,t)),$=i=>document.getElementById(i),out=new Set(),own=new Set();let seen=0;
+          const add=x=>x&&own.add(String(x).trim().toLowerCase());for(const f of __DB.byId.values())for(const k in f.tags||{})add(f.tags[k]);for(const q of __chk.PLACES)add(q[0]);if(__chk.ST)for(const k of ['lifts','slopes','links'])for(const x of __chk.ST[k]||[])add(x.name);
+          const EN=/\\b(the|of|to|your|you|is|are|for|and|with|open|closed|close|run|runs|lift|lifts|no|not|now|from|by|at|in|on|today|updated|show|me|my|new|day|wind|snow|per|min|map|take|ride)\\b/i;
+          const look=n=>{const r=document.createTreeWalker(document.body,4);while(r.nextNode()){const e=r.currentNode.parentElement,t=r.currentNode.data.replace(/\\u200e/g,'').replace(/\\s+/g,' ').trim();if(!t||!e||e.closest('script,style,[data-raw],.maplibregl-ctrl-attrib,.maplibregl-canvas-container')||!e.getClientRects().length)continue;seen++;
+              if(/[A-Za-z]{2}/.test(t)&&!own.has(t.toLowerCase())&&!/^[^ ]+\\.[a-z]{2,}\\//.test(t)&&1){let u=t.toLowerCase();for(const x of own)if(x.length>2&&u.includes(x))u=u.split(x).join(' ');if(EN.test(u)||!/[\\u0590-\\u05ff]/.test(t)&&/[a-z]{3}/.test(u))out.add(n+': “'+t.slice(0,90)+'” is not translated')}
+              if(/(^|[\\s(])[-−]\\d/.test(r.currentNode.data)&&getComputedStyle(e).direction==='rtl')out.add(n+': the minus of “'+t.slice(0,40)+'” lands on the wrong side');
+              const b=e.getBoundingClientRect();if(e.closest('#sheetBody,#tourCard,#nav')&&b.width&&(b.left<-1||b.right>innerWidth+1)&&!e.closest('.chips,.seg,[style*="overflow"]'))out.add(n+': “'+t.slice(0,40)+'” leaves the screen')}};
+          const shut=async()=>{$('sheetClose').click();await W(350)};
+          if(document.documentElement.dir!=='rtl')out.add('the page is not right-to-left');look('map');$('btnMe').click();await W(1500);
+          for(const i of ['btnSearch','btnWx','btnLegend','btnStats','friendsBtn','btnLayers','btnSos','brand']){$(i).click();await W(700);look(i);await shut()}
+          for(const [t,n] of [['lift',0],['piste',0],['resto',0]]){$('btnSearch').click();await W(400);const b=document.querySelector('#stabs [data-tab='+t+']');if(b)b.click();await W(300);const r=document.querySelectorAll('#sres button')[n];if(r)r.click();await W(700);look(t);await shut()}
+          $('brand').click();await W(400);$('stTour').click();await W(900);for(let i=0;i<30&&$('tour');i++){look('tour '+(i+1));$('tourNext').click();await W(120)}
+          const P=__chk.PLACES;for(let i=1;i<Math.min(4,P.length);i++){__plan({ll:[P[i][2],P[i][3]]},P[i][0],[P[0][2],P[0][3]]);await W(2500);look('route');const r=__nav.route;if(r)for(const s of r.steps){const say=__chk.stepSpeech(s);if(!/[\\u0590-\\u05ff]/.test(say)||/\\b(take|ride|ski|towards|run|then|walk)\\b/i.test(say))out.add('spoken: “'+say+'”')}await shut()}
+          return seen>150?[...out]:['only '+seen+' texts were seen']}"""); await p.context.close(); lst('screen.hebrew', 'Hebrew: everything translated, nothing cut off', H, 0, None, cfg)
         p = await page(300); o = await p.evaluate('(' + open(HERE + '/page.js', encoding='utf-8').read().split('\n', 1)[1].strip() + ')(1)'); await p.context.close(); B = o['bad']; n = o['counts']
         S = o['status']
         if S:
@@ -103,6 +119,7 @@ async def app_checks(cfg, L, site):
               for(const q of __chk.PLACES){m.flyTo({center:[q[2],q[3]],zoom:15,pitch:58,duration:1500,essential:true});await new Promise(r=>m.once('moveend',r));const a=cam();await W(1200);const b=cam(),d=Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);if(d>40)out.push(q[0]+': the view moves '+Math.round(d)+' m after landing')}return out}'''); await p.context.close()
             lst('view.landing', 'Flying to a place ends without a jump', V, 0, None, cfg)
         else: rec('view.landing', 'Flying to a place ends without a jump', None, 'same reason'); rec('view.camera', 'Zoomed in, the view never dives into the mountain', None, 'same reason')
+        if cfg.get('_only_routes') and os.environ.get('RC_TEST_HEBREW'): await hebrew(o['at'])
         if cfg.get('_only_routes'): await b.close(); srv.shutdown(); return
         p = await page()
         T = await p.evaluate("""(()=>{const o=[];for(const [id,f] of __DB.byId){const n=f.tags['piste:name']||f.tags.name;if(!n)continue;if(f.kind==='resto'&&f.ski)o.push(['resto',n,f.coords[0]]);
@@ -125,6 +142,9 @@ async def app_checks(cfg, L, site):
           for(let i=0;i<30&&document.getElementById('tour');i++){const c=document.getElementById('tourCard').getBoundingClientRect(),h=document.getElementById('tourHole'),b=h.getBoundingClientRect(),n=document.getElementById('tourT').textContent;await W(350);const q=h.getBoundingClientRect();
             if(c.left<0||c.top<0||c.right>innerWidth||c.bottom>innerHeight)out.push(n+': the text leaves the screen');if(!h.className&&(q.width<30||q.top<c.bottom&&q.bottom>c.top&&q.left<c.right&&q.right>c.left))out.push(n+': the text covers the button');document.getElementById('tourNext').click();await W(50)}
           if(document.getElementById('tour'))out.push('the tour does not end');return out}'''); await p.context.close(); lst('screen.tour', 'The tour points at real buttons and fits a small phone', left, 0, None, cfg)
+        await hebrew(T[0][2])
+        p = await page(667); o = await p.evaluate("""async()=>{const $=i=>document.getElementById(i),I=['backBar','meetBar','speedo'];$('backTxt').textContent='A long text that needs several lines in the bar. '.repeat(3);$('meetTxt').textContent='Meet at a place with a rather long name · 14:30';for(const i of I)$(i).hidden=false;document.body.classList.add('two-bars');
+          await new Promise(r=>setTimeout(r,500));const b=I.map(i=>$(i).getBoundingClientRect()),out=[];for(let i=0;i<2;i++)if(b[i+1].top<b[i].bottom)out.push(I[i]+' covers '+I[i+1]);return out}"""); await p.context.close(); lst('screen.bars', 'The bars at the top never cover each other or the speed', o, 0, None, cfg)
         # smoothness: while fingers move the map, nothing may stop to ask the graphics chip a question
         p = await page(700); cd = await p.context.new_cdp_session(p)
         await p.evaluate('''()=>{const m=__fv4.map;window.RP=0;window.MV=0;m.on('move',()=>MV++);for(const G of [WebGLRenderingContext,WebGL2RenderingContext]){const o=G.prototype.readPixels;G.prototype.readPixels=function(...a){if(m.isMoving())RP++;return o.apply(this,a)}}
