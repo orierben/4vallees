@@ -26,5 +26,6 @@ Needs internet for the height checks. Needs Python with `playwright` and `pillow
 - **Heights:** nobody is sent uphill; the planner takes every lift upwards, also when the map draws it the other way
 - **Reach:** every lift, run and mountain restaurant; a way back to a village from every lift
 - **View:** zoomed in on 3D, the camera stays above the ground
+- **Smooth:** moving the map never waits for the graphics chip
 - **Screen:** the first-time tour; taps, search, emergency position, program errors; speed and distance are measured only after Start and on the mountain, not in the car
 - **Own details:** nothing left over from another resort

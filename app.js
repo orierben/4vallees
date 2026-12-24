@@ -469,7 +469,27 @@ const map = new maplibregl.Map({
   // ground-clamping uses whatever terrain tile happens to be loaded and made fly-to targets miss.
   centerClampedToGround: false
 });
-map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+// The library also asks the graphics chip where each finger is on the terrain at every touch movement, and whether each friend is behind
+// a mountain ten times a second. Every such question makes the map wait. Only ask when somebody listens, or once the map stands still.
+{
+  const h = map.handlers && map.handlers._handlersById && map.handlers._handlersById.mapEvent, f = h && h.touchmove;
+  if (f) h.touchmove = function (...a) { if (map.listens('touchmove')) return f.apply(this, a); };
+  const M = maplibregl.Marker.prototype, up = M._updateOpacity;
+  if (up) M._updateOpacity = function (now) { if (now || !this._map || !this._map.isMoving()) return up.call(this, now); };
+}
+// Our own scale bar: the library's asks the graphics chip for the terrain under two points on every frame, and the whole map waits for the answer.
+map.addControl({
+  onAdd(m) {
+    const el = this.el = document.createElement('div'); el.className = 'maplibregl-ctrl maplibregl-ctrl-scale'; let last = '';
+    this.f = () => {
+      const max = 100 * 40075016.7 * Math.cos(rad(m.getCenter().lat)) / (512 * 2 ** m.getZoom()), p = 10 ** Math.floor(Math.log10(max)), q = max / p;
+      const d = p * (q >= 5 ? 5 : q >= 3 ? 3 : q >= 2 ? 2 : 1), w = Math.round(100 * d / max) + 'px';
+      if (last === d + w) return; last = d + w; el.style.width = w; el.textContent = d >= 1000 ? d / 1000 + ' km' : d + ' m';
+    };
+    m.on('move', this.f); this.f(); return el;
+  },
+  onRemove(m) { m.off('move', this.f); this.el.remove(); }
+}, 'bottom-left');
 map.on('error', e => { if (e && e.error) console.warn('map', e.error.message || e.error); });
 if (TOUCH) {
   let moving = false, last = 0, n = 0, slow = 0; const t0 = performance.now();
@@ -891,6 +911,7 @@ async function fitView(b, maxZ = 14.6) {
   map.easeTo(o);
 }
 function closeSheet() { sheet.classList.remove('open'); sheetTag = ''; for (const b of $('dock').children) b.classList.remove('on'); clearHighlight(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('tour')) closeSheet(); });   // on a computer
 const sheetOpenFor = tag => sheet.classList.contains('open') && sheetTag === tag;
 $('sheetClose').onclick = closeSheet;
 // the sheet follows the finger: up = bigger, down = smaller, then closed
@@ -1130,7 +1151,7 @@ $('btnLegend').onclick = () => {
   if (sheetOpenFor('legend')) return closeSheet();
   const d = ['easy', 'intermediate', 'advanced', 'freeride'].map(k => `<div class="row"><span class="sw" style="background:${DIFF[k].color};height:8px"></span><span class="grow"><b>${DIFF[k].ch}</b> · ${esc(DIFF[k].name)}</span></div>`).join('');
   const l = ['cable_car', 'gondola', 'chair_lift', 'mixed_lift', 'drag_lift', 't-bar', 'platter'].map(k => `<div class="row" style="align-items:flex-start"><span class="ico" style="background:#0b1b2e">${liftGlyph(k)}</span><span class="grow"><b>${esc(LIFT[k].name)}</b> <span class="sub">${esc(LIFT[k].fr)}</span><div class="sub">${esc(LIFT[k].ex)}</div></span></div>`).join('');
-  openSheet('Guide', `<h3>Run colours in Switzerland</h3>${d}
+  openSheet('Guide', `<button class="row" id="gTour"><span class="grow"><b>👋 Show me around</b><div class="sub">A short tour of all the buttons</div></span><span class="chev">›</span></button><h3>Run colours in Switzerland</h3>${d}
   <p class="note">Swiss runs are blue, red and black – blue is the easiest. Yellow routes are not groomed.</p>
   <h3>Lift types</h3>${l}
   <h3>On the map</h3>
@@ -1139,8 +1160,9 @@ $('btnLegend').onclick = () => {
   <div class="row"><span class="av" style="background:#1463ff">•</span><span class="grow">You</span></div>
   <div class="row"><span class="av emo" style="border-color:#12a150">🐧</span><span class="grow">A friend – tap to see where they are and when they were last seen</span></div>
   <h3>Gestures</h3>
-  <p class="note">Two fingers up/down to tilt, twist to rotate, pinch to zoom. Tap any run, lift or restaurant for details.</p>
+  <p class="note">${TOUCH ? 'Two fingers up/down to tilt, twist to rotate, pinch to zoom. Tap any run, lift or restaurant for details.' : 'Drag to move, scroll to zoom, hold the right mouse button and drag to turn and tilt. Click any run, lift or restaurant for details.'}</p>
   <p class="note">Data: © OpenStreetMap contributors. Runs and lifts can be incomplete or out of date – the official resort map and on-site signs always come first.</p>`, 'Colours, lifts and symbols', 'legend');
+  $('gTour').onclick = startTour;
 };
 
 // ---------- map settings ----------
@@ -3025,7 +3047,7 @@ function saveProfile() {   // saved as you go; friends get the change a moment l
 function showSettings() {
   if (sheetOpenFor('settings')) return closeSheet();
   const at = store.get('offlineAt', 0), day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  openSheet('Settings', `<h3>Me</h3>
+  openSheet('Settings', `<button class="row" id="stTour"><span class="grow"><b>👋 Show me around</b><div class="sub">A short tour of all the buttons</div></span><span class="chev">›</span></button><h3>Me</h3>
     <label class="f" for="stName">Nickname</label><input class="t" id="stName" maxlength="20" value="${esc(me.name)}" placeholder="e.g. Ori" autocomplete="nickname">
     <label class="f">Emoji on the map</label><div class="emojis" id="stEmo">${EMOJIS.map(e => `<button type="button" data-e="${e}" class="${e === me.emoji ? 'sel' : ''}" aria-label="Emoji ${e}">${e}</button>`).join('')}</div>
     <label class="f">Colour</label><div class="colors" id="stCol">${COLORS.map(c => `<button type="button" style="background:${c}" data-c="${c}" class="${c === me.color ? 'sel' : ''}" aria-label="Colour ${c}"></button>`).join('')}</div>
@@ -3035,8 +3057,7 @@ function showSettings() {
     <div class="btns"><button class="btn brand" id="dlOff">${offlineBusy ? 'Saving map…' : at ? 'Save the map again' : 'Save the map'}</button></div>
     ${accountSection()}
     <h3>App</h3><div class="row"><span class="grow"><b>Version ${APP_VERSION || '–'}</b><div class="sub" id="stUpd">Runs and lifts: OpenStreetMap${dataStamp ? ', ' + day(dataStamp) : ''}</div></span></div>
-    <div class="btns"><button class="btn alt" id="stCheck">Check for update</button><button class="btn alt" id="reData">Refresh map data</button></div>
-    <div class="btns"><button class="btn alt" id="stTour">Show me around</button></div>`, 'Saved automatically', 'settings');
+    <div class="btns"><button class="btn alt" id="stCheck">Check for update</button><button class="btn alt" id="reData">Refresh map data</button></div>`, 'Saved automatically', 'settings');
   const nm = $('stName');
   nm.oninput = () => { const n = nm.value.trim(); if (n || !grp) { me.name = n; saveProfile(); } };
   nm.onblur = () => { if (!nm.value.trim() && grp) nm.value = me.name; };   // friends in a group need a name
@@ -3068,7 +3089,8 @@ async function checkVersion() {
 $('brand').onclick = showSettings;
 // ---------- a short tour of the buttons, once for a new user (again any time from Settings) ----------
 const TOUR = [
-  [null, 'The map', 'Tap any run, lift or restaurant to see its details, and “Take me there” for directions. Drag to move, pinch to zoom. Two fingers up or down tilt the view, twisting turns it.'],
+  [null, 'The map', TOUCH ? 'Tap any run, lift or restaurant to see its details, and “Take me there” for directions. Drag to move, pinch to zoom. Two fingers up or down tilt the view, twisting turns it.'
+    : 'Click any run, lift or restaurant to see its details, and “Take me there” for directions. Drag to move, scroll to zoom. Hold the right mouse button and drag to turn and tilt.'],
   ['#btnSearch', 'Explore', 'Find any run, lift, restaurant or area by name, and see what’s open today.'],
   ['#btnWx', 'Weather', 'Snow, sun and wind on the mountain, with the avalanche bulletin and webcams.'],
   ['#btnLegend', 'Guide', 'What the run colours and lift types mean, and how to use the map.'],
@@ -3108,7 +3130,7 @@ function tourPlace() {
   card.style.transform = 'none'; card.style.top = y + 'px'; card.style.left = Math.max(12, Math.min(Wd - w - 12, (L + R) / 2 - w / 2)) + 'px';
 }
 window.addEventListener('resize', tourPlace);
-document.addEventListener('keydown', e => { if (tourAt >= 0 && e.key === 'Escape') tourEnd(); });
+document.addEventListener('keydown', e => { if (tourAt >= 0 && e.key === 'Escape') { e.stopImmediatePropagation(); tourEnd(); } }, true);
 function startTour() { closeSheet(); setTimeout(() => tourStep(0), 320); }
 // for a new user: once the welcome steps (or joining a group) are finished and the screen is free
 const tourWatch = () => tourDue() && splashGone.then(() => { let calm = 0; const iv = setInterval(() => {

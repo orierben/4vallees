@@ -72,6 +72,7 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke
   border-radius:24px 24px 0 0;box-shadow:0 -10px 40px rgba(9,30,66,.25);max-height:78vh;display:flex;flex-direction:column;
   transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);padding-bottom:var(--sb)}
 #sheet.open{transform:none}
+/* on a computer the sheet stands on the left: the buttons below move into the space beside it */
 /* installed on an iPhone: the page must also cover the strip as high as the status bar that iOS otherwise leaves at the bottom */
 @media(display-mode:standalone) and (orientation:portrait){html{height:100vh;min-height:calc(100% + var(--st))}body{height:100vh}#map{bottom:auto;height:100vh}}
 #awayTxt{white-space:nowrap}
@@ -364,6 +365,7 @@ body.navigating #speedo{bottom:calc(var(--sb) + 28px + var(--nb,86px));backgroun
 #tourCard>b{display:block;font-size:20px;margin:2px 0 4px}#tourCard p{margin:0 0 12px;font-size:15.5px;line-height:1.4;color:var(--ink2)}
 .tr-top{display:flex;justify-content:space-between;align-items:center;min-height:44px}.tr-top small{color:var(--muted);font-weight:600}#tourSkip{border:0;background:none;color:var(--brand);font-weight:700;font-size:15px;padding:12px 0 12px 16px}
 @media(prefers-reduced-motion:reduce){#tourHole{transition:none}}
+@media(min-width:760px){body:has(#sheet.open):not(.navigating) #dock{left:444px;right:12px;width:auto}body:has(#sheet.open) #navBar{left:444px;right:12px}}
 </style>
 </head>
 <body>
@@ -421,6 +423,6 @@ body.navigating #speedo{bottom:calc(var(--sb) + 28px + var(--nb,86px));backgroun
 <script src="maplibre-gl.js"></script>
 <script src="mqtt.min.js"></script>
 <script src="maplibre-contour.min.js"></script>
-<script src="app.js?v=66"></script>
+<script src="app.js?v=67"></script>
 </body>
 </html>

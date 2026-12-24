@@ -6,7 +6,7 @@ RULE: every new feature or new kind of test in the app also gets a check here (s
 """
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 66      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 67      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -122,11 +122,18 @@ async def app_checks(cfg, L, site):
           for(let i=0;i<30&&document.getElementById('tour');i++){const c=document.getElementById('tourCard').getBoundingClientRect(),h=document.getElementById('tourHole'),b=h.getBoundingClientRect(),n=document.getElementById('tourT').textContent;await W(350);const q=h.getBoundingClientRect();
             if(c.left<0||c.top<0||c.right>innerWidth||c.bottom>innerHeight)out.push(n+': the text leaves the screen');if(!h.className&&(q.width<30||q.top<c.bottom&&q.bottom>c.top&&q.left<c.right&&q.right>c.left))out.push(n+': the text covers the button');document.getElementById('tourNext').click();await W(50)}
           if(document.getElementById('tour'))out.push('the tour does not end');return out}'''); await p.context.close(); lst('screen.tour', 'The tour points at real buttons and fits a small phone', left, 0, None, cfg)
+        # smoothness: while fingers move the map, nothing may stop to ask the graphics chip a question
+        p = await page(700); cd = await p.context.new_cdp_session(p)
+        await p.evaluate('''()=>{const m=__fv4.map;window.RP=0;window.MV=0;m.on('move',()=>MV++);for(const G of [WebGLRenderingContext,WebGL2RenderingContext]){const o=G.prototype.readPixels;G.prototype.readPixels=function(...a){if(m.isMoving())RP++;return o.apply(this,a)}}
+          const e=document.createElement('div');new maplibregl.Marker({element:e}).setLngLat(m.getCenter()).addTo(m)}''')
+        await cd.send('Input.synthesizePinchGesture', {'x': 180, 'y': 350, 'scaleFactor': 2.5, 'relativeSpeed': 400, 'gestureSourceType': 'touch'}); n1 = await p.evaluate('RP')
+        await p.evaluate('''()=>{const m=__fv4.map;for(let i=0;i<30;i++)m.panBy([6,4],{duration:0},{originalEvent:{}})}'''); mv, rpx = await p.evaluate('[MV,RP]'); await p.context.close()
+        rec('smooth.no-waiting', 'Moving the map never waits for the graphics chip', mv > 25 and rpx <= 4, f'{rpx} waits in {mv} movements')
         # a car far from the resort must not count as riding; the same movement down a run must
         line = await (P0 := await page()).evaluate("(()=>{let b=null;for(const f of __DB.byId.values())if(f.kind==='piste'&&!f.area&&f.tags['piste:type']==='downhill'&&(!b||f.coords.length>b.length))b=f.coords;return b})()"); await P0.context.close()
         async def ride(shift, start=True):
-            p = await page(geo={'longitude': line[0][0]+shift, 'latitude': line[0][1], 'accuracy': 5}); await p.click('#btnMe'); await p.wait_for_timeout(2500)
-            if start: await p.click('#btnStats'); await p.click('#bMeasure'); await p.wait_for_timeout(300); await p.click('#sheetClose')
+            p = await page(geo={'longitude': line[0][0]+shift, 'latitude': line[0][1], 'accuracy': 5}); tap = lambda i: p.evaluate("i=>document.getElementById(i).click()", i); await tap('btnMe'); await p.wait_for_timeout(2500)
+            if start: await tap('btnStats'); await p.wait_for_timeout(1500); await tap('bMeasure'); await p.wait_for_timeout(500); await tap('sheetClose')
             a = list(line[0]); k = 0
             for _ in range(9):   # about 12 m every second along the line
                 left = 12
