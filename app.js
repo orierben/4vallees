@@ -1798,9 +1798,10 @@ async function buildGraph() {
     const liftEnds = [];
     for (const [fid, f] of lifts) {   // OSM draws lifts bottom → top
       const a = nodeAt(f.coords[0], 3), b = nodeAt(f.coords[f.coords.length - 1], 3);
-      const len = lineLen(f.coords); edge(a, b, { fid, kind: 'lift', len }); liftEnds.push(a, b);
+      const len = lineLen(f.coords), mid = f.coords.slice(1, -1); edge(a, b, { fid, kind: 'lift', len, mid });   // mid: lifts with a bend are followed along the cable
+      liftEnds.push(a, b);
       // closed cabins can usually be ridden down too (used only when no run leads there)
-      if (/^(cable_car|gondola|mixed_lift|funicular)$/.test(f.ltype)) edge(b, a, { fid, kind: 'lift', len, down: 1 });
+      if (/^(cable_car|gondola|mixed_lift|funicular)$/.test(f.ltype)) edge(b, a, { fid, kind: 'lift', len, down: 1, mid: mid.slice().reverse() });
     }
     // short walk / skate links: lift stations ↔ runs, and loose run ends ↔ nearby runs
     const link = (id, r) => { for (const [j, d] of near(nodes[id], r)) if (j !== id && d > 0) { edge(id, j, { kind: 'walk', len: d }); edge(j, id, { kind: 'walk', len: d }); } };
@@ -1857,9 +1858,9 @@ function stepsOf(path) {
     const name = e.kind === 'run' ? (t['piste:name'] || t.name || '') : e.kind === 'lift' ? cleanLiftName(t.name || '') : '';
     const ref = e.kind === 'run' ? (t['piste:ref'] || t.ref || '') : '';
     const key = e.kind + '|' + (e.kind === 'lift' ? e.fid + (e.down ? 'd' : '') : name + '|' + ref + '|' + e.diff);
-    const last = steps[steps.length - 1];
-    if (last && last.key === key) { last.len += e.len; last.coords.push(G.nodes[b]); continue; }
-    steps.push({ key, kind: e.kind, fid: e.fid, diff: e.diff, down: e.down, name, ref, len: e.len, coords: [G.nodes[a], G.nodes[b]], ltype: f && f.ltype });
+    const last = steps[steps.length - 1], pts = [...(e.mid || []), G.nodes[b]];
+    if (last && last.key === key) { last.len += e.len; last.coords.push(...pts); continue; }
+    steps.push({ key, kind: e.kind, fid: e.fid, diff: e.diff, down: e.down, name, ref, len: e.len, coords: [G.nodes[a], ...pts], ltype: f && f.ltype });
   }
   // fold short skate links and unnamed run scraps into their neighbours
   const out = [];

@@ -1,0 +1,14 @@
+{
+  "id": "short-name",
+  "name": "Name shown in the app",
+  "app": "patched",
+  "bbox": {"s": 0, "w": 0, "n": 0, "e": 0},
+  "start": {"center": [0, 0], "zoom": 11.5, "pitch": 56, "bearing": 0},
+  "places": [["Village name", "Village · name of the gondola", 0, 0, 15, "Village name"]],
+  "exclude": [],
+  "data": "osm.json made by fetch_data.py",
+  "status": null,
+  "limits": {},
+  "accepted": {},
+  "confirmed_by_hand": {}
+}

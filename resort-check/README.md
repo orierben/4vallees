@@ -1,0 +1,29 @@
+# Automatic resort check
+
+Runs the same accuracy checks on any ski resort, inside the real app. Prepared now, to be used when more resorts are added (after the ski holiday).
+
+**A resort goes into the app only with the verdict PASS.** "Not checked" never counts as passed.
+
+## The rule
+Every new feature in the app, and every new kind of test, also gets a check in `check.py` / `page.js`:
+1. Add the check. 2. Add a deliberate fault for it in `selftest.py` where that is possible. 3. Raise `REVIEWED_APP` in `check.py` to the new app version.
+If step 3 is forgotten, the check `rule.up-to-date` fails for every resort.
+
+## Adding a resort
+1. Copy `resorts/_template.json`, fill in the area, start view and places (positions from OpenStreetMap).
+2. `python3 fetch_data.py resorts/<name>.json`
+3. `python3 check.py resorts/<name>.json` → report in `reports/`
+4. Look at every finding. Fix it, or write it under `accepted` with the reason.
+5. Phone numbers, avalanche region, webcams, weather point and data permission are confirmed by hand against the official source (`confirmed_by_hand`).
+
+`python3 selftest.py` breaks things on purpose and shows that the check notices.
+Needs internet for the height checks. Needs Python with `playwright` and `pillow`, and Chrome.
+
+## What is checked
+- **Data:** amount, age, colours, names, duplicates, shapes, nothing cut at the edge
+- **Official status:** every lift and run in the resort's list is found on the map
+- **Routes:** every place to every place; no jumps; follow the mapped line; no harder run without saying so; correct end; closed lifts never used
+- **Heights:** nobody is sent uphill; lifts go up
+- **Reach:** every lift, run and mountain restaurant; a way back to a village from every lift
+- **Screen:** taps, search, emergency position, program errors
+- **Own details:** nothing left over from another resort

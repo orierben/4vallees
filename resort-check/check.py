@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Automatic resort check.   python3 check.py resorts/<name>.json [--app ../4v] [--report DIR]
+
+A resort may enter the app only if the verdict is PASS. "Not checked" is never counted as passed.
+RULE: every new feature or new kind of test in the app also gets a check here (see README.md).
+"""
+import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
+HERE = os.path.dirname(os.path.abspath(__file__))
+REVIEWED_APP = 64      # the app version for which this list of checks was last completed – raise it only after adding what is new
+DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
+DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
+RES = []
+def rec(cid, title, ok, detail='', items=()):   # ok: True / False / None = could not be checked
+    RES.append(dict(id=cid, title=title, ok=ok, detail=detail, items=list(items)))
+    print({True: 'PASS', False: 'FAIL', None: '----'}[ok], cid.ljust(18), title, '·', detail, flush=True)
+    for x in list(items)[:8]: print('       ', x)
+def lst(cid, title, items, allowed=0, of=None, cfg=None):
+    acc = (cfg or {}).get('accepted', {}).get(cid, {}); new = [x for x in items if not any(k in x for k in acc)]
+    rec(cid, title, len(new) <= allowed, f'{len(new)} found' + (f' of {of}' if of is not None else '') + (f', {len(items)-len(new)} accepted with a reason' if len(new) != len(items) else ''), new)
+
+# ---------- 1. the map data ----------
+def data_checks(cfg, L, els):
+    T = lambda e: e.get('tags', {}); runs = [e for e in els if e['type'] == 'way' and T(e).get('piste:type') == 'downhill']; lifts = [e for e in els if e['type'] == 'way' and T(e).get('aerialway') not in (None, 'zip_line', 'station')]
+    rec('data.enough', 'Enough runs and lifts', len(runs) >= L['min_runs'] and len(lifts) >= L['min_lifts'], f'{len(runs)} run pieces, {len(lifts)} lifts')
+    f = cfg['_osm'].get('fetched'); age = (datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(f.replace('Z', '+00:00'))).days if f else None
+    rec('data.fresh', 'Map data is recent', age is not None and age <= L['max_age_days'], f'{age} days old' if age is not None else 'no date')
+    rel = {m['ref'] for e in els if e['type'] == 'relation' and T(e).get('piste:difficulty') for m in e.get('members', [])}
+    nd = [f"{T(e).get('piste:name') or T(e).get('name') or 'unnamed'} [w{e['id']}]" for e in runs if not T(e).get('piste:difficulty') and e['id'] not in rel]
+    lst('data.difficulty', 'Every run has a colour', nd, int(len(runs)*L['no_difficulty']), len(runs), cfg)
+    nn = [e for e in runs if not (T(e).get('piste:name') or T(e).get('name') or T(e).get('piste:ref') or T(e).get('ref'))]
+    rel2 = {m['ref'] for e in els if e['type'] == 'relation' and (T(e).get('piste:name') or T(e).get('name')) for m in e.get('members', [])}; nn = [e for e in nn if e['id'] not in rel2]
+    rec('data.names', 'Runs have names or numbers', len(nn) <= len(runs)*L['no_name'], f'{len(nn)} of {len(runs)} pieces without')
+    dup = [k for k, n in collections.Counter((e['type'], e['id']) for e in els).items() if n > 1]; lst('data.duplicates', 'Nothing appears twice', [str(d) for d in dup], 0, None, cfg)
+    broken = [f"w{e['id']}" for e in runs + lifts if len([p for p in e.get('geometry', []) if p]) < 2]; lst('data.shape', 'Every line can be drawn', broken, 0, None, cfg)
+    if cfg.get('bbox'):
+        b = cfg['bbox']; cut = [f"{T(e).get('name') or T(e).get('piste:name') or ''} [w{e['id']}]" for e in runs + lifts if any(not (b['s'] < p['lat'] < b['n'] and b['w'] < p['lon'] < b['e']) for p in e.get('geometry', []) if p)]
+        lst('data.edge', 'No run or lift is cut by the edge of the area', cut, 0, None, cfg)
+
+# ---------- a private copy of the app with this resort inside ----------
+def make_site(cfg, app):
+    d = tempfile.mkdtemp(prefix='resort-'); shutil.copytree(app, d, dirs_exist_ok=True, ignore=shutil.ignore_patterns('.git*', 'resort-check')); s = open(d + '/app.js', encoding='utf-8').read()
+    def one(pat, new):
+        nonlocal s; s, n = re.subn(pat, lambda m: new, s, count=1, flags=re.S)
+        if n != 1: sys.exit('The app changed: cannot find ' + pat + ' – update make_site()')
+    j = lambda x: json.dumps(x, ensure_ascii=False)
+    if cfg['app'] == 'patched':
+        one(r"const BBOX = \{.*?\};", f"const BBOX = {j(cfg['bbox'])};"); one(r"const START = \{.*?\};", f"const START = {j(cfg['start'])};")
+        one(r"const PLACES = \[.*?\n\];", f"const PLACES = {j(cfg['places'])};"); one(r"const EXCLUDE = \[.*?\]\];", f"const EXCLUDE = {j(cfg.get('exclude', []))};")
+    one(r"window\.__plan = planRoute;", "window.__plan = planRoute; window.__chk = { elevAt, dist, PLACES, NAV_LIFTS, NAV_LEVELS, buildGraph, startsNear, dijkstraAll, isLink, inVillage, get ST() { return ST; }, setLevel(l) { navLevel = l; } };")
+    open(d + '/app.js', 'w', encoding='utf-8').write(s); json.dump(cfg['_osm'], open(d + '/osm.json', 'w'))
+    os.makedirs(d + '/status', exist_ok=True); p = d + '/status/status.json'
+    if os.path.exists(p): os.remove(p)
+    if cfg['_status']: json.dump(dict(cfg['_status'], fetched=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')), open(p, 'w'))
+    return d
+
+# ---------- 2. routes, 3. the screen ----------
+async def app_checks(cfg, L, site):
+    from playwright.async_api import async_playwright
+    class Q(http.server.SimpleHTTPRequestHandler):
+        def __init__(s, *a, **k): super().__init__(*a, directory=site, **k)
+        def log_message(s, *a): pass
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Q); threading.Thread(target=srv.serve_forever, daemon=True).start(); url = f'http://localhost:{srv.server_port}/'
+    chrome = next((p for p in ('/usr/bin/google-chrome', '/usr/bin/chromium') if os.path.exists(p)), None); errs = []
+    async with async_playwright() as pw:
+        b = await pw.chromium.launch(executable_path=chrome, args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+        async def slope(r):   # an invented mountainside that rises to the south
+            import io; from PIL import Image; y = int(r.request.url.split('/')[-1].split('.')[0]); im = Image.new('RGB', (256, 256))
+            for j in range(256):
+                for_h = 32768 + 1000 + ((y * 256 + j) % 60000) // 4 % 8000; im.paste((for_h >> 8, for_h & 255, 0), (0, j, 256, j + 1))
+            o = io.BytesIO(); im.save(o, 'PNG'); await r.fulfill(body=o.getvalue(), content_type='image/png', headers={'access-control-allow-origin': '*'})
+        async def page(h=844, geo=None):
+            c = await b.new_context(viewport={'width': 390, 'height': h}, has_touch=True, is_mobile=True, service_workers='block', **({'geolocation': geo, 'permissions': ['geolocation']} if geo else {}))
+            await c.add_init_script("localStorage.setItem('fv4_welcomed2','true')")
+            await c.route('**/*', lambda r: r.continue_() if 'localhost' in r.request.url or 'elevation-tiles-prod' in r.request.url else r.abort())
+            if os.environ.get('RC_TEST_HEIGHTS'): await c.route('**/elevation-tiles-prod/**', slope)   # only for selftest.py
+            p = await c.new_page(); p.on('pageerror', lambda e: errs.append(str(e))); await p.goto(url); await p.wait_for_function('window.__DB && __DB.byId.size > 0', timeout=60000); await p.wait_for_timeout(6000); return p
+        p = await page(300); o = await p.evaluate('(' + open(HERE + '/page.js', encoding='utf-8').read().split('\n', 1)[1].strip() + ')(1)'); await p.context.close(); B = o['bad']; n = o['counts']
+        S = o['status']
+        if S:
+            for k, t in (('lifts', 'lift'), ('runs', 'run')):
+                left = S[k+'Left']; acc = cfg.get('accepted', {}).get('status.'+k, {}); new = [x for x in left if not any(a in x for a in acc)]
+                rec('status.'+k, f'Official {t} list matches the map', len(new) <= S[k]*(1-L[k+'_matched']), f'{S[k]-len(left)} of {S[k]} matched' + (f', {len(left)-len(new)} accepted with a reason' if len(new) != len(left) else ''), new)
+        else: rec('status.lifts', 'Official lift list matches the map', None, 'no official status source yet')
+        lst('route.places', 'A route between every two places', o['noPair'], 0, o['pairs'], cfg)
+        lst('route.gaps', 'Routes have no jumps', B['gap'], 0, None, cfg); lst('route.online', 'Routes stay on mapped runs and lifts', B['off'], 0, None, cfg)
+        lst('route.level', 'Never a harder run without saying so', B['level'], 0, None, cfg); lst('route.numbers', 'Lengths are real numbers', B['number'], 0, None, cfg)
+        lst('route.end', 'Routes end where the app says', B['end'], 0, None, cfg); lst('route.closed', 'A closed lift is never used', B['closed'], 0, o['closedTried'], cfg)
+        if o['elev']: lst('height.uphill', 'Nobody is sent uphill on skis', B['uphill'], 0, None, cfg); lst('height.lifts', 'Lifts go up', o['dir']['L'], 0, o['dir']['n'], cfg)
+        else: rec('height.uphill', 'Nobody is sent uphill on skis', None, 'the height data could not be reached from this computer'); rec('height.lifts', 'Lifts go up', None, 'same reason')
+        lst('reach.lifts', 'Every lift can be reached', o['liftNo'], 0, n['lifts'], cfg); lst('reach.runs', 'Runs can be reached', o['runNo'], int(n['runs']*L['run_unreachable']), n['runs'], cfg)
+        lst('reach.restaurants', 'Mountain restaurants can be reached', o['restoNo'], int(n['restos']*L['resto_unreachable']), n['restos'], cfg)
+        lst('reach.home', 'From every lift there is a way back to a village', o['stuck'] if not o['homeless'] else ['no village in the list of places'], 0, n['lifts'], cfg)
+
+        if cfg.get('_only_routes'): await b.close(); srv.shutdown(); return
+        p = await page()
+        T = await p.evaluate("""(()=>{const o=[];for(const [id,f] of __DB.byId){const n=f.tags['piste:name']||f.tags.name;if(!n)continue;if(f.kind==='resto'&&f.ski)o.push(['resto',n,f.coords[0]]);
+          if(f.kind==='piste'&&!f.area&&f.coords.length>4&&f.tags['piste:type']==='downhill')o.push(['run',n,f.coords[f.coords.length>>1]]);if(f.kind==='lift'&&__chk.NAV_LIFTS.has(f.ltype))o.push(['lift',n,f.coords[f.coords.length>>1]])}return o})()""")
+        rnd = random.Random(7); pick = [x for k, c in (('lift', 7), ('run', 8), ('resto', 5)) for x in rnd.sample([t for t in T if t[0] == k], min(c, sum(t[0] == k for t in T)))]
+        await p.evaluate("document.getElementById('btn3d').click()"); await p.wait_for_timeout(900); miss = []
+        for kind, name, ll in pick:
+            await p.evaluate("l=>{document.getElementById('sheetClose').click();__fv4.map.jumpTo({center:l,zoom:15.5,pitch:0,bearing:0})}", ll); await p.wait_for_timeout(1600)
+            near = [t[1].lower() for t in T if DIST(t[2], ll) < 40 and t[0] == kind]; xy = await p.evaluate("l=>{const q=__fv4.map.project(l);return [q.x,q.y]}", ll); await p.touchscreen.tap(*xy); await p.wait_for_timeout(600)
+            t = (await p.inner_text('#sheetTitle')).lower() if await p.evaluate("document.getElementById('sheet').classList.contains('open')") else ''
+            if not t or not any(x[:8] in t or t[:8] in x for x in near): miss.append(f'{kind} “{name}” → {t or "nothing opened"}')
+        lst('screen.taps', 'A tap opens exactly what was tapped', miss, int(len(pick)*(1-L['taps'])), len(pick), cfg)
+        miss = []; await p.evaluate("document.getElementById('sheetClose').click()"); await p.click('#btnSearch'); await p.wait_for_timeout(500)
+        for kind, name, _ in pick:
+            await p.click(f'#stabs [data-tab={kind if kind != "run" else "piste"}]') if await p.locator(f'#stabs [data-tab={kind if kind != "run" else "piste"}]').count() else None
+            await p.fill('#search', name); await p.wait_for_timeout(350)
+            if name.lower()[:8] not in (await p.inner_text('#sres')).lower(): miss.append(f'{kind} “{name}”')
+        lst('screen.search', 'Search finds what exists', miss, int(len(pick)*(1-L['search'])), len(pick), cfg); await p.context.close()
+        run = next(t for t in pick if t[0] == 'run'); q = [run[2][0]+0.0011, run[2][1]+0.0006]   # about 100 m beside a run
+        p = await page(geo={'longitude': q[0], 'latitude': q[1], 'accuracy': 8}); await p.click('#btnMe'); await p.wait_for_timeout(1500); await p.click('#btnSos'); await p.wait_for_timeout(1500)
+        try: la, lo = [float(x) for x in (await p.inner_text('#sosPos')).split(', ')]; e = DIST([lo, la], q); rec('sos.position', 'Emergency shows the real position, also off-piste', e <= L['sos_m'], f'{e:.1f} m off')
+        except Exception as x: rec('sos.position', 'Emergency shows the real position, also off-piste', False, 'no position shown: ' + str(x)[:80])
+        await b.close()
+    srv.shutdown(); lst('screen.errors', 'No program errors', errs, 0, None, cfg)
+
+# ---------- 4. what belongs to one resort only ----------
+def resort_checks(cfg, app):
+    s = open(app + '/app.js', encoding='utf-8').read(); h = open(app + '/index.html', encoding='utf-8').read(); v = int(re.search(r'app\.js\?v=(\d+)', h).group(1))
+    rec('rule.up-to-date', 'This list of checks covers the newest app version', v <= REVIEWED_APP, f'app {v}, checks complete up to {REVIEWED_APP}')
+    if cfg['app'] == 'patched':
+        code = re.sub(r"const PLACES = \[.*?\n\];", '', s, flags=re.S); left = collections.Counter(re.findall(r'4 Vallées|Nendaz|Verbier|Veysonnaz|CH-4115|46\.13&longitude', code + h))
+        lst('own.leftovers', 'Nothing in the app still belongs to another resort', [f'{k}: {n} places in the code' for k, n in left.items()], 0, None, cfg)
+    if cfg['id'] == '4vallees': return
+    for k, t in (('emergency', 'Rescue and clinic phone numbers'), ('avalanche', 'Avalanche bulletin region'), ('webcams', 'Webcam links'), ('weather', 'Weather point and heights'), ('licence', 'Permission to use the status data')):
+        c = cfg.get('confirmed_by_hand', {}).get(k); rec('hand.'+k, t + ' checked against the official source', True if c else None, c or 'needs a look by hand')
+
+def main():
+    a = argparse.ArgumentParser(); a.add_argument('resort'); a.add_argument('--app', default=os.path.join(HERE, '..') if os.path.exists(os.path.join(HERE, '..', 'app.js')) else os.path.join(HERE, '..', '4vallees')); a.add_argument('--only-routes', action='store_true', help='skip the slower screen checks (never enough for a verdict)'); a.add_argument('--report', default=os.path.join(HERE, 'reports')); a = a.parse_args()
+    cfg = json.load(open(a.resort, encoding='utf-8')); base = os.path.dirname(os.path.dirname(os.path.abspath(a.resort))); here = os.path.dirname(os.path.abspath(a.resort)); L = dict(DEFAULT, **cfg.get('limits', {}))
+    rd = lambda p: json.load(open(p if os.path.isabs(p) else next(q for q in (os.path.join(here, p), os.path.join(base, p), os.path.join(a.app, p)) if os.path.exists(q)), encoding='utf-8'))
+    cfg['_osm'] = rd(cfg['data']); cfg['_status'] = rd(cfg['status']) if cfg.get('status') else None
+    cfg['_only_routes'] = a.only_routes
+    data_checks(cfg, L, cfg['_osm']['elements']); site = make_site(cfg, a.app)
+    try: asyncio.run(app_checks(cfg, L, site))
+    except Exception as e: rec('run.crash', 'The check ran to the end', False, repr(e)[:300])
+    finally: shutil.rmtree(site, ignore_errors=True)
+    resort_checks(cfg, a.app)
+    if a.only_routes: rec('screen.skipped', 'Screen checks', None, 'skipped')
+    f = [r for r in RES if r['ok'] is False]; u = [r for r in RES if r['ok'] is None]; verdict = 'FAIL' if f else 'NOT COMPLETE' if u else 'PASS'
+    os.makedirs(a.report, exist_ok=True); json.dump(dict(resort=cfg['name'], when=datetime.datetime.now().isoformat(timespec='minutes'), verdict=verdict, results=RES), open(os.path.join(a.report, cfg['id'] + '.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    print(f"\n{cfg['name']}: {verdict} – {len(RES)-len(f)-len(u)} passed, {len(f)} failed, {len(u)} not checked"); sys.exit(0 if verdict == 'PASS' else 1 if f else 2)
+if __name__ == '__main__': main()

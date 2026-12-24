@@ -1,0 +1,69 @@
+{
+ "id": "4vallees",
+ "name": "4 Vallées",
+ "app": "as-is",
+ "data": "osm.json",
+ "status": "status/status.json",
+ "limits": {},
+ "accepted": {
+  "status.runs": {
+   "Chaux (Red)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Lacs (Black)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Lacs II (Red)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Route de Médran (Blue)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Tsarbonné (Red)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Etablons (Red)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Planards-Esserts (Red)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Route du Marteau (Blue)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Sud (Red)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Taillay (Blue)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Tournelle (Red)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Cabane (Red)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Fontaines - Prarion (Black)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Gentianes téléski (Red)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Greppon Blanc piste de liaison (Red)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Greppon Blanc piste de téléskis, partie inférieure (III) (Red)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Inalpe (Blue)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Matze (Red)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Patiefray (Red)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Siviez (Red)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Theytaz 1 ( Slow zone) (Blue)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Tracouet - bas de piste (Red)": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "FIS - ": "one line on the map, three sections in the list – handled in the app"
+  },
+  "status.lifts": {
+   "Barnes Line": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Tapis Esserts": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Tapis Rouge": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Tapis Tzoumaz": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Tapis de Tracouet": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Thyon 2000": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Tapis du lac": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it",
+   "Télécorde du snowtubbing": "no run or lift with this name on the map (looked up 24.12.2026) – the app shows no status for it"
+  },
+  "reach.lifts": {
+   "w28278307": "Moulins: practice lift below Verbier, not linked to the other lifts",
+   "w29434201": "unnamed rope tow near Savoleyres, not linked",
+   "w135754700": "Riddes–Isérables: village cable car, not a ski lift",
+   "w240523281": "practice carpet at Tracouet",
+   "w912543990": "practice lift at Tracouet",
+   "w976214566": "not in the ski area",
+   "w1357862813": "not in the ski area",
+   "w1385525986": "industrial funicular",
+   "w1580239244": "practice carpet in Haute-Nendaz village"
+  },
+  "reach.restaurants": {
+   "n310592457": "village restaurant away from the slopes",
+   "n1272352395": "village restaurant away from the slopes",
+   "n4579459592": "village restaurant away from the slopes",
+   "n4579461092": "village restaurant away from the slopes",
+   "n4579461093": "village restaurant away from the slopes",
+   "n9032014310": "village restaurant away from the slopes",
+   "n9280476705": "village restaurant away from the slopes",
+   "n9280476714": "village restaurant away from the slopes",
+   "n9280476715": "village restaurant away from the slopes",
+   "n9396132428": "village restaurant away from the slopes"
+  }
+ },
+ "confirmed_by_hand": {}
+}
