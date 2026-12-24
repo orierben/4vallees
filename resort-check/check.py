@@ -6,7 +6,7 @@ RULE: every new feature or new kind of test in the app also gets a check here (s
 """
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 65      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 66      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -45,8 +45,8 @@ def make_site(cfg, app):
     j = lambda x: json.dumps(x, ensure_ascii=False)
     if cfg['app'] == 'patched':
         one(r"const BBOX = \{.*?\};", f"const BBOX = {j(cfg['bbox'])};"); one(r"const START = \{.*?\};", f"const START = {j(cfg['start'])};")
-        one(r"const PLACES = \[.*?\n\];", f"const PLACES = {j(cfg['places'])};"); one(r"const EXCLUDE = \[.*?\]\];", f"const EXCLUDE = {j(cfg.get('exclude', []))};")
-    one(r"window\.__plan = planRoute;", "window.__plan = planRoute; window.__chk = { elevAt, dist, PLACES, NAV_LIFTS, NAV_LEVELS, buildGraph, startsNear, dijkstraAll, isLink, inVillage, get ST() { return ST; }, setLevel(l) { navLevel = l; } };")
+        one(r"const PLACES = \[.*?\n\];", f"const PLACES = {j(cfg['places'])};"); one(r"const EXCLUDE = \[.*?\]\];", f"const EXCLUDE = {j(cfg.get('exclude', []))};"); one(r"const OFFPISTE_FROM = \d+;", f"const OFFPISTE_FROM = {int(cfg['offpiste_from'])};")
+    one(r"window\.__plan = planRoute;", "window.__plan = planRoute; window.__chk = { elevAt, dist, PLACES, NAV_LIFTS, NAV_LEVELS, buildGraph, startsNear, dijkstraAll, isLink, inVillage, get stats() { return stats; }, get ST() { return ST; }, setLevel(l) { navLevel = l; } };")
     open(d + '/app.js', 'w', encoding='utf-8').write(s); json.dump(cfg['_osm'], open(d + '/osm.json', 'w'))
     os.makedirs(d + '/status', exist_ok=True); p = d + '/status/status.json'
     if os.path.exists(p): os.remove(p)
@@ -118,6 +118,24 @@ async def app_checks(cfg, L, site):
             await p.fill('#search', name); await p.wait_for_timeout(350)
             if name.lower()[:8] not in (await p.inner_text('#sres')).lower(): miss.append(f'{kind} “{name}”')
         lst('screen.search', 'Search finds what exists', miss, int(len(pick)*(1-L['search'])), len(pick), cfg); await p.context.close()
+        p = await page(h=667); left = await p.evaluate('''async()=>{const W=t=>new Promise(r=>setTimeout(r,t)),out=[];document.getElementById('brand').click();await W(400);document.getElementById('stTour').click();await W(600);
+          for(let i=0;i<30&&document.getElementById('tour');i++){const c=document.getElementById('tourCard').getBoundingClientRect(),h=document.getElementById('tourHole'),b=h.getBoundingClientRect(),n=document.getElementById('tourT').textContent;await W(350);const q=h.getBoundingClientRect();
+            if(c.left<0||c.top<0||c.right>innerWidth||c.bottom>innerHeight)out.push(n+': the text leaves the screen');if(!h.className&&(q.width<30||q.top<c.bottom&&q.bottom>c.top&&q.left<c.right&&q.right>c.left))out.push(n+': the text covers the button');document.getElementById('tourNext').click();await W(50)}
+          if(document.getElementById('tour'))out.push('the tour does not end');return out}'''); await p.context.close(); lst('screen.tour', 'The tour points at real buttons and fits a small phone', left, 0, None, cfg)
+        # a car far from the resort must not count as riding; the same movement down a run must
+        line = await (P0 := await page()).evaluate("(()=>{let b=null;for(const f of __DB.byId.values())if(f.kind==='piste'&&!f.area&&f.tags['piste:type']==='downhill'&&(!b||f.coords.length>b.length))b=f.coords;return b})()"); await P0.context.close()
+        async def ride(shift, start=True):
+            p = await page(geo={'longitude': line[0][0]+shift, 'latitude': line[0][1], 'accuracy': 5}); await p.click('#btnMe'); await p.wait_for_timeout(2500)
+            if start: await p.click('#btnStats'); await p.click('#bMeasure'); await p.wait_for_timeout(300); await p.click('#sheetClose')
+            a = list(line[0]); k = 0
+            for _ in range(9):   # about 12 m every second along the line
+                left = 12
+                while left > 0 and k < len(line)-1:
+                    d = DIST(a, line[k+1]); f = min(1, left/d) if d else 1; a = [a[0]+(line[k+1][0]-a[0])*f, a[1]+(line[k+1][1]-a[1])*f]; left -= min(left, d) if d else 0; k += f >= 1
+                await p.context.set_geolocation({'longitude': a[0]+shift, 'latitude': a[1], 'accuracy': 5}); await p.wait_for_timeout(1000)
+            r = await p.evaluate("[__chk.stats.dist, __chk.stats.max, document.getElementById('speedo').hidden]"); await p.context.close(); return r
+        car, ski, idle = await ride(1.5), await ride(0), await ride(0, False)
+        rec('stats.only-riding', 'Measured only after Start and on the mountain, not in the car', car[0] == 0 and car[1] == 0 and idle[0] == 0 and idle[2] and ski[0] > 40 and not ski[2], f'without Start {idle[0]:.0f} m, far away {car[0]:.0f} m, on a run {ski[0]:.0f} m, top {ski[1]} km/h')
         run = next(t for t in pick if t[0] == 'run'); q = [run[2][0]+0.0011, run[2][1]+0.0006]   # about 100 m beside a run
         p = await page(geo={'longitude': q[0], 'latitude': q[1], 'accuracy': 8}); await p.click('#btnMe'); await p.wait_for_timeout(1500); await p.click('#btnSos'); await p.wait_for_timeout(1500)
         try: la, lo = [float(x) for x in (await p.inner_text('#sosPos')).split(', ')]; e = DIST([lo, la], q); rec('sos.position', 'Emergency shows the real position, also off-piste', e <= L['sos_m'], f'{e:.1f} m off')

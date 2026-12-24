@@ -23,5 +23,5 @@ run('wrong heights', {'reach.lifts'}, env={'RC_TEST_HEIGHTS': '1'})
 run('lift direction ignored', {'height.lifts'}, env={'RC_TEST_HEIGHTS': '1'}, app=lambda s: s.replace('eb < ea - 10 ? f.coords.slice().reverse() : f.coords', 'false ? 0 : f.coords'))
 run('view dives into the mountain', {'view.camera'}, env={'RC_TEST_HEIGHTS': '1'}, app=lambda s: s.replace('map.transformCameraUpdate = t => {', 'map.transformCameraUpdate = t => { return {};'))
 P = [['Haute-Nendaz', 'Village · gondola', 7.2912, 46.1798, 15, 'x'], ['Siviez', 'Base', 7.3158, 46.1353, 15, 'x']]
-run('another resort', {'own.leftovers'}, cfg=dict(id='other', name='Other', app='patched', bbox=dict(s=46.02, w=7.14, n=46.245, e=7.47), start=dict(center=[7.29, 46.128], zoom=11.45, pitch=56, bearing=-12), places=P, exclude=[]))
+run('another resort', {'own.leftovers'}, cfg=dict(id='other', name='Other', app='patched', bbox=dict(s=46.02, w=7.14, n=46.245, e=7.47), start=dict(center=[7.29, 46.128], zoom=11.45, pitch=56, bearing=-12), places=P, exclude=[], offpiste_from=1800))
 shutil.rmtree(W); print('ALL CAUGHT' if not bad else f'{bad} NOT CAUGHT'); sys.exit(bad)

@@ -9,6 +9,7 @@ const BBOX = { s: 46.02, w: 7.14, n: 46.245, e: 7.47 };
 const START = { center: [7.29, 46.128], zoom: 11.45, pitch: 56, bearing: -12 };
 const INTRO = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : { center: [7.27, 46.09], zoom: 10.6, pitch: 40, bearing: -50 };   // where the opening flight starts
 const EXAG = 1.35;
+const OFFPISTE_FROM = 1800;   // metres; above this, riding away from the marked runs counts too
 const DATA_VERSION = 4;
 const OVERPASS = [
   'https://overpass.osm.ch/api/interpreter',          // OSM Switzerland – fast and less busy
@@ -229,7 +230,7 @@ function meetFromFriends() {
 
 // ---------- whole trip (all days in this phone) ----------
 function tripStats() {
-  const days = savedDays().map(d => ({ d, st: d === todayKey() ? stats : (store.get('stats_' + d, null) || {}) })).filter(x => x.st && (x.st.dist > 200 || x.st.desc > 50));
+  const days = savedDays().map(d => ({ d, st: d === todayKey() ? stats : okStats(store.get('stats_' + d, null)) })).filter(x => x.st && (x.st.dist > 200 || x.st.desc > 50));
   const sum = days.reduce((a, x) => ({ desc: a.desc + (x.st.desc || 0), dist: a.dist + (x.st.dist || 0), max: Math.max(a.max, x.st.max || 0), top: Math.max(a.top, x.st.top || 0) }), { desc: 0, dist: 0, max: 0, top: 0 });
   return { days, sum };
 }
@@ -1214,13 +1215,51 @@ function startGeo() {
   }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
 }
 const todayKey = () => new Date().toLocaleDateString('en-CA');
+const newStats = () => ({ day: todayKey(), max: 0, desc: 0, dist: 0, top: 0, snow: 1 });
+// Only riding counts – not the car, the bus or a walk at home: on a mapped run, or high up in the ski area (off-piste).
+const okStats = st => st && st.snow ? st : {};   // days saved before this rule existed may hold car trips
+let onSnow = false, runGrid = null, runGridN = 0;
+function nearRun(ll, m) {
+  const C = 0.002, key = (x, y) => Math.floor(x / C) + ':' + Math.floor(y / C);
+  if (!runGrid || runGridN !== DB.byId.size) {
+    runGrid = new Map(); runGridN = DB.byId.size;
+    for (const f of DB.byId.values()) if (f.kind === 'piste' && f.tags['piste:type'] === 'downhill') for (let i = 1; i < f.coords.length; i++) {
+      const a = f.coords[i - 1], b = f.coords[i], n = Math.max(1, Math.ceil(dist(a, b) / 25));
+      for (let j = 0; j <= n; j++) { const p = [a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n], k = key(...p); (runGrid.get(k) || runGrid.set(k, []).get(k)).push(p); } }
+  }
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of runGrid.get(key(ll[0] + i * C, ll[1] + j * C)) || []) if (dist(p, ll) <= m) return true;
+  return false;
+}
 let stats = store.get('stats', null);
-if (!stats || stats.day !== todayKey()) stats = { day: todayKey(), max: 0, desc: 0, dist: 0, top: 0 };
+if (!stats || !stats.snow || stats.day !== todayKey()) stats = newStats();
 let lastFix = null, statsSaved = 0;
+// Start / Stop: nothing is measured or drawn until the person asks for it. Stays on when the app is reopened, ends with the day.
+let measure = store.get('measure', null); if (measure && measure.day !== todayKey()) measure = null;
+const measuring = () => !!measure && measure.day === todayKey();
+function setMeasure(on) {
+  measure = on ? { day: todayKey(), t: Date.now() } : null; store.set('measure', measure);
+  lastFix = null; onSnow = false; trackCut = true;
+  if (on) startGeo(); else { store.set('stats', stats); store.set('stats_' + stats.day, stats); if (trackDirty) saveTrack(); }
+  buzz(20); paintMeasure();
+}
+function paintMeasure() {
+  const on = measuring(), ride = onSnow || simOn;
+  $('btnStats').classList.toggle('rec', on);
+  $('speedo').hidden = !(on || (simOn && spdShown >= 5));
+  $('speedo').classList.toggle('rec', on);
+  $('spLine').hidden = !ride; $('spWait').hidden = ride;
+  $('spNow').textContent = ride ? Math.round(spdShown) : '–'; $('spTop').textContent = stats.max || 0;
+}
+const measureBox = () => `<div class="btns"><button class="btn ${measuring() ? 'stop' : 'brand'}" id="bMeasure" style="height:58px;font-size:18px">${measuring() ? '■ Stop' : '▶ Start'}</button></div>
+  <p class="note" style="margin-top:4px">${measuring() ? `Measuring since ${new Date(measure.t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}${onSnow ? '' : ' · counts as soon as you’re riding on the mountain'}.` : 'Nothing is measured until you press Start. Start again as often as you like – the day adds up.'}</p>`;
 async function trackStats(c) {
-  if (stats.day !== todayKey()) stats = { day: todayKey(), max: 0, desc: 0, dist: 0, top: 0 };
+  if (!measuring()) { if (measure) setMeasure(false); return; }
+  if (stats.day !== todayKey()) stats = newStats();
   const ll = [c.longitude, c.latitude], t = Date.now(); let lastV = null;
   const de = await elevAt(ll), e = de != null ? de : (c.altitude != null ? c.altitude : null);
+  if (!measuring()) return;   // stopped while the height was being looked up
+  onSnow = inArea(ll) && ((e != null && e >= OFFPISTE_FROM) || nearRun(ll, 80));
+  if (!onSnow) { lastFix = null; paintMeasure(); return; }
   if (lastFix && c.accuracy <= 30) {
     const d = dist(lastFix.ll, ll), dt = (t - lastFix.t) / 1000;
     if (dt > 0.5 && d < 3000) {
@@ -1238,21 +1277,22 @@ async function trackStats(c) {
   if (t - statsSaved > 10000) { store.set('stats', stats); store.set('stats_' + stats.day, stats); statsSaved = t; }
 }
 const statsLine = st => st && (st.max || st.desc) ? `${st.max || 0} km/h top · ${nf(st.desc || 0)} m down · ${((st.dist || 0) / 1000).toFixed(1)} km` : '';
-async function showMe() {
-  if (sheetOpenFor('me')) return closeSheet();
+async function showMe(again) {
+  if (again !== true && sheetOpenFor('me')) return closeSheet();
   if (viewDay !== todayKey()) return showPastDay();
   const here = myPos ? await elevAt([myPos.lon, myPos.lat]) : null;
-  openSheet(me.name ? `${me.emoji} ${me.name}` : 'My day', dayPicker() + statTiles([
+  openSheet(me.name ? `${me.emoji} ${me.name}` : 'My day', dayPicker() + measureBox() + statTiles([
     ['Top speed', stats.max ? stats.max + ' km/h' : '—'],
     ['Vertical down', stats.desc ? nf(stats.desc) + ' m' : '—'],
     ['Distance', stats.dist ? (stats.dist / 1000).toFixed(1) + ' km' : '—'],
     ['Highest point', stats.top ? nf(stats.top) + ' m' : '—']
-  ]) + (myPos ? kv([['Altitude now', here ? '≈ ' + nf(here) + ' m' : ''], ['GPS accuracy', '± ' + Math.round(myPos.acc || 0) + ' m']]) : '<div class="explain">Turn on location (the target button) to start measuring your day.</div>') +
-    trackSection() + tripSection() + '<p class="note">Measured only while the app is open on screen; resets every day. Friends in your group can see your stats, but not your route.</p>' + (myPos ? actions([myPos.lon, myPos.lat]) : ''), 'Today · ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }), 'me');
+  ]) + (myPos ? kv([['Altitude now', here ? '≈ ' + nf(here) + ' m' : ''], ['GPS accuracy', '± ' + Math.round(myPos.acc || 0) + ' m']]) : '') +
+    trackSection() + tripSection() + '<p class="note">Measured only on the mountain and while the app is open on screen; resets every day. Friends in your group can see your stats, but not your route.</p>' + (myPos ? actions([myPos.lon, myPos.lat]) : ''), 'Today · ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }), 'me');
   bindTrackSection(); bindTrip();
+  $('bMeasure').onclick = () => { setMeasure(!measuring()); showMe(true); };
 }
 function showPastDay() {
-  const st = store.get('stats_' + viewDay, {}) || {};
+  const st = okStats(store.get('stats_' + viewDay, {}));
   openSheet(me.name ? `${me.emoji} ${me.name}` : 'My day', dayPicker() + statTiles([
     ['Top speed', st.max ? st.max + ' km/h' : '—'],
     ['Vertical down', st.desc ? nf(st.desc) + ' m' : '—'],
@@ -1269,13 +1309,12 @@ function updateSpeed(c) {
   let v = c.speed != null && c.speed >= 0 ? c.speed * 3.6 : null;
   if (v == null && spdPrev && c.accuracy <= 25) { const dt = (t - spdPrev.t) / 1000; if (dt > 0.8) v = dist(spdPrev.ll, ll) / dt * 3.6; }
   if (c.accuracy <= 25 || !spdPrev) spdPrev = { ll, t };
-  $('spTop').textContent = stats.max || 0;
-  if (v == null || v > 130) return;
+  if (v == null || v > 130) return paintMeasure();
   spdShown = v < 3 ? 0 : spdShown ? spdShown * 0.35 + v * 0.65 : v;   // light smoothing, 0 when standing
-  $('spNow').textContent = Math.round(spdShown); $('spTop').textContent = stats.max || 0;
-  if (spdShown >= 5) { $('speedo').hidden = false; clearTimeout(updateSpeed.h); updateSpeed.h = setTimeout(() => ($('speedo').hidden = true), 45000); }   // only while moving
-  clearTimeout(updateSpeed.t); updateSpeed.t = setTimeout(() => { spdShown = 0; $('spNow').textContent = '0'; }, 8000);
+  paintMeasure();
+  clearTimeout(updateSpeed.t); updateSpeed.t = setTimeout(() => { spdShown = 0; paintMeasure(); }, 8000);
 }
+$('speedo').onclick = () => { viewDay = todayKey(); showMe(true); };
 // far from the ski area (e.g. testing at home)
 const inArea = ll => ll[0] > BBOX.w - 0.1 && ll[0] < BBOX.e + 0.1 && ll[1] > BBOX.s - 0.1 && ll[1] < BBOX.n + 0.1;
 let awayShown = null;
@@ -1640,17 +1679,19 @@ function savedDays() {
   try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), m = k && k.match(/^fv4_(?:track|stats)_(\d{4}-\d{2}-\d{2})$/); if (m) out.add(m[1]); } } catch {}
   return [...out].sort().reverse();
 }
+let trackCut = false;   // measuring was stopped and started: no line across the pause
 let trackOn = store.get('trackOn', true), trackSaved = 0, trackDirty = false;
 function recordTrack(c) {
+  if (!measuring()) return;
   if (track.day !== todayKey()) { store.set(trackKey(track.day), track); track = { day: todayKey(), pts: [] }; if (viewDay !== todayKey()) viewDay = viewDay; }
   if (c.accuracy > 30) return;
   const ll = [+c.longitude.toFixed(6), +c.latitude.toFixed(6)], t = Date.now(), last = track.pts[track.pts.length - 1];
-  if (last) {
+  if (last && !trackCut) {
     const d = dist([last[0], last[1]], ll), dt = (t - last[2]) / 1000;
     if (d < Math.max(10, c.accuracy * 0.5)) return;            // ignore GPS jitter while standing
     const v = dt > 0 ? d / dt * 3.6 : 0; if (v > 140) return;   // ignore jumps
     track.pts.push([ll[0], ll[1], t, Math.round(v)]);
-  } else track.pts.push([ll[0], ll[1], t, 0]);
+  } else { track.pts.push(last ? [ll[0], ll[1], t, 0, 1] : [ll[0], ll[1], t, 0]); trackCut = false; }
   if (track.pts.length > 8000) track.pts.splice(0, track.pts.length - 8000);
   trackDirty = true;
   if (t - trackSaved > 15000) { saveTrack(); trackSaved = t; }
@@ -1667,7 +1708,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function trackGeo() {
   const f = [], p = viewed().pts;
   for (let i = 1; i < p.length; i++) {
-    if (p[i][2] - p[i - 1][2] > 10 * 60000) continue;          // gap (app was closed) – don't draw a straight jump
+    if (p[i][4] || p[i][2] - p[i - 1][2] > 10 * 60000) continue;          // gap (app was closed) – don't draw a straight jump
     f.push({ type: 'Feature', properties: { v: p[i][3] }, geometry: { type: 'LineString', coordinates: [[p[i - 1][0], p[i - 1][1]], [p[i][0], p[i][1]]] } });
   }
   return { type: 'FeatureCollection', features: f };
@@ -1694,7 +1735,7 @@ function setTrackOn(on) {
 function showTrack() {
   setTrackOn(true); drawTrack(true);
   const pts = viewed().pts;
-  if (pts.length < 2) { status(viewDay === todayKey() ? 'No route yet today – turn on your location and start skiing.' : 'No route saved for that day.', 4000); return; }
+  if (pts.length < 2) { status(viewDay === todayKey() ? 'No route yet today – press Start in My day.' : 'No route saved for that day.', 4000); return; }
   const b = new maplibregl.LngLatBounds(); for (const p of pts) b.extend([p[0], p[1]]);
   closeSheet(); fitView(b, 15);
 }
@@ -1704,7 +1745,7 @@ const trackSection = () => {
   const P = viewed().pts, n = P.length, first = n ? new Date(P[0][2]) : null, lastT = n ? new Date(P[n - 1][2]) : null;
   const hm = d => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   return `<h3>${viewDay === todayKey() ? 'My route today' : 'My route · ' + dayLabel(viewDay)}</h3>
-  <label class="tog"><span><b>Show my route on the map</b><div class="sub note" style="margin:0">${n > 1 ? `${hm(first)}–${hm(lastT)} · colour = speed` : viewDay === todayKey() ? 'Starts drawing as soon as you move' : 'No route saved'}</div></span><input type="checkbox" id="tTrack" ${trackOn ? 'checked' : ''}></label>
+  <label class="tog"><span><b>Show my route on the map</b><div class="sub note" style="margin:0">${n > 1 ? `${hm(first)}–${hm(lastT)} · colour = speed` : viewDay === todayKey() ? 'Drawn while you’re measuring' : 'No route saved'}</div></span><input type="checkbox" id="tTrack" ${trackOn ? 'checked' : ''}></label>
   <div class="row" style="gap:6px;font-size:12px;color:var(--muted)"><span>slow</span><span style="flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,#7c3aed,#2563eb,#06b6d4,#f59e0b,#ef4444)"></span><span>75+ km/h</span></div>
   <div class="btns"><button class="btn brand" id="bTrack">See this route on the map</button></div>
   <div class="btns"><button class="btn alt" id="bShareDay">📤 Share my day</button></div>`;
@@ -2806,7 +2847,7 @@ async function dayCard(trip) {
     const ts = tripStats(); st = ts.sum; P = [];
     for (const x of ts.days) { const t = x.d === track.day ? track : store.get(trackKey(x.d), null); if (t && t.pts) P.push(...t.pts); }
     P.sort((a, b) => a[2] - b[2]);
-  } else { P = viewed().pts; const sd = store.get('stats_' + day, {}) || {}; st = day === todayKey() && (stats.dist || 0) >= (sd.dist || 0) ? stats : sd; }
+  } else { P = viewed().pts; const sd = okStats(store.get('stats_' + day, {})); st = day === todayKey() && (stats.dist || 0) >= (sd.dist || 0) ? stats : sd; }
   const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
   const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0b1e3a'); bg.addColorStop(.6, '#163a7a'); bg.addColorStop(1, '#2b5cb8');
@@ -2843,7 +2884,7 @@ async function dayCard(trip) {
     g.setLineDash([]);
     const col = v => v < 15 ? '#a78bfa' : v < 35 ? '#60a5fa' : v < 55 ? '#22d3ee' : v < 75 ? '#fbbf24' : '#f87171';
     for (const pass of [0, 1]) for (let i = 1; i < P.length; i++) {
-      if (P[i][2] - P[i - 1][2] > 10 * 60000) continue;
+      if (P[i][4] || P[i][2] - P[i - 1][2] > 10 * 60000) continue;
       const a = xy(P[i - 1]), b = xy(P[i]);
       g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]);
       g.strokeStyle = pass ? col(P[i][3]) : 'rgba(255,255,255,.9)'; g.lineWidth = pass ? 7 : 13; g.stroke();
@@ -2994,7 +3035,8 @@ function showSettings() {
     <div class="btns"><button class="btn brand" id="dlOff">${offlineBusy ? 'Saving map…' : at ? 'Save the map again' : 'Save the map'}</button></div>
     ${accountSection()}
     <h3>App</h3><div class="row"><span class="grow"><b>Version ${APP_VERSION || '–'}</b><div class="sub" id="stUpd">Runs and lifts: OpenStreetMap${dataStamp ? ', ' + day(dataStamp) : ''}</div></span></div>
-    <div class="btns"><button class="btn alt" id="stCheck">Check for update</button><button class="btn alt" id="reData">Refresh map data</button></div>`, 'Saved automatically', 'settings');
+    <div class="btns"><button class="btn alt" id="stCheck">Check for update</button><button class="btn alt" id="reData">Refresh map data</button></div>
+    <div class="btns"><button class="btn alt" id="stTour">Show me around</button></div>`, 'Saved automatically', 'settings');
   const nm = $('stName');
   nm.oninput = () => { const n = nm.value.trim(); if (n || !grp) { me.name = n; saveProfile(); } };
   nm.onblur = () => { if (!nm.value.trim() && grp) nm.value = me.name; };   // friends in a group need a name
@@ -3005,7 +3047,7 @@ function showSettings() {
   $('stVoice').onchange = e => { voiceOn = e.target.checked; store.set('voice', voiceOn); if (!voiceOn && 'speechSynthesis' in window) speechSynthesis.cancel(); if (navOn) updateNavBar(); };
   $('dlOff').onclick = () => downloadOffline($('dlOff'));
   $('reData').onclick = () => { closeSheet(); loadData(true); };
-  $('stCheck').onclick = checkVersion;
+  $('stCheck').onclick = checkVersion; $('stTour').onclick = startTour;
 }
 async function checkVersion() {
   const b = $('stCheck'), say = t => { if ($('stUpd')) $('stUpd').textContent = t; };
@@ -3024,6 +3066,56 @@ async function checkVersion() {
   if (b.isConnected) b.disabled = false;
 }
 $('brand').onclick = showSettings;
+// ---------- a short tour of the buttons, once for a new user (again any time from Settings) ----------
+const TOUR = [
+  [null, 'The map', 'Tap any run, lift or restaurant to see its details, and “Take me there” for directions. Drag to move, pinch to zoom. Two fingers up or down tilt the view, twisting turns it.'],
+  ['#btnSearch', 'Explore', 'Find any run, lift, restaurant or area by name, and see what’s open today.'],
+  ['#btnWx', 'Weather', 'Snow, sun and wind on the mountain, with the avalanche bulletin and webcams.'],
+  ['#btnLegend', 'Guide', 'What the run colours and lift types mean, and how to use the map.'],
+  ['#btnStats', 'My day', 'Press Start to measure speed, vertical and distance and to draw your route. Press Stop when you’re done. Keep the app open on the screen while measuring.'],
+  ['#friendsBtn', 'Friends', 'Start a group or join one. Friends you approve appear live on the map, and you choose when to share your own position.'],
+  ['#btnMe', 'Where am I?', 'Jumps to your position on the map.'],
+  ['#btn3d,#btnLayers', 'Map view', 'Switch between 3D and flat, and pick the winter, satellite or other map style.'],
+  ['#btnSos', 'Emergency', 'Your exact position, rescue phone numbers to call, and a button that alerts your group.'],
+  ['#brand', 'Settings', 'Your profile, voice directions and saving the map for use without signal. You can watch this tour again from there.']
+];
+if (!store.get('welcomed2', false)) store.set('newUser', true);
+const tourDue = () => store.get('newUser', false) && !store.get('toured', false);
+let tourAt = -1;
+function tourEnd() { store.set('toured', true); tourAt = -1; const t = $('tour'); if (t) t.remove(); }
+function tourStep(i) {
+  if (i >= TOUR.length) return tourEnd();
+  tourAt = i; const [sel, title, text] = TOUR[i], last = i === TOUR.length - 1;
+  let t = $('tour');
+  if (!t) { t = document.createElement('div'); t.id = 'tour'; t.setAttribute('role', 'dialog'); t.setAttribute('aria-modal', 'true'); t.setAttribute('aria-labelledby', 'tourT'); document.body.appendChild(t); t.innerHTML = '<i id="tourHole"></i><div id="tourCard"></div>'; }
+  $('tourCard').innerHTML = `<div class="tr-top"><small>${i + 1} of ${TOUR.length}</small>${last ? '' : '<button id="tourSkip">Skip tour</button>'}</div><b id="tourT">${title}</b><p>${text}</p>
+    <div class="btns">${i ? '<button class="btn alt" id="tourBack">Back</button>' : ''}<button class="btn brand" id="tourNext">${last ? 'Done' : 'Next'}</button></div>`;
+  if (!last) $('tourSkip').onclick = tourEnd;
+  if (i) $('tourBack').onclick = () => tourStep(i - 1);
+  $('tourNext').onclick = () => tourStep(i + 1);
+  tourPlace(); $('tourNext').focus({ preventScroll: true });
+}
+function tourPlace() {
+  if (tourAt < 0) return;
+  const sel = TOUR[tourAt][0], hole = $('tourHole'), card = $('tourCard'), H = innerHeight, Wd = innerWidth; card.style.cssText = ''; hole.className = sel ? '' : 'none';
+  if (!sel) return;
+  const rs = [...document.querySelectorAll(sel)].map(e => e.getBoundingClientRect()), p = 6;
+  const L = Math.min(...rs.map(r => r.left)) - p, T = Math.min(...rs.map(r => r.top)) - p, R = Math.max(...rs.map(r => r.right)) + p, B = Math.max(...rs.map(r => r.bottom)) + p;
+  Object.assign(hole.style, { left: L + 'px', top: T + 'px', width: R - L + 'px', height: B - T + 'px' });
+  const h = card.offsetHeight, w = card.offsetWidth; let y = B + 14;
+  if (y + h > H - 12) y = T - h - 14;   // no room below: above it
+  if (y < 12) { y = Math.max(12, Math.min(H - h - 12, T)); }
+  card.style.transform = 'none'; card.style.top = y + 'px'; card.style.left = Math.max(12, Math.min(Wd - w - 12, (L + R) / 2 - w / 2)) + 'px';
+}
+window.addEventListener('resize', tourPlace);
+document.addEventListener('keydown', e => { if (tourAt >= 0 && e.key === 'Escape') tourEnd(); });
+function startTour() { closeSheet(); setTimeout(() => tourStep(0), 320); }
+// for a new user: once the welcome steps (or joining a group) are finished and the screen is free
+const tourWatch = () => tourDue() && splashGone.then(() => { let calm = 0; const iv = setInterval(() => {
+  if (!tourDue()) return clearInterval(iv);
+  calm = sheet.classList.contains('open') || navOn || $('a2hs') || tourAt >= 0 ? 0 : calm + 1;
+  if (calm >= 3) { clearInterval(iv); tourStep(0); }
+}, 500); });
 
 // ---- friends on the map ----
 const inRoster = id => !roster || !roster.members || !!roster.members[id];
@@ -3355,4 +3447,6 @@ function welcome(step) {
   }
 }
 setInterval(refreshFriends, 30000);
+tourWatch();
+if (measuring()) setTimeout(() => { trackCut = true; startGeo(); paintMeasure(); }, 1500);   // reopened while measuring
 })();

@@ -6,6 +6,7 @@
   "start": {"center": [0, 0], "zoom": 11.5, "pitch": 56, "bearing": 0},
   "places": [["Village name", "Village · name of the gondola", 0, 0, 15, "Village name"]],
   "exclude": [],
+  "offpiste_from": 1800,
   "data": "osm.json made by fetch_data.py",
   "status": null,
   "limits": {},

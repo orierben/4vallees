@@ -197,7 +197,10 @@ details.more summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44
 #speedo b{display:block;font-size:26px;line-height:1;font-weight:800;color:var(--ink);letter-spacing:-.5px}
 #speedo small{display:block;font-size:10.5px;font-weight:600;color:var(--muted);margin-top:3px}
 #speedo .top{color:var(--brand)}
-#speedo[hidden],#away[hidden]{display:none}
+#speedo.rec::before{content:'';position:absolute;left:10px;top:10px;width:8px;height:8px;border-radius:50%;background:#dc2626}
+#btnStats{position:relative}#btnStats.rec::after{content:'';position:absolute;right:26%;top:7px;width:9px;height:9px;border-radius:50%;background:#dc2626;border:2px solid #fff}
+.btn.stop{background:#dc2626}
+#speedo small[hidden],#speedo[hidden],#away[hidden]{display:none}
 #away{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 84px);z-index:6;display:flex;align-items:center;gap:10px;border-radius:16px;padding:9px 14px;font-size:13px;font-weight:600;color:var(--ink);max-width:92vw}
 #away button{border:0;border-radius:12px;background:var(--brand);color:#fff;font:inherit;font-weight:700;padding:8px 12px;white-space:nowrap}
 
@@ -355,6 +358,12 @@ body.navigating #navBar{bottom:calc(var(--sb) + 14px);padding:12px 12px 12px 20p
 #navTxt .ln{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#navTxt .sub2{font-weight:600;color:#3d4d63;margin-top:2px}
 body.navigating #speedo{bottom:calc(var(--sb) + 28px + var(--nb,86px));background:#fff}body.navigating #speedo b{font-size:32px}
 #brand{border:1px solid rgba(255,255,255,.75);text-align:left;color:inherit;font:inherit;cursor:pointer;min-width:0;padding-right:14px}#brand .bt{min-width:0}#brand .gear{width:21px;height:21px;color:#5a6b80;flex:none;margin-left:2px}#brand{flex:0 1 auto}#friendsBtn{flex:none}#brand small{max-width:36vw}#spacer{min-width:0}@media(max-width:350px){#brand small{display:none}}#brand:active{transform:scale(.985)}
+#tour{position:fixed;inset:0;z-index:60;overflow:hidden;touch-action:none}
+#tourHole{position:absolute;border-radius:24px;box-shadow:0 0 0 9999px rgba(8,18,34,.62),0 0 0 3px #fff;transition:left .25s,top .25s,width .25s,height .25s}#tourHole.none{left:50%!important;top:50%!important;width:0!important;height:0!important;box-shadow:0 0 0 9999px rgba(8,18,34,.45)}
+#tourCard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,calc(100vw - 24px));box-sizing:border-box;background:#fff;color:var(--ink);border-radius:24px;padding:14px 18px 16px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+#tourCard>b{display:block;font-size:20px;margin:2px 0 4px}#tourCard p{margin:0 0 12px;font-size:15.5px;line-height:1.4;color:var(--ink2)}
+.tr-top{display:flex;justify-content:space-between;align-items:center;min-height:44px}.tr-top small{color:var(--muted);font-weight:600}#tourSkip{border:0;background:none;color:var(--brand);font-weight:700;font-size:15px;padding:12px 0 12px 16px}
+@media(prefers-reduced-motion:reduce){#tourHole{transition:none}}
 </style>
 </head>
 <body>
@@ -394,7 +403,7 @@ body.navigating #speedo{bottom:calc(var(--sb) + 28px + var(--nb,86px));backgroun
   <button id="btnPlaces" hidden aria-hidden="true">Areas</button>
 </nav>
 
-<div id="speedo" class="glass" hidden aria-live="off"><b id="spNow">0</b><small>km/h · top <span class="top" id="spTop">0</span></small></div>
+<button id="speedo" class="glass" hidden aria-label="Speed – open My day"><b id="spNow">0</b><small id="spLine">km/h · top <span class="top" id="spTop">0</span></small><small id="spWait" hidden>waiting for the slopes</small></button>
 <div id="away" class="glass" hidden><span id="awayTxt"></span></div>
 <div id="navTop" hidden role="button" aria-label="Route steps"><span class="nico" id="navIco"></span><span class="ntx"><b id="navDist"></b><span id="navInstr"></span></span></div>
 <div id="navThen" hidden></div>
@@ -412,6 +421,6 @@ body.navigating #speedo{bottom:calc(var(--sb) + 28px + var(--nb,86px));backgroun
 <script src="maplibre-gl.js"></script>
 <script src="mqtt.min.js"></script>
 <script src="maplibre-contour.min.js"></script>
-<script src="app.js?v=65"></script>
+<script src="app.js?v=66"></script>
 </body>
 </html>
