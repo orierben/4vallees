@@ -913,7 +913,11 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "# per cabin":"$1 בקרון",
 "# per chair":"$1 בכיסא",
 "# per carrier":"$1 במתקן",
-"# / h":"$1 בשעה"};
+"# / h":"$1 בשעה",
+"# m on the map":"$1 מ׳ על המפה",
+"# km on the map":"$1 ק״מ על המפה",
+"§ · steepest 50 m":"$1 · 50 המ׳ התלולים ביותר",
+"The map stopped – close the app and open it again":"המפה נעצרה. סגרו את האפליקציה ופתחו שוב"};
 const heRules = [], heSeen = new Map(), heSkip = '[data-raw],#map .maplibregl-ctrl-attrib,script,style';
 if (HEB) for (const k in HE) if (/[§#]/.test(k)) {
   let n = 0; const kinds = [];
@@ -1291,9 +1295,11 @@ const style = {
 
 // sharpness: start sharp, and step down on this phone only if moving the map isn't smooth
 let pr = Math.min(window.devicePixelRatio || 1, TOUCH ? store.get('pr', 2) : 2);
+// The page started again because the phone ran out of graphics memory: go back to where the user was.
+const BACK = (() => { try { const v = JSON.parse(sessionStorage.fv4_back || 'null'); delete sessionStorage.fv4_back; return v && Date.now() - v.t < 60e3 ? v : null; } catch { return null; } })();
 const map = new maplibregl.Map({
-  container: 'map', style, ...START, ...(INTRO || {}), maxPitch: TOUCH ? 70 : 75, attributionControl: { compact: true },
-  prefetchZoomDelta: TOUCH ? 1 : 3, refreshExpiredTiles: false,
+  container: 'map', style, ...START, ...(INTRO || {}), ...(BACK ? BACK.view : {}), maxPitch: TOUCH ? 70 : 75, attributionControl: { compact: true },
+  prefetchZoomDelta: TOUCH ? 1 : 3, ...(TOUCH ? { maxTileCacheSize: 12 } : {}), refreshExpiredTiles: false,
   pixelRatio: pr, fadeDuration: 0, minZoom: 2, maxZoom: 16.5, renderWorldCopies: false,
   // We set the camera's target height ourselves (from the real elevation model). MapLibre's own
   // ground-clamping uses whatever terrain tile happens to be loaded and made fly-to targets miss.
@@ -1307,6 +1313,33 @@ const map = new maplibregl.Map({
   const M = maplibregl.Marker.prototype, up = M._updateOpacity;
   if (up) M._updateOpacity = function (now) { if (now || !this._map || !this._map.isMoving()) return up.call(this, now); };
 }
+// Graphics memory. The library paints the map onto pictures of 2048 × 2048 that it lays over the mountains, keeps up to 30 of them and gives
+// each a depth buffer of its own: almost 1 GB, and an iPhone then stops drawing the map altogether. They are painted one after the other, so
+// one depth buffer is enough for all; phones also keep fewer, slightly smaller ones.
+let lowMem = store.get('lowMem', 0);
+map.on('terrain', () => {
+  const T = map.terrain, R = map.painter && map.painter.renderToTexture, pool = R && R.pool; if (!pool || pool.__lean || typeof pool._createObject !== 'function') return;
+  pool.__lean = true;
+  if (TOUCH && !pool._objects.length) { pool._tileSize = Math.round(T.tileManager.tileSize * (lowMem > 1 ? 1 : lowMem ? 1.5 : 1.75)); pool._size = 18; }
+  const make = pool._createObject.bind(pool), ctx = pool._context, own = ctx.createRenderbuffer; let depth = null;
+  pool._createObject = id => { ctx.createRenderbuffer = function (...a) { return depth || (depth = own.apply(this, a)); }; try { return make(id); } finally { ctx.createRenderbuffer = own; } };
+});
+// If the phone still takes the graphics away: use less from now on, and bring the map back by itself.
+let gpuLost = 0;
+function mapBack() {
+  if (!gpuLost || document.hidden) return;
+  let last = 0; try { last = +sessionStorage.fv4_backAt || 0; } catch {}
+  if (Date.now() - last < 20e3) { status('The map stopped – close the app and open it again', 8000); return; }
+  const c = map.getCenter(); try {
+    sessionStorage.fv4_backAt = Date.now();
+    sessionStorage.fv4_back = JSON.stringify({ t: Date.now(), view: { center: [c.lng, c.lat], zoom: Math.min(15.5, map.getZoom()), pitch: map.getPitch(), bearing: map.getBearing() }, is3d, nav: navOn && !simOn && route ? { target: route.target, label: route.label, voice: voiceOn } : null });
+  } catch { return; }
+  if (measure) { store.set('stats', stats); if (trackDirty) saveTrack(); }
+  location.reload();
+}
+map.on('webglcontextlost', () => { gpuLost = Date.now(); if (!document.hidden) { lowMem = Math.min(2, lowMem + 1); store.set('lowMem', lowMem); pr = Math.max(1.5, pr - 0.25); if (TOUCH) store.set('pr', pr); } setTimeout(mapBack, 2500); });
+map.on('webglcontextrestored', () => { gpuLost = 0; });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && gpuLost) setTimeout(mapBack, 1500); });
 // Our own scale bar: the library's asks the graphics chip for the terrain under two points on every frame, and the whole map waits for the answer.
 map.addControl({
   onAdd(m) {
@@ -4004,6 +4037,15 @@ if (window.ResizeObserver) {
   const o = new ResizeObserver(put); o.observe(back); o.observe(meet);
 }
 
+// Back after the phone ran out of graphics memory: same view (see mapBack), and a running navigation goes on.
+if (BACK) {
+  if (BACK.is3d === false) whenStyle(() => $('btn3d').click());
+  if (BACK.nav) (async () => {
+    startGeo(); for (let n = 0; n < 60 && !(myPos && DB.byId.size); n++) await new Promise(r => setTimeout(r, 500));
+    if (!myPos || navOn) return; await planRoute(BACK.nav.target, BACK.nav.label); if (route && !navOn) startNav(BACK.nav.voice);
+  })();
+}
+
 // ---- friends on the map ----
 const inRoster = id => !roster || !roster.members || !!roster.members[id];
 function drawFriend(f) {
@@ -4280,7 +4322,7 @@ let touched = false; map.once('mousedown', () => (touched = true)); map.once('to
 splashGone.then(() => { if (!map.loaded()) status('Loading map…'); });
 mapReady.then(() => { if (['Loading map…', tr('Loading map…')].includes(loadEl.textContent)) status('', 0); });
 // the same short flight to the ski area on every launch, right after the opening animation
-if (INTRO) Promise.all([splashGone, Promise.race([mapReady, new Promise(r => setTimeout(r, 5000))])]).then(async () => {
+if (INTRO && !BACK) Promise.all([splashGone, Promise.race([mapReady, new Promise(r => setTimeout(r, 5000))])]).then(async () => {
   if (touched || route || $('sheet').classList.contains('open') || map.isMoving()) return;
   const e = await Promise.race([groundAt(START.center), new Promise(r => setTimeout(r, 300))]);
   if (!touched) map.easeTo(Object.assign({ ...START, duration: 2600, easing: t => 1 - Math.pow(1 - t, 3) }, e != null ? { elevation: e } : {}));

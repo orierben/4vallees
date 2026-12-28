@@ -6,7 +6,7 @@ RULE: every new feature or new kind of test in the app also gets a check here (s
 """
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 69      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 70      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -145,6 +145,15 @@ async def app_checks(cfg, L, site):
         await hebrew(T[0][2])
         p = await page(667); o = await p.evaluate("""async()=>{const $=i=>document.getElementById(i),I=['backBar','meetBar','speedo'];$('backTxt').textContent='A long text that needs several lines in the bar. '.repeat(3);$('meetTxt').textContent='Meet at a place with a rather long name · 14:30';for(const i of I)$(i).hidden=false;document.body.classList.add('two-bars');
           await new Promise(r=>setTimeout(r,500));const b=I.map(i=>$(i).getBoundingClientRect()),out=[];for(let i=0;i<2;i++)if(b[i+1].top<b[i].bottom)out.push(I[i]+' covers '+I[i+1]);return out}"""); await p.context.close(); lst('screen.bars', 'The bars at the top never cover each other or the speed', o, 0, None, cfg)
+        # graphics memory: an iPhone stops drawing the map when it needs too much; and if that happens anyway, the map must come back by itself
+        p = await page(700); o = await p.evaluate("""async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),R=m.painter.renderToTexture,out=[];if(!R)return null;m.painter.render=()=>{};
+          const q=R.pool,n=q._size,mk=[];const a=q._createObject(0),b=q._createObject(1);const one=a.fbo.depthAttachment.get()===b.fbo.depthAttachment.get();const mb=Math.round((n+(one?1:n))*q._tileSize**2*4/1048576);
+          const cache=Math.max(...Object.values(m.style.tileManagers).map(t=>t._maxTileCacheSize??999));return {mb,cache}}"""); await p.context.close()
+        if o is None: rec('smooth.memory', 'The map stays small enough for a phone', None, 'no 3D terrain here')
+        else: rec('smooth.memory', 'The map stays small enough for a phone', o['mb'] <= 320 and o['cache'] <= 20, f"terrain pictures at most {o['mb']} MB (limit 320), {o['cache']} spare tiles per layer")
+        p = await page(700); await p.evaluate("()=>{const m=__fv4.map;m.jumpTo({center:[m.getCenter().lng+.01,m.getCenter().lat],zoom:14,pitch:50});window.OLD=1;window.C=m.getCenter().lng;m.getCanvas().getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()}"); await p.wait_for_timeout(15000)
+        o = await p.evaluate("()=>({old:!!window.OLD,lost:__fv4.map.getCanvas().getContext('webgl2').isContextLost(),z:__fv4.map.getZoom()})"); await p.context.close()
+        rec('smooth.comes-back', 'If the phone takes the graphics away, the map returns to the same place', not o['old'] and not o['lost'] and abs(o['z']-14) < .3, f"zoom {o['z']:.1f}, " + ('still blank' if o['lost'] else 'map is back'))
         # smoothness: while fingers move the map, nothing may stop to ask the graphics chip a question
         p = await page(700); cd = await p.context.new_cdp_session(p)
         await p.evaluate('''()=>{const m=__fv4.map;window.RP=0;window.MV=0;m.on('move',()=>MV++);for(const G of [WebGLRenderingContext,WebGL2RenderingContext]){const o=G.prototype.readPixels;G.prototype.readPixels=function(...a){if(m.isMoving())RP++;return o.apply(this,a)}}
