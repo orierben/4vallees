@@ -1,0 +1,44 @@
+name: Update first-aid places
+# First-aid posts, ski patrol and defibrillators from OpenStreetMap → aid.json. Runs only when started by hand.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch
+        run: |
+          cat > /tmp/aid.py <<'PY'
+          import json, time, urllib.parse, urllib.request, datetime
+          b = '46.02,7.14,46.245,7.47'
+          q = f'[out:json][timeout:90];(nwr["emergency"~"^(first_aid|ski_patrol|mountain_rescue|defibrillator|rescue_station)$"]({b});nwr["amenity"="first_aid"]({b});nwr["healthcare"="first_aid"]({b});nwr["name"~"poste de secours|patrouilleur|first aid|secours des pistes",i]({b}););out center tags;'
+          for u in ['https://overpass.osm.ch/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'] * 3:
+              try:
+                  r = urllib.request.Request(u, urllib.parse.urlencode({'data': q}).encode(), {'User-Agent': '4vallees-app/1.0'})
+                  E = json.load(urllib.request.urlopen(r, timeout=120))['elements']; print(u, len(E)); 
+                  if E: break
+              except Exception as e: print(u, e)
+              time.sleep(15)
+          else: raise SystemExit('no data')
+          P = []
+          for e in E:
+              t = e.get('tags', {}); c = e.get('center', e); print(json.dumps(e, ensure_ascii=False))
+              if t.get('access') in ('private', 'no'): continue
+              d = ', '.join(t[k] for k in ('defibrillator:location', 'description', 'opening_hours') if t.get(k))
+              P.append(dict(id=e['type'][0] + str(e['id']), k='aed' if t.get('emergency') == 'defibrillator' else 'aid', n='' if t.get('emergency') == 'defibrillator' else t.get('name', ''), d=d, x=round(c['lon'], 6), y=round(c['lat'], 6)))
+          json.dump(dict(fetched=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), places=P), open('aid.json', 'w'), ensure_ascii=False, separators=(',', ':')); print(len(P), 'places')
+          PY
+          python3 /tmp/aid.py
+      - name: Save
+        run: |
+          git config user.name "4vallees-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add aid.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Update first-aid places from OpenStreetMap"
+          git pull -q --rebase origin main
+          git push

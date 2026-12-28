@@ -6,7 +6,7 @@ RULE: every new feature or new kind of test in the app also gets a check here (s
 """
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 70      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 71      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -145,6 +145,14 @@ async def app_checks(cfg, L, site):
         await hebrew(T[0][2])
         p = await page(667); o = await p.evaluate("""async()=>{const $=i=>document.getElementById(i),I=['backBar','meetBar','speedo'];$('backTxt').textContent='A long text that needs several lines in the bar. '.repeat(3);$('meetTxt').textContent='Meet at a place with a rather long name · 14:30';for(const i of I)$(i).hidden=false;document.body.classList.add('two-bars');
           await new Promise(r=>setTimeout(r,500));const b=I.map(i=>$(i).getBoundingClientRect()),out=[];for(let i=0;i<2;i++)if(b[i+1].top<b[i].bottom)out.push(I[i]+' covers '+I[i+1]);return out}"""); await p.context.close(); lst('screen.bars', 'The bars at the top never cover each other or the speed', o, 0, None, cfg)
+        # tidy map: stairs and loose nameless bits aren't drawn as runs, joining bits have no direction arrows of their own; names aren't placed anew in every frame
+        p = await page(700); o = await p.evaluate("""()=>{const m=__fv4.map,f=m.getSource('osm')._data,F=(f.geojson||f).features,N=t=>t['piste:name']||t.name||t['piste:ref']||t.ref,out=[];for(const x of F){const p=x.properties,g=__DB.byId.get(p.fid);if(p.kind!=='piste'||p.down!==1||!g||N(g.tags))continue;if(g.tags.highway==='steps')out.push('stairs drawn as a run: '+p.fid);if(g.stub)out.push('loose end drawn as a run: '+p.fid)}return {out,lean:!!m.style.__lean&&m._fadeDuration===0,st:[...__DB.byId.values()].filter(g=>g.stairs).length,li:F.filter(x=>x.properties.link===1).length}}"""); await p.context.close()
+        lst('screen.tidy', 'No stairs or loose bits drawn as runs', o['out'], 0, None, cfg); print('       ', o['st'], 'stairs,', o['li'], 'joining bits')
+        rec('smooth.names', 'Names are not placed anew in every frame', o['lean'], 'five times a second while moving' if o['lean'] else 'the library changed – look at _updatePlacement in b.js')
+        # first aid: every place in aid.json lies in the ski area, and the emergency page offers the rescue numbers
+        p = await page(700); o = await p.evaluate("""async()=>{let A=[];try{const r=await fetch('aid.json');if(r.ok)A=(await r.json()).places}catch{}const out=[];for(const a of A){let d=1e9;for(const g of __DB.byId.values())for(const c of g.coords||[])d=Math.min(d,Math.hypot((c[0]-a.x)*77200,(c[1]-a.y)*111320));if(d>3000)out.push((a.n||a.k)+' '+a.id+': '+Math.round(d)+' m from the nearest run or lift')}
+          document.getElementById('btnSos').click();await new Promise(r=>setTimeout(r,500));const t=[...document.querySelectorAll('#sheetBody a[href^="tel:"]')].map(e=>e.getAttribute('href').slice(4));if(t[0]!=='144'&&t[0]!=='112')out.push('the first number is '+t[0]);for(const x of t)if(!/^(\\+\\d{8,14}|\\d{3,4}|0900\\d{6})$/.test(x))out.push('strange number '+x);return {out,n:A.length,t:t.length}}"""); await p.context.close()
+        lst('sos.first-aid', 'First-aid places lie in the ski area, rescue numbers are complete', o['out'], 0, None, cfg); print('       ', o['n'], 'first-aid places,', o['t'], 'numbers')
         # graphics memory: an iPhone stops drawing the map when it needs too much; and if that happens anyway, the map must come back by itself
         p = await page(700); o = await p.evaluate("""async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),R=m.painter.renderToTexture,out=[];if(!R)return null;m.painter.render=()=>{};
           const q=R.pool,n=q._size,mk=[];const a=q._createObject(0),b=q._createObject(1);const one=a.fbo.depthAttachment.get()===b.fbo.depthAttachment.get();const mb=Math.round((n+(one?1:n))*q._tileSize**2*4/1048576);
@@ -165,7 +173,7 @@ async def app_checks(cfg, L, site):
         line = await (P0 := await page()).evaluate("(()=>{let b=null;for(const f of __DB.byId.values())if(f.kind==='piste'&&!f.area&&f.tags['piste:type']==='downhill'&&(!b||f.coords.length>b.length))b=f.coords;return b})()"); await P0.context.close()
         async def ride(shift, start=True):
             p = await page(geo={'longitude': line[0][0]+shift, 'latitude': line[0][1], 'accuracy': 5}); tap = lambda i: p.evaluate("i=>document.getElementById(i).click()", i); await tap('btnMe'); await p.wait_for_timeout(2500)
-            if start: await tap('btnStats'); await p.wait_for_timeout(1500); await tap('bMeasure'); await p.wait_for_timeout(500); await tap('sheetClose')
+            if start: await tap('btnStats'); await p.wait_for_selector('#bMeasure', state='attached', timeout=60000); await p.wait_for_timeout(500); await tap('bMeasure'); await p.wait_for_timeout(500); await tap('sheetClose')
             a = list(line[0]); k = 0
             for _ in range(9):   # about 12 m every second along the line
                 left = 12

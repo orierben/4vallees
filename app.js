@@ -527,7 +527,7 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "measured at §":"נמדד בשעה $1",
 "Copy":"העתקה",
 "Take me to §":"קחו אותי אל $1",
-"Call 144":"חיוג 144",
+"Call 144":"התקשרו 144",
 "Call §":"חיוג $1",
 "Emergency alert":"התראת חירום",
 "Position copied":"המיקום הועתק",
@@ -917,7 +917,19 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "# m on the map":"$1 מ׳ על המפה",
 "# km on the map":"$1 ק״מ על המפה",
 "§ · steepest 50 m":"$1 · 50 המ׳ התלולים ביותר",
-"The map stopped – close the app and open it again":"המפה נעצרה. סגרו את האפליקציה ופתחו שוב"};
+"The map stopped – close the app and open it again":"המפה נעצרה. סגרו את האפליקציה ופתחו שוב",
+"Ski patrol – direct line":"פטרול המסלולים – קו ישיר",
+"Nendaz, Veysonnaz and Siviez: call 144.":"Nendaz, Veysonnaz ו־Siviez: התקשרו 144.",
+"First aid on the mountain":"עזרה ראשונה על ההר",
+"First aid":"עזרה ראשונה",
+"First-aid post":"תחנת עזרה ראשונה",
+"Defibrillator":"דפיברילטור",
+"Defibrillator (AED)":"דפיברילטור",
+"Position from OpenStreetMap.":"המיקום מתוך OpenStreetMap.",
+"Someone isn’t breathing? Call":"מישהו לא נושם? התקשרו",
+"first, start pressing on the chest, and send someone to fetch the defibrillator.":"קודם, התחילו בעיסויי לב ושלחו מישהו להביא את הדפיברילטור.",
+"Ski patrol and first aid. It may be unstaffed – for a serious accident call":"פטרול המסלולים ועזרה ראשונה. ייתכן שאין שם אף אחד – בתאונה קשה התקשרו",
+"and stay with the injured person.":"והישארו עם הפצוע."};
 const heRules = [], heSeen = new Map(), heSkip = '[data-raw],#map .maplibregl-ctrl-attrib,script,style';
 if (HEB) for (const k in HE) if (/[§#]/.test(k)) {
   let n = 0; const kinds = [];
@@ -1316,13 +1328,25 @@ const map = new maplibregl.Map({
 // Graphics memory. The library paints the map onto pictures of 2048 × 2048 that it lays over the mountains, keeps up to 30 of them and gives
 // each a depth buffer of its own: almost 1 GB, and an iPhone then stops drawing the map altogether. They are painted one after the other, so
 // one depth buffer is enough for all; phones also keep fewer, slightly smaller ones.
+// The snow colours send every height tile to the graphics chip again each time it is painted (1 MB each). Only send it when it changed:
+// another tile, or its edge was completed by a neighbour that arrived later.
+function leanUpload(P) {
+  if (!P || P.__lean || typeof P.update !== 'function') return; P.__lean = true; const up = P.update;
+  P.update = function (img, opt, pos) {
+    const d = img && img.data, n = d && d.buffer && !pos && opt && opt.premultiply === false && img.width === img.height && img.width > 200 && d.byteLength === img.width * img.width * 4 && !(d.byteOffset & 3) ? img.width : 0;
+    if (!n) { this.__src = null; return up.call(this, img, opt, pos); }
+    const u = new Uint32Array(d.buffer, d.byteOffset, n * n); let h = n; for (let i = 0, e = n * (n - 1); i < n; i++) h = (Math.imul(h, 31) + u[i] + Math.imul(u[e + i], 7) + Math.imul(u[i * n], 13) + Math.imul(u[i * n + n - 1], 17)) | 0;
+    if (this.__src === d.buffer && this.__sum === h) return;
+    up.call(this, img, opt, pos); this.__src = d.buffer; this.__sum = h;
+  };
+}
 let lowMem = store.get('lowMem', 0);
 map.on('terrain', () => {
   const T = map.terrain, R = map.painter && map.painter.renderToTexture, pool = R && R.pool; if (!pool || pool.__lean || typeof pool._createObject !== 'function') return;
   pool.__lean = true;
   if (TOUCH && !pool._objects.length) { pool._tileSize = Math.round(T.tileManager.tileSize * (lowMem > 1 ? 1 : lowMem ? 1.5 : 1.75)); pool._size = 18; }
   const make = pool._createObject.bind(pool), ctx = pool._context, own = ctx.createRenderbuffer; let depth = null;
-  pool._createObject = id => { ctx.createRenderbuffer = function (...a) { return depth || (depth = own.apply(this, a)); }; try { return make(id); } finally { ctx.createRenderbuffer = own; } };
+  pool._createObject = id => { ctx.createRenderbuffer = function (...a) { return depth || (depth = own.apply(this, a)); }; try { const o = make(id); leanUpload(Object.getPrototypeOf(o.texture)); return o; } finally { ctx.createRenderbuffer = own; } };
 });
 // If the phone still takes the graphics away: use less from now on, and bring the map back by itself.
 let gpuLost = 0;
@@ -1340,6 +1364,25 @@ function mapBack() {
 map.on('webglcontextlost', () => { gpuLost = Date.now(); if (!document.hidden) { lowMem = Math.min(2, lowMem + 1); store.set('lowMem', lowMem); pr = Math.max(1.5, pr - 0.25); if (TOUCH) store.set('pr', pr); } setTimeout(mapBack, 2500); });
 map.on('webglcontextrestored', () => { gpuLost = 0; });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && gpuLost) setTimeout(mapBack, 1500); });
+// Names and icons: without fading, the library works out the place of every name anew in every single frame – half of all the work while moving.
+// While the map moves, do it five times a second and in small portions; as soon as it stands still, completely and at once.
+{
+  const lean = st => {
+    if (!st || st.__lean || typeof st._updatePlacement !== 'function') return; st.__lean = true; const place = st._updatePlacement;
+    st._updatePlacement = function (tr, boxes, fade, ...rest) {
+      const P = this.placement; if (P) { if (!P.__t) P.__t = performance.now(); if (map.isMoving()) P.stillRecent = () => performance.now() - P.__t < 200; else delete P.stillRecent; }
+      return place.call(this, tr, boxes, P && map.isMoving() ? 1 : fade, ...rest);   // 1 ms of 'fading' switches the small portions on
+    };
+  };
+  map.on('styledata', () => lean(map.style)); lean(map.style); map.on('moveend', () => map.triggerRepaint());
+}
+// Whether a mountain hides a name is read from a depth picture that the library sometimes makes before the last height tile or movement has
+// arrived; names then stay half transparent. Once everything stands still, make that picture once more.
+{
+  let old = true; const mark = () => { old = true; };
+  map.on('move', mark); map.on('terrain', mark); map.on('sourcedata', e => { if (e.sourceId === 'dem') old = true; });
+  map.on('idle', () => { const f = map.painter && map.painter.terrainFacilitator; if (!old || !map.terrain || !f) return; old = false; f.depthDirty = true; map.triggerRepaint(); });
+}
 // Our own scale bar: the library's asks the graphics chip for the terrain under two points on every frame, and the whole map waits for the answer.
 map.addControl({
   onAdd(m) {
@@ -1620,6 +1663,26 @@ function markSkiRestaurants() {
   }
 }
 
+// The source map also holds pieces that are no run of their own: stairs at a lift station, and short bits without a name that join two runs.
+// Stairs and loose ends aren't drawn (navigation still knows them, as a few steps on foot); joining bits are drawn thin, and a tap on one opens the run it belongs to.
+function tidyRuns() {
+  const cell = 0.0006, grid = new Map(), k = (x, y) => x + ':' + y, runs = [], put = (fid, c) => { const q = k(Math.floor(c[0] / cell), Math.floor(c[1] / cell)); (grid.get(q) || grid.set(q, []).get(q)).push([fid, c]); };
+  const nameOf = t => t['piste:name'] || t.name || t['piste:ref'] || t.ref;
+  for (const ft of DB.features) { const p = ft.properties, f = DB.byId.get(p.fid); if (!f || f.coords.length < 2 || f.area) continue;
+    if (p.kind === 'piste' && p.down === 1 && f.tags.highway === 'steps' && !nameOf(f.tags)) { f.stairs = true; p.down = 2; continue; }
+    if (p.kind === 'piste' && p.down === 1) runs.push([ft, f]);
+    if (p.kind === 'lift' || p.down === 1) for (const c of f.coords) put(p.fid, c); }
+  const touch = (c, me) => { const out = [], x = Math.floor(c[0] / cell), y = Math.floor(c[1] / cell); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [fid, q] of grid.get(k(x + i, y + j)) || []) if (fid !== me && dist(c, q) < 25) out.push(fid); return out; };
+  for (const [ft, f] of runs) {
+    const L = lineLen(f.coords); if (nameOf(f.tags) || L > 150) continue;
+    const a = touch(f.coords[0], ft.properties.fid), b = touch(f.coords[f.coords.length - 1], ft.properties.fid);
+    if ((!a.length || !b.length) && L < 60) { f.stub = true; ft.properties.down = 2; continue; }
+    const near = [...a, ...b].map(id => [id, DB.byId.get(id)]).filter(([, g]) => g.kind === 'piste' && nameOf(g.tags));
+    const host = near.find(([, g]) => g.tags['piste:difficulty'] === f.tags['piste:difficulty']) || near[0];
+    if (host) { f.host = host[0]; ft.properties.link = 1; }
+  }
+}
+
 let dataStamp = null;
 async function loadData(force) {
   const cached = await idbGet('osm');
@@ -1650,7 +1713,7 @@ async function loadData(force) {
 function applyData(els) {
   DB.byId.clear();
   DB.features = toFeatures(els);
-  markSkiRestaurants();
+  markSkiRestaurants(); tidyRuns();
   if (typeof applyStatus === 'function' && ST) applyStatus();
   const fc = { type: 'FeatureCollection', features: DB.features };
   whenStyle(() => {
@@ -1664,12 +1727,12 @@ function applyData(els) {
     L({ id: 'piste-other', type: 'line', source: 'osm', filter: ['all', ['==', ['get', 'kind'], 'piste'], ['==', ['get', 'down'], 0], ['==', ['get', 'area'], 0]],
       layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' }, paint: { 'line-color': '#7b4bb3', 'line-width': 2, 'line-dasharray': [2, 2] } });
     L({ id: 'piste-glow', type: 'line', source: 'osm', filter: isRun, layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': ['get', 'color'], 'line-blur': ['interpolate', ['linear'], ['zoom'], 10, 3, 15, 8], 'line-opacity': ['case', ['==', ['get', 'closed'], 1], 0, 0.3], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 6, 14, 12, 16, 20] } });
+      paint: { 'line-color': ['get', 'color'], 'line-blur': ['interpolate', ['linear'], ['zoom'], 10, 3, 15, 8], 'line-opacity': ['case', ['==', ['get', 'closed'], 1], 0, 0.3], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 6], 14, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 12], 16, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 20]] } });
     L({ id: 'piste-casing', type: 'line', source: 'osm', filter: isRun, layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.6, 12, 4.8, 14, 7, 16, 12], 'line-opacity': 0.9 } });
+      paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 3.6], 12, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 4.8], 14, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 7], 16, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 12]], 'line-opacity': 0.9 } });
     L({ id: 'piste', type: 'line', source: 'osm', filter: isRun, layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-opacity': ['case', ['==', ['get', 'closed'], 1], 0.28, 1], 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.2, 12, 3, 14, 4.6, 16, 8.5] } });
-    L({ id: 'piste-dir', type: 'symbol', source: 'osm', filter: isRun, minzoom: 13.8, layout: { 'symbol-placement': 'line', 'symbol-spacing': 120, 'icon-image': 'down', 'icon-size': ['interpolate', ['linear'], ['zoom'], 13.8, 0.62, 16, 1], 'icon-allow-overlap': false, 'icon-ignore-placement': false, 'icon-padding': 1 }, paint: { 'icon-opacity': ['case', ['==', ['get', 'closed'], 1], 0.25, 0.95] } });
+      paint: { 'line-opacity': ['case', ['==', ['get', 'closed'], 1], 0.28, 1], 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 2.2], 12, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 3], 14, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 4.6], 16, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 8.5]] } });
+    L({ id: 'piste-dir', type: 'symbol', source: 'osm', filter: ['all', isRun, ['!=', ['get', 'link'], 1]], minzoom: 13.8, layout: { 'symbol-placement': 'line', 'symbol-spacing': 120, 'icon-image': 'down', 'icon-size': ['interpolate', ['linear'], ['zoom'], 13.8, 0.62, 16, 1], 'icon-allow-overlap': false, 'icon-ignore-placement': false, 'icon-padding': 1 }, paint: { 'icon-opacity': ['case', ['==', ['get', 'closed'], 1], 0.25, 0.95] } });
     L({ id: 'lift-casing', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'lift'],
       paint: { 'line-color': '#fff', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['+', ['*', ['get', 'w'], 0.35], 1.4], 14, ['+', ['get', 'w'], 3], 16, ['+', ['*', ['get', 'w'], 1.5], 4]] } });
     L({ id: 'lift', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'lift'],
@@ -1678,7 +1741,7 @@ function applyData(els) {
     L({ id: 'station', type: 'circle', source: 'osm', filter: ['==', ['get', 'kind'], 'station'], minzoom: 12,
       paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 3.5, 16, 7], 'circle-color': '#fff', 'circle-stroke-color': '#0b1b2e', 'circle-stroke-width': 2.2 } });
     L({ id: 'piste-label', type: 'symbol', source: 'osm', filter: isRun, minzoom: 13,
-      layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'label'], ''], 'text-font': F, 'text-size': 12, 'symbol-spacing': 320 },
+      layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'label'], ''], 'text-font': F, 'text-size': 12, 'symbol-spacing': 320, 'text-max-angle': 25, 'text-padding': 6 },
       paint: { 'text-color': ['get', 'color'], 'text-halo-color': '#fff', 'text-halo-width': 1.8 } });
     L({ id: 'piste-ref', type: 'symbol', source: 'osm', filter: ['all', ['==', ['get', 'down'], 1], ['!=', ['get', 'ref'], '']], minzoom: 12,
       layout: { 'symbol-placement': 'line', 'symbol-spacing': 450, 'text-field': ['get', 'ref'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-rotation-alignment': 'viewport', 'text-padding': 4 },
@@ -1703,6 +1766,7 @@ function applyData(els) {
 const CLICK_LAYERS = ['resto', 'station', 'lift', 'lift-casing', 'piste', 'piste-casing', 'piste-other', 'piste-area'];
 map.on('click', e => {
   const p = e.point, pad = 16;
+  if (map.getLayer('aid')) { const c = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ['aid'] }); if (c.length) { showAid(c[0].properties.i); return; } }
   if (map.getLayer('clinic')) { const c = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ['clinic'] }); if (c.length) { showClinic(c[0].properties.i); return; } }
   if (map.getLayer('resort')) { const c = map.queryRenderedFeatures([[p.x - 4, p.y - 4], [p.x + 4, p.y + 4]], { layers: ['resort'] }); if (c.length) { const q = PLACES[c[0].properties.i]; flyTo([q[2], q[3]], 13.8); return; } }
   // a restaurant icon under the finger always wins over the lines beneath it
@@ -1722,6 +1786,7 @@ map.on('click', e => {
     if (map.loaded() || map.getZoom() < 12) return;
     const c = e.lngLat, on = l => layers.includes(l);
     for (const [fid, f] of DB.byId) {
+      if (f.stairs || f.stub) continue;
       if (!(f.kind === 'resto' ? on('resto') && (f.ski || layerPrefs.allResto) : f.kind === 'lift' ? layers.some(l => /^lift/.test(l)) : f.kind === 'piste' && !f.area && layers.some(l => /^piste/.test(l)))) continue;
       if (!f.coords.some(q => Math.abs(q[0] - c.lng) < 0.02 && Math.abs(q[1] - c.lat) < 0.015)) continue;
       const P = f.coords.map(q => map.project(q)); let d = Math.hypot(P[0].x - p.x, P[0].y - p.y);
@@ -1740,10 +1805,10 @@ map.on('click', e => {
     let d = Infinity;
     if (f.coords.length === 1) d = Math.hypot(map.project(f.coords[0]).x - p.x, map.project(f.coords[0]).y - p.y);
     else { let prev = map.project(f.coords[0]); for (let i = 1; i < f.coords.length; i++) { const cur = map.project(f.coords[i]); d = Math.min(d, segD(p, prev, cur)); prev = cur; } }
-    const sc = d + (bonus[f.kind] ?? 0);
+    const sc = d + (bonus[f.kind] ?? 0) + (f.host ? 8 : 0);
     if (sc < bestS) { bestS = sc; best = fid; }
   }
-  showFeature(best || fs[0].properties.fid);
+  best = best || fs[0].properties.fid; showFeature((DB.byId.get(best) || {}).host || best);
 });
 for (const l of CLICK_LAYERS) {
   map.on('mouseenter', l, () => (map.getCanvas().style.cursor = 'pointer'));
@@ -2757,6 +2822,7 @@ async function buildGraph() {
       const ids = c.map(p => nodeAt(p));
       for (let k = 1; k < ids.length; k++) {
         const len = dist(c[k - 1], c[k]), e = { fid, kind: 'run', diff, len };
+        if (f.stairs) { edge(ids[k - 1], ids[k], { kind: 'walk', len }); edge(ids[k], ids[k - 1], { kind: 'walk', len }); continue; }
         if (flat) { edge(ids[k - 1], ids[k], e); edge(ids[k], ids[k - 1], Object.assign({ back: 1 }, e)); }   // skating back is possible, but slow
         else if (rev) edge(ids[k], ids[k - 1], e); else edge(ids[k - 1], ids[k], e);
       }
@@ -3407,6 +3473,35 @@ const EMERGENCY = [
   ['117', 'Police', ''], ['118', 'Fire brigade', ''], ['145', 'Poisoning (Tox Info)', ''],
   ['0900144033', 'Doctor on duty (Valais, not life-threatening)', 'Paid call']
 ];
+// Direct lines of the ski patrols. Verbier: resort's piste map and tourist office; Thyon: the resort's winter leaflet. Nendaz and Veysonnaz publish none, so there it is 144.
+const PATROL = [['+41277752506', 'Verbier · La Tzoumaz · Bruson'], ['+41272825713', 'Thyon · Les Collons · Les Masses']];
+// First-aid posts and defibrillators in the ski area: aid.json, made from OpenStreetMap by GitHub. Only places that are really mapped – nothing is guessed.
+let AID = [];
+const aidName = a => a.n || (a.k === 'aed' ? 'Defibrillator (AED)' : 'First-aid post'), aidLL = a => [a.x, a.y];
+function showAid(i) {
+  const a = AID[i]; if (!a) return;
+  openSheet(aidName(a), `<div class="explain warn">${a.k === 'aed' ? 'Someone isn’t breathing? Call <b>144</b> first, start pressing on the chest, and send someone to fetch the defibrillator.' : 'Ski patrol and first aid. It may be unstaffed – for a serious accident call <b>144</b> and stay with the injured person.'}</div>
+    ${a.d ? `<div class="row"><span class="grow" data-raw>${esc(a.d)}</span></div>` : ''}<div class="btns"><a class="btn brand" href="tel:144">Call 144</a></div>` + actions(aidLL(a), aidName(a), aidLL(a)) + '<p class="note">Position from OpenStreetMap.</p>', a.k === 'aed' ? 'Defibrillator' : 'First aid', 'feature');
+  highlight([[aidLL(a)]], a.k === 'aed' ? '#16a34a' : '#dc2626');
+}
+function aidHtml() {
+  if (!AID.length) return '';
+  const L = AID.map((a, i) => [i, a, myPos ? dist([myPos.lon, myPos.lat], aidLL(a)) : 0]).sort((p, q) => p[2] - q[2]);
+  return `<h3>First aid on the mountain</h3>${[...L.filter(x => x[1].k !== 'aed').slice(0, 5), ...L.filter(x => x[1].k === 'aed').slice(0, 3)].map(([i, a, d]) => `<div class="row"><span class="grow"><b>${a.k === 'aed' ? '⚡️' : '⛑️'} ${esc(aidName(a))}</b>${myPos && d < 50e3 ? `<div class="sub">${fmtM(d)}</div>` : ''}</span><button class="btn alt sm" data-aid="${i}">Map</button></div>`).join('')}`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-aid]'); if (!b) return; const i = +b.dataset.aid, ll = aidLL(AID[i]); showAid(i); setTimeout(() => fitView(new maplibregl.LngLatBounds(ll, ll), 15.5), 320); setBack(showEmergency); });
+(async () => {
+  try { const r = await fetch('aid.json', { cache: 'no-cache' }); if (!r.ok) return; AID = (await r.json()).places || []; } catch { return; }
+  if (AID.length) whenStyle(() => {
+    if (map.getSource('aid')) return;
+    const ic = (bg, fg, sign) => makeIcon((g, s) => { g.fillStyle = bg; g.strokeStyle = fg; g.lineWidth = 5; g.beginPath(); g.roundRect ? g.roundRect(5, 5, s - 10, s - 10, 13) : g.rect(5, 5, s - 10, s - 10); g.fill(); g.stroke(); g.fillStyle = fg; g.beginPath(); if (sign) { g.moveTo(s * 0.56, s * 0.2); g.lineTo(s * 0.3, s * 0.55); g.lineTo(s * 0.47, s * 0.55); g.lineTo(s * 0.42, s * 0.8); g.lineTo(s * 0.7, s * 0.43); g.lineTo(s * 0.53, s * 0.43); g.closePath(); } else { g.rect(s / 2 - 4, 14, 8, s - 28); g.rect(14, s / 2 - 4, s - 28, 8); } g.fill(); });
+    map.addImage('aid', ic('#fff', '#dc2626'), { pixelRatio: 2 }); map.addImage('aed', ic('#fff', '#16a34a', 1), { pixelRatio: 2 });
+    map.addSource('aid', { type: 'geojson', data: { type: 'FeatureCollection', features: AID.map((a, i) => ({ type: 'Feature', properties: { i, k: a.k, n: tr(aidName(a)) }, geometry: { type: 'Point', coordinates: aidLL(a) } })) } });
+    map.addLayer({ id: 'aid', type: 'symbol', source: 'aid', minzoom: 12, layout: { 'icon-image': ['get', 'k'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.55, 15, 0.95], 'icon-allow-overlap': true } });
+    const top = () => { for (const l of ['clinic', 'aid']) if (map.getLayer(l)) map.moveLayer(l); };   // above the runs, whichever arrived first
+    top(); if (!map.getLayer('piste')) { const w = () => { if (map.getLayer('resort') || map.getLayer('resto')) { map.off('sourcedata', w); setTimeout(top, 0); } }; map.on('sourcedata', w); }
+  });
+})();
 const CLINICS = [   // checked against the Nendaz, Verbier and La Tzoumaz tourist-office emergency lists; positions from OpenStreetMap / the street address
   ['Centre médical de Nendaz', 'Route des Ecluses 32, 1997 Haute-Nendaz', '+41272887088', 'doctor', 7.28971, 46.18197],
   ['Pharmacie de Nendaz', 'Route des Ecluses 19, 1997 Haute-Nendaz', '+41272881666', 'pharmacy', 7.29219, 46.18193],
@@ -3450,6 +3545,10 @@ async function showEmergency() {
     ${pos ? `<div class="sos-pos"><div><small>Your position</small><b id="sosPos">${pos}</b><small id="sosAcc"></small><small id="sosAlt"></small></div><button class="btn alt" id="sosCopy">Copy</button></div>` : `<button class="row" id="sosLoc"><span class="grow"><b>📍 Show my exact position</b><div class="sub">To read out to rescuers</div></span></button>`}
     ${sosGroupHtml()}
     ${EMERGENCY.map(([n, t, sub], i) => `<a class="row sos-row${i === 0 ? ' main' : ''}" href="tel:${n}"><span class="num">${telFmt(n)}</span><span class="grow"><b>${esc(t)}</b>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</span><span class="call">Call</span></a>`).join('')}
+    <h3>Ski patrol – direct line</h3>
+    ${PATROL.map(([n, t]) => `<a class="row sos-row" href="tel:${n}"><span class="num">${telFmt(n)}</span><span class="grow"><b data-raw>${esc(t)}</b></span><span class="call">Call</span></a>`).join('')}
+    <p class="note">Nendaz, Veysonnaz and Siviez: call 144.</p>
+    ${aidHtml()}
     <h3>Doctors & pharmacies</h3>
     ${CLINICS.map(([n, a, p, k], i) => `<div class="row"><span class="grow"><b>${k === 'pharmacy' ? '💊' : '🩺'} ${esc(n)}</b><div class="sub">${esc(a)}</div></span><a class="btn alt sm" href="tel:${p}">${telFmt(p)}</a><button class="btn alt sm" data-clinic="${i}">Map</button></div>`).join('')}
     <p class="note">Numbers and addresses from the official Swiss, Rega and 4 Vallées tourist office lists. Opening hours change – call first if it isn’t urgent.</p>`, 'Switzerland · free from any phone', 'sos');
