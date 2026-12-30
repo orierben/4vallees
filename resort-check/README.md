@@ -25,13 +25,15 @@ Needs internet for the height checks. Needs Python with `playwright` and `pillow
 - **Routes:** every place to every place; no jumps; follow the mapped line; no harder run without saying so; correct end; closed lifts never used
 - **Heights:** nobody is sent uphill; the planner takes every lift upwards, also when the map draws it the other way
 - **Reach:** every lift, run and mountain restaurant; a way back to a village from every lift
-- **View:** zoomed in on 3D, the camera stays above the ground; flying to a place ends without a jump; a chosen place is seen from above and the map stays there, also while "my location" is on
+- **View:** the app opens flat (2D); zoomed in on 3D, the camera stays above the ground; flying to a place ends without a jump; a chosen place is seen from above and the map stays there, also while "my location" is on
 - **Smooth:** moving the map never waits for the graphics chip
 - **Screen:** the first-time tour; bars never cover each other; taps, search, emergency position, program errors; speed and distance are measured only after Start and on the mountain, not in the car
 - **First aid:** first-aid posts and defibrillators (aid.json) lie in the ski area; the ski patrol's direct numbers must be looked up by hand for each resort; each one is shown with the name of its place; places left out by hand (`AID_OUT` in the app) must not come back
 - **SOS first:** a friend's SOS closes the first-time tour at once and nothing covers it
 - **Icons on top:** routes, tracks and the chosen run never cover an icon
-- **Voice:** Hebrew by a Hebrew voice, names in Latin letters by an English one
+- **Voice:** one voice for the whole sentence, names included
+- **Zooming out:** the first picture after a fast zoom out is covered by the map everywhere, never white
+- **Bars:** a bar is only called a bar
 - **Opening:** the logo is there before the big files arrive
 - **Tidy map:** no stairs or loose nameless bits drawn as runs; names are not placed anew in every frame
 - **Graphics memory:** the map stays small enough for a phone, and comes back by itself if the phone stops drawing it

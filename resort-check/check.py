@@ -8,7 +8,7 @@ import os, sys, subprocess
 if os.name == 'nt' and not sys.flags.utf8_mode: sys.exit(subprocess.call([sys.executable, '-X', 'utf8'] + sys.argv))   # Windows: read and write UTF-8
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 74      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 75      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -101,9 +101,13 @@ async def app_checks(cfg, L, site):
               const open=async()=>{$('sheetClose').click();await W(400);$('brand').click();await U(()=>$('stTour'));$('stTour').click()};
               await open();await U(()=>$('tour'));if(!$('tour'))out.push('the tour did not open');sos(1);await still();look('SOS during the tour');
               if($('tour'))$('tourSkip').click();await open();sos(2);await W(1200);await still();look('SOS as the tour starts');return out}"""); await p.context.close(); lst('sos.over-tour', 'A friend’s SOS closes the tour and is never covered', o, 0, None, cfg)
-        # choosing a place while "my location" is on, far away: the map stays there, seen from above, I'm not faded; lines lie under icons; names are spoken by the other voice
+        # choosing a place while "my location" is on, far away: the map stays there, seen from above, I'm not faded; lines lie under icons; one voice; no white when zooming out
         async def places():
-            p = await page(700, dict(longitude=34.9, latitude=32.0, accuracy=9), 'he'); q = await p.evaluate("""async()=>{const W=t=>new Promise(r=>setTimeout(r,t)),$=i=>document.getElementById(i),m=__fv4.map;for(let i=0;i<60&&!document.querySelector('.fm.me');i++){if(i%8===0&&!__chk.follow)$('btnMe').click();await W(500)}
+            p = await page(700, dict(longitude=34.9, latitude=32.0, accuracy=9), 'he')
+            o = await p.evaluate("""async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),B=document.getElementById('btn3d'),out=[],q=__chk.PLACES[0];for(let i=0;i<20&&m.isMoving();i++)await W(300);if(m.getPitch()>1||!B.textContent.includes('2D'))out.push('opens tilted: '+Math.round(m.getPitch())+' degrees, button '+B.textContent);
+              m.jumpTo({center:[q[2],q[3]],zoom:16.4,pitch:0});await W(4000);const t=m.transform,h=t.getCameraAltitude()-m.terrain.getElevationForLngLatZoom(t.getCameraLngLat(),t.zoom);if(h<25)out.push('flat and zoomed in, the camera is '+Math.round(h)+' m above the ground');
+              m.fire('movestart',{originalEvent:{}});m.jumpTo({pitch:40},{originalEvent:{}});await W(200);if(!B.textContent.includes('3D'))out.push('tilted, but the button still says 2D');B.click();await W(1000);if(m.getPitch()>1)out.push('the button does not bring it back flat');return out}"""); lst('view.start', 'The app opens flat (2D), also zoomed in safely; tilting makes it 3D', o, 0, None, cfg)
+            q = await p.evaluate("""async()=>{const W=t=>new Promise(r=>setTimeout(r,t)),$=i=>document.getElementById(i),m=__fv4.map;for(let i=0;i<60&&!document.querySelector('.fm.me');i++){if(i%8===0&&!__chk.follow)$('btnMe').click();await W(500)}
               if(!__chk.follow)$('btnMe').click();await W(4000);const on=__chk.follow;$('btnSearch').click();await W(400);document.querySelector('#stabs [data-tab=areas]').click();await W(300);document.querySelector('#sres [data-fly]').click();await W(4000);return on}""")
             for i in range(3): await p.context.set_geolocation(dict(longitude=34.9 + (i + 1) * .0003, latitude=32.0, accuracy=9)); await p.wait_for_timeout(1500)
             o = await p.evaluate("""async on=>{const m=__fv4.map,q=__chk.PLACES[0],c=m.getCenter(),e=document.querySelector('.fm.me'),out=[];if(!on)out.push('my location could not be switched on');
@@ -113,11 +117,21 @@ async def app_checks(cfg, L, site):
             o = await p.evaluate("""async()=>{const W=t=>new Promise(r=>setTimeout(r,t)),out=[],P=__chk.PLACES;__plan({ll:[P[1][2],P[1][3]]},P[1][0],[P[0][2],P[0][3]]);for(let i=0;i<60&&!__fv4.map.getLayer('route');i++)await W(500);__fv4.map.getLayer('route')||out.push('no route was drawn');
               const L=__fv4.map.getStyle().layers.map(l=>l.id),lines=['mytrack-case','mytrack','hl-case','hl-line','hl-pt','route-glow','route'];for(const i of ['station','resto','clinic','aid'])for(const l of lines)if(L.includes(i)&&L.indexOf(l)>L.indexOf(i))out.push(l+' covers '+i);return out}"""); lst('screen.icons-on-top', 'Routes and tracks never cover icons', o, 0, None, cfg)
             o = await p.evaluate("""()=>{const out=[],f=__chk.speechParts,r=__nav.route;if(!f||!r)return ['nothing to listen to'];const T=[...r.steps.map(s=>'עכשיו, '+__chk.stepSpeech(s)+'.'),'צריך לצאת חזרה ל־Siviez בעוד 20 דקות.','דפיברילטור · After Bar במרחק 1.2 ק״מ.'];
-              for(const t of T)for(const [l,x] of f(t)){if(l==='he-IL'&&/[A-Za-zÀ-ɏ]/.test(x)||l!=='he-IL'&&/[א-ת]/.test(x))out.push('two languages in one voice: “'+x+'”');if(/[·״׳]|(^|\\s)[לבכמ]־?$/.test(x))out.push('cannot be read aloud: “'+x+'”')}return out}"""); await p.context.close(); lst('voice.languages', 'Hebrew is spoken by a Hebrew voice, names by an English one', o, 0, None, cfg)
+              for(const t of T)for(const [l,x] of f(t)){if(f(t).length!==1||l!=='he-IL')out.push('more than one voice in: “'+t+'”');if(/[·״׳]|(^|\\s)[לבכמ]־?$/.test(x))out.push('cannot be read aloud: “'+x+'”')}return out}"""); lst('voice.languages', 'One voice says the whole sentence', o, 0, None, cfg)
+            o = await p.evaluate("""()=>{const out=[];for(const f of __fv4.map.getSource('osm')?[...__DB.byId.values()]:[])if(f.kind==='resto'&&/^(bar|pub)$/.test(f.tags.amenity)&&f.off)out.push(f.tags.name);return out}"""); lst('data.bars', 'A bar is called a bar, not a known restaurant', o, 0, None, cfg)
+            # zooming out in one step: the very first picture, before anything new can arrive, must be covered by the map everywhere
+            o = await p.evaluate("""async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),out=[],gl=m.getCanvas().getContext('webgl2'),q=__chk.PLACES[0];document.getElementById('sheetClose').click();m.setPaintProperty('bg','background-color','#ff00ff');
+              for(const [a,b,pitch,max] of [[14.5,11.5,0,.02],[13.5,10.5,45,.02],[14.5,9,60,.15]]){m.jumpTo({center:[q[2],q[3]],zoom:a,pitch});for(let i=0;i<40&&!(m.getSource('demLow')&&m.isSourceLoaded('demLow'));i++)await W(500);await W(2500);m.jumpTo({zoom:b});m.redraw();
+                const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,d=new Uint8Array(w*h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,d);let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>200&&d[i+1]<60&&d[i+2]>200)n++;if(n/(w*h)>max)out.push('zoom '+a+' to '+b+': '+Math.round(100*n/(w*h))+'% of the screen is empty')}return out}"""); await p.context.close(); lst('view.zoom-out', 'Zooming out fast never shows an empty map', o, 0, None, cfg)
         # the logo is on the screen before any of the big files has arrived
         async def opening():
-            c = await b.new_context(viewport={'width': 390, 'height': 700}); await c.route('**/*.js*', lambda r: r.abort()); await c.route('**/*.css*', lambda r: r.abort()); p = await c.new_page(); await p.goto(url, wait_until='commit'); await p.wait_for_selector('#splash b', timeout=15000)
-            o = await p.evaluate("()=>{const out=[],s=document.getElementById('splash');for(const e of s.querySelectorAll('.sp-x path,b,small')){const a=e.getAnimations().length||e.parentElement.closest('.sp-x')&&e.closest('.sp-x').getAnimations().length;if(a||!e.getClientRects().length)out.push('not there from the first picture: '+(e.textContent||'the mountain'))}return out}"); await c.close(); lst('screen.opening', 'The logo is there at once when the app opens', o, 0, None, cfg)
+            c = await b.new_context(viewport={'width': 390, 'height': 700}); asked = []; hold = lambda r: asked.append(r.request.url.split('/')[-1][:40])   # never answered, like a very slow line
+            await c.route('**/*.js*', hold); await c.route('**/*css*', hold); p = await c.new_page(); await p.goto(url, wait_until='commit'); await p.wait_for_selector('#splash b', timeout=15000)
+            painted = await p.evaluate("()=>new Promise(r=>{const f=()=>{const e=performance.getEntriesByName('first-contentful-paint')[0];e?r(e.startTime):setTimeout(f,20)};f();setTimeout(()=>r(null),6000)})")
+            o = await p.evaluate("()=>{const out=[],s=document.getElementById('splash');for(const e of s.querySelectorAll('.sp-x path,b,small')){const a=e.getAnimations().length||e.parentElement.closest('.sp-x')&&e.closest('.sp-x').getAnimations().length;if(a||!e.getClientRects().length)out.push('not there from the first picture: '+(e.textContent||'the mountain'))}return out}")
+            if painted is None: o.append('nothing is drawn until the big files arrive')
+            if await p.evaluate("()=>performance.getEntriesByType('navigation')[0].loadEventEnd<=0"): o.append('the page is not finished before the big files: ' + ', '.join(asked[:3]))
+            await c.close(); lst('screen.opening', 'The logo is there at once when the app opens', o, 0, None, cfg)
         p = await page(300); o = await p.evaluate('(' + open(HERE + '/page.js', encoding='utf-8').read().split('\n', 1)[1].strip() + ')(1)'); await p.context.close(); B = o['bad']; n = o['counts']
         S = o['status']
         if S:
@@ -155,7 +169,7 @@ async def app_checks(cfg, L, site):
         T = await p.evaluate("""(()=>{const o=[];for(const [id,f] of __DB.byId){const n=f.tags['piste:name']||f.tags.name;if(!n)continue;if(f.kind==='resto'&&f.ski)o.push(['resto',n,f.coords[0]]);
           if(f.kind==='piste'&&!f.area&&f.coords.length>4&&f.tags['piste:type']==='downhill')o.push(['run',n,f.coords[f.coords.length>>1]]);if(f.kind==='lift'&&__chk.NAV_LIFTS.has(f.ltype))o.push(['lift',n,f.coords[f.coords.length>>1]])}return o})()""")
         rnd = random.Random(7); pick = [x for k, c in (('lift', 7), ('run', 8), ('resto', 5)) for x in rnd.sample([t for t in T if t[0] == k], min(c, sum(t[0] == k for t in T)))]
-        await p.evaluate("document.getElementById('btn3d').click()"); await p.wait_for_timeout(900); miss = []
+        await p.evaluate("(()=>{const b=document.getElementById('btn3d');if(b.textContent.includes('3D'))b.click()})()"); await p.wait_for_timeout(900); miss = []
         for kind, name, ll in pick:
             await p.evaluate("l=>{document.getElementById('sheetClose').click();__fv4.map.jumpTo({center:l,zoom:15.5,pitch:0,bearing:0})}", ll); await p.wait_for_timeout(1600)
             near = [t[1].lower() for t in T if DIST(t[2], ll) < 40 and t[0] == kind]; xy = await p.evaluate("l=>{const q=__fv4.map.project(l);return [q.x,q.y]}", ll); await p.touchscreen.tap(*xy); await p.wait_for_timeout(600)

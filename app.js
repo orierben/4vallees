@@ -6,8 +6,8 @@
 
 // ---------- config ----------
 const BBOX = { s: 46.02, w: 7.14, n: 46.245, e: 7.47 };
-const START = { center: [7.29, 46.128], zoom: 11.45, pitch: 56, bearing: -12 };
-const INTRO = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : { center: [7.27, 46.09], zoom: 10.6, pitch: 40, bearing: -50 };   // where the opening flight starts
+const START = { center: [7.292, 46.11], zoom: 10.15, pitch: 0, bearing: 0 };   // the app opens flat (2D), north up
+const INTRO = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : { center: START.center, zoom: START.zoom - 0.7, pitch: 0, bearing: 0 };   // where the opening flight starts
 const EXAG = 1.35;
 const OFFPISTE_FROM = 1800;   // metres; above this, riding away from the marked runs counts too
 const DATA_VERSION = 4;
@@ -68,7 +68,7 @@ const LIFT = {
 const LIFT_STYLE = { cable_car: { color: '#0b1b2e', w: 3.6 }, gondola: { color: '#0b1b2e', w: 3 }, mixed_lift: { color: '#0b1b2e', w: 3 }, chair_lift: { color: '#22324a', w: 2.4 }, funicular: { color: '#0b1b2e', w: 3 } };
 const PISTE_TYPE = { downhill: 'Ski run', nordic: 'Cross-country trail', skitour: 'Ski-touring route', sled: 'Sledge run', hike: 'Winter walking path', snow_park: 'Snow park', playground: 'Snow playground', sleigh: 'Sleigh route', connection: 'Connection', fatbike: 'Fat-bike trail' };
 const GROOM = { classic: 'Groomed', skating: 'Groomed (skating)', 'classic+skating': 'Groomed', mogul: 'Moguls', backcountry: 'Not groomed', scooter: 'Lightly groomed' };
-const AMEN = { restaurant: 'Restaurant', cafe: 'Café', bar: 'Bar', pub: 'Pub', fast_food: 'Snack bar' };
+const AMEN = { restaurant: 'Restaurant', cafe: 'Café', bar: 'Bar', pub: 'Bar', fast_food: 'Snack bar' };
 
 // Well-known mountain restaurants (marked with a star). Details shown come from OpenStreetMap only.
 const OFFICIAL = [/tracouet/, /plan.?du.?fou/, /combatseline/, /gentianes/, /igloo/, /chottes/, /carlsberg/, /caboulis/, /mont.?rouge/, /tipi/, /t[eé]tine/, /caroline/, /hameau/, /bar du lac/,
@@ -1263,10 +1263,29 @@ const style = {
     satCh: { type: 'raster', tiles: ['https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg'], tileSize: 192, minzoom: 10, maxzoom: 19, bounds: [6.98, 46.0, 7.56, 46.32], attribution: 'Aerial photos © swisstopo' },
     snowmap: { type: 'raster', tiles: ['https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 18, attribution: '© OpenSnowMap.org' },
     dem: { type: 'raster-dem', tiles: ['fine://{z}/{x}/{y}'], tileSize: 512, maxzoom: TOUCH ? 12 : 13, encoding: 'terrarium', attribution: 'Terrain © Mapterhorn, swisstopo · Mapzen' },
+    // the whole area, coarse: these few tiles stay loaded at every zoom and lie under everything, so that zooming out fast never uncovers a white map
+    demLow: { type: 'raster-dem', tiles: ['fine://{z}/{x}/{y}'], tileSize: 512, maxzoom: 9, encoding: 'terrarium' },
+    demFar: { type: 'raster-dem', tiles: ['fine://{z}/{x}/{y}'], tileSize: 512, maxzoom: 7, encoding: 'terrarium' },   // about 200 km around
+    omtLow: { type: 'vector', url: 'https://tiles.openfreemap.org/planet', maxzoom: 9 },
+    satLow: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 10 },
+    topoLow: { type: 'raster', tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 10 },
     demShade: { type: 'raster-dem', tiles: ['fine://{z}/{x}/{y}'], tileSize: 384, maxzoom: 14, encoding: 'terrarium' }
   }, contourUrl ? { contours: { type: 'vector', tiles: [contourUrl], maxzoom: 14 } } : {}),
   layers: [
-    { id: 'bg', type: 'background', paint: { 'background-color': '#eef3f8' } },
+    { id: 'bg', type: 'background', paint: { 'background-color': '#ccd9e8' } },
+    wl({ id: 'f-relief', type: 'color-relief', source: 'demFar', paint: { 'color-relief-opacity': 1, 'color-relief-color': ['interpolate', ['linear'], ['elevation'],
+      300, '#a9b8a3', 900, '#c2ccbc', 1250, '#dfe6e6', 1500, '#eef3f9', 2400, '#f6f9fd', 3400, '#ffffff'] } }),
+    wl({ id: 'f-shade', type: 'hillshade', source: 'demFar', paint: { 'hillshade-method': 'multidirectional', 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 10, 0.33, 13, 0.4, 15, 0.46],
+      'hillshade-shadow-color': ['#5f7ca6', '#6e8bb4', '#829fc4', '#9cb5d4'], 'hillshade-highlight-color': ['#ffffff', '#ffffff', '#f4f8ff', '#ffffff'],
+      'hillshade-illumination-direction': [270, 315, 0, 45], 'hillshade-illumination-altitude': [30, 30, 30, 30] } }),
+    wl({ id: 'u-relief', type: 'color-relief', source: 'demLow', paint: { 'color-relief-opacity': 1, 'color-relief-color': ['interpolate', ['linear'], ['elevation'],
+      300, '#a9b8a3', 900, '#c2ccbc', 1250, '#dfe6e6', 1500, '#eef3f9', 2400, '#f6f9fd', 3400, '#ffffff'] } }),
+    wl({ id: 'u-wood', type: 'fill', source: 'omtLow', 'source-layer': 'landcover', filter: ['==', ['get', 'class'], 'wood'],
+      paint: { 'fill-color': '#4a6a5e', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0.22, 14, 0.4] } }),
+    wl({ id: 'u-shade', type: 'hillshade', source: 'demLow', paint: { 'hillshade-method': 'multidirectional', 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 10, 0.33, 13, 0.4, 15, 0.46],
+      'hillshade-shadow-color': ['#5f7ca6', '#6e8bb4', '#829fc4', '#9cb5d4'], 'hillshade-highlight-color': ['#ffffff', '#ffffff', '#f4f8ff', '#ffffff'],
+      'hillshade-illumination-direction': [270, 315, 0, 45], 'hillshade-illumination-altitude': [30, 30, 30, 30] } }),
+    wl({ id: 'u-water', type: 'fill', source: 'omtLow', 'source-layer': 'water', paint: { 'fill-color': '#5f9ad6' } }),
     wl({ id: 'w-relief', type: 'color-relief', source: 'demShade', paint: { 'color-relief-opacity': 1, 'color-relief-color': ['interpolate', ['linear'], ['elevation'],
       300, '#a9b8a3', 900, '#c2ccbc', 1250, '#dfe6e6', 1500, '#eef3f9', 2400, '#f6f9fd', 3400, '#ffffff'] } }),
     wl({ id: 'w-wood', type: 'fill', source: 'omt', 'source-layer': 'landcover', filter: ['==', ['get', 'class'], 'wood'],
@@ -1292,6 +1311,8 @@ const style = {
       paint: { 'line-color': ['match', ['get', 'class'], ['motorway', 'trunk'], '#93a0b4', '#b4bdca'], 'line-width': ['interpolate', ['linear'], ['zoom'], 9, ['match', ['get', 'class'], ['motorway', 'trunk'], 1.2, 0.3], 15, ['match', ['get', 'class'], ['motorway', 'trunk'], 4, 2]] } }),
     wl({ id: 'w-bldg', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: TOUCH ? 15 : 14,
       paint: { 'fill-extrusion-color': '#e2e6ed', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': 0.92 } }),
+    { id: 'u-topo', type: 'raster', source: 'topoLow', metadata: { base: 'topo' }, layout: { visibility: 'none' }, paint: { 'raster-saturation': -0.25 } },
+    { id: 'u-sat', type: 'raster', source: 'satLow', metadata: { base: 'sat' }, layout: { visibility: 'none' }, paint: { 'raster-contrast': 0.08, 'raster-saturation': -0.05 } },
     { id: 'topo', type: 'raster', source: 'topo', metadata: { base: 'topo' }, layout: { visibility: 'none' }, paint: { 'raster-saturation': -0.25 } },
     { id: 'sat', type: 'raster', source: 'sat', metadata: { base: 'sat' }, layout: { visibility: 'none' }, paint: { 'raster-contrast': 0.08, 'raster-saturation': -0.05 } },
     { id: 'sat-ch', type: 'raster', source: 'satCh', metadata: { base: 'sat' }, layout: { visibility: 'none' }, paint: { 'raster-contrast': 0.05, 'raster-brightness-min': 0.04 } },
@@ -1316,7 +1337,7 @@ const BACK = (() => { try { const v = JSON.parse(sessionStorage.fv4_back || 'nul
 const map = new maplibregl.Map({
   container: 'map', style, ...START, ...(INTRO || {}), ...(BACK ? BACK.view : {}), maxPitch: TOUCH ? 70 : 75, attributionControl: { compact: true },
   prefetchZoomDelta: TOUCH ? 1 : 3, ...(TOUCH ? { maxTileCacheSize: 12 } : {}), refreshExpiredTiles: false,
-  pixelRatio: pr, fadeDuration: 0, minZoom: 8, maxZoom: 16.5, renderWorldCopies: false,
+  pixelRatio: pr, fadeDuration: 0, minZoom: 9, maxZoom: 16.5, renderWorldCopies: false,
   // We set the camera's target height ourselves (from the real elevation model). MapLibre's own
   // ground-clamping uses whatever terrain tile happens to be loaded and made fly-to targets miss.
   centerClampedToGround: false
@@ -1428,7 +1449,7 @@ let fingers = 0;
   c.addEventListener('touchstart', f, { passive: true }); c.addEventListener('touchend', f, { passive: true }); c.addEventListener('touchcancel', f, { passive: true }); }
 async function fixGround(ev) {
   if (!(ev && ev.originalEvent) && !(ev && ev.touches)) {   // the app moved the map itself: the target belongs in the middle
-    const seq = ++groundSeq, c = map.getCenter(), e = is3d ? await groundAt([c.lng, c.lat]) : null;
+    const seq = ++groundSeq, c = map.getCenter(), e = await groundAt([c.lng, c.lat]);
     const e0 = map.getCenterElevation(), t1 = performance.now(); if (seq !== groundSeq || e == null || map.isMoving() || fingers || Math.abs(e0 - e) <= 15) return;
     const rise = now => {   // normally already right (see 'flight'); a late height is reached gradually, never in a jump
       if (seq !== groundSeq || fingers || map.isMoving()) return;
@@ -1438,7 +1459,6 @@ async function fixGround(ev) {
     requestAnimationFrame(rise);
     return;
   }
-  if (!is3d) return;
   const seq = ++groundSeq, tr = map.transform, cam = tr.getCameraLngLat(), A = tr.getCameraAltitude(), z0 = tr.zoom, c0 = tr.center, e0 = tr.elevation;
   const p = rad(tr.pitch), b = rad(tr.bearing), d0 = (A - e0) / Math.cos(p);
   if (!(d0 > 0)) return;
@@ -1484,7 +1504,7 @@ let flight = null;
 for (const name of ['flyTo', 'easeTo']) {
   const go = map[name].bind(map);
   map[name] = (o, ev) => {
-    if (is3d && o && o.center && !(ev && ev.originalEvent)) {
+    if (o && o.center && !(ev && ev.originalEvent)) {
       const now = performance.now(), f = flight = { from: map.transform.elevation, to: o.elevation, t0: now, dur: Math.max(1, o.duration ?? 500), ease: o.easing || (k => k * k * (3 - 2 * k)) }, end = now + f.dur;
       if (f.to == null) groundAt(maplibregl.LngLat.convert(o.center).toArray()).then(e => { if (e == null || flight !== f) return; const t = performance.now(); f.from = map.transform.elevation; f.to = e; f.t0 = t; f.dur = Math.max(1, end - t); });
     } else if (o && o.center) flight = null;
@@ -1494,7 +1514,7 @@ for (const name of ['flyTo', 'easeTo']) {
 map.on('movestart', e => { if (e.originalEvent) flight = null; });
 map._elevateCameraIfInsideTerrain = () => ({});   // the library's own guard stops exactly on the surface
 map.transformCameraUpdate = t => {
-  if (!is3d || !map.terrain) return {};
+  if (!map.terrain) return {};
   const out = {}; if (flight && flight.to != null && !byHand && !fingers) { out.elevation = flight.from + (flight.to - flight.from) * flight.ease(Math.min(1, (performance.now() - flight.t0) / flight.dur)); t.setElevation(out.elevation); }
   if (t.pitch < 5) return out;
   const lack = camLack(t, t.pitch); if (!(lack > 0)) return out;
@@ -1507,11 +1527,12 @@ map.transformCameraUpdate = t => {
 map.on('moveend', fixGround);
 map.once('load', fixGround);
 
-let is3d = true;
+// Opens flat (Ori, 30.12.2026). The ground is followed in both: flat, too, the camera would otherwise dive into the mountain when zoomed in.
+let is3d = false, flatPicked = false;   // flatPicked: 2D was chosen by hand, so navigation stays flat as well
+function show3d(v) { is3d = v; $('btn3d').textContent = v ? '3D' : '2D'; $('btn3d').classList.toggle('on', v); }
+map.on('pitch', () => { if (!is3d && byHand && map.getPitch() > 10) show3d(true); });   // tilted with two fingers: that is 3D
 $('btn3d').onclick = () => {
-  is3d = !is3d; wantPitch = null;
-  $('btn3d').textContent = is3d ? '3D' : '2D';
-  $('btn3d').classList.toggle('on', is3d);
+  show3d(!is3d); flatPicked = !is3d; wantPitch = null;
   map.easeTo(is3d ? { pitch: 60, duration: 700 } : { pitch: 0, bearing: 0, duration: 700 });
 };
 const compassSvg = $('compass').querySelector('svg');
@@ -1526,7 +1547,7 @@ async function goTo(o, how = 'flyTo', keep) {
   if (!keep) lookAway();   // otherwise the next GPS reading pulls the map back to me
   wantPitch = null; const seq = ++goSeq; o = Object.assign({ pitch: 0, essential: true }, o);
   if (dist(map.getCenter().toArray(), o.center) < 60e3) return void map[how](o);
-  const e = is3d ? await Promise.race([groundAt(o.center).catch(() => null), new Promise(r => setTimeout(r, 1500, null))]) : null; if (seq !== goSeq) return;
+  const e = await Promise.race([groundAt(o.center).catch(() => null), new Promise(r => setTimeout(r, 1500, null))]); if (seq !== goSeq) return;
   delete o.duration; flight = null; map.jumpTo(Object.assign(o, e != null ? { elevation: e } : {}));
 }
 const flyTo = (ll, z = 15, keep) => goTo({ center: ll, zoom: z, duration: 1800 }, 'flyTo', keep);
@@ -1667,7 +1688,7 @@ function toFeatures(els) {
   }
 }
 function officialOf(name) { const n = norm(name); if (!n) return null; for (const [re, info] of OFFICIAL) if (re.test(n)) return info; return null; }
-// A restaurant counts as "on the mountain" if it is within 250 m of a run or lift (or is a known mountain restaurant)
+// A restaurant counts as "on the mountain" if it is within 250 m of a run or lift (or is a known mountain restaurant). A bar is only called a bar, never a known restaurant.
 function markSkiRestaurants() {
   const cell = 0.003, grid = new Map(), key = (gx, gy) => gx + ':' + gy;
   for (const f of DB.byId.values()) if (f.kind === 'piste' || f.kind === 'lift') for (const c of f.coords) {
@@ -1677,7 +1698,7 @@ function markSkiRestaurants() {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const c of grid.get(key(gx + i, gy + j)) || []) if (dist(ll, c) < 250) return true;
     return false; };
   for (const ft of DB.features) if (ft.properties.kind === 'resto') {
-    const f = DB.byId.get(ft.properties.fid), off = f && officialOf(f.tags.name), on = !!off || near(ft.geometry.coordinates);
+    const f = DB.byId.get(ft.properties.fid), known = f && officialOf(f.tags.name), off = /^(bar|pub)$/.test(f && f.tags.amenity) ? null : known, on = !!known || near(ft.geometry.coordinates);
     ft.properties.ski = on ? 1 : 0; ft.properties.off = off ? 1 : 0;
     if (f) { f.ski = on; f.off = off; }
   }
@@ -2333,7 +2354,7 @@ function onPos(p) {
   if (!p.sim) maybePublish();   // a simulation is never sent to friends
 }
 async function followTo(ll) {   // gentle pan instead of a full fly-to on every GPS update
-  const e = is3d ? await groundAt(ll) : null;
+  const e = await groundAt(ll);
   const turn = navOn && heading != null && (myPos.spd || 0) > 2 ? { bearing: heading } : {};   // heading-up while navigating, like Waze
   map.easeTo(Object.assign({ center: ll, duration: simOn ? 1000 : 900, easing: t => t }, navOn ? { offset: navOffset() } : {}, turn, wantPitch != null ? { pitch: wantPitch } : {}, e != null ? { elevation: e } : {}));
 }
@@ -3134,21 +3155,20 @@ function voiceFor(lang) {
   const L = speechSynthesis.getVoices().filter(v => v.lang.replace('_', '-').slice(0, 2) === lang.slice(0, 2)), sc = v => (/premium|enhanced|natural|neural|siri/i.test(v.name + v.voiceURI) ? 8 : 0) + (v.lang.replace('_', '-') === lang ? 4 : 0) + (/Daniel|Serena|Kate|Samantha|Carmit|Google/.test(v.name) ? 2 : 0) + (v.default ? 1 : 0);
   return L.sort((a, b) => sc(b) - sc(a))[0] || null;
 }
-// Hebrew sentences with names of lifts, runs and places in Latin letters: the Hebrew voice says the Hebrew, the English voice the names.
+// What is said, and in which language. One voice for the whole sentence, names included (Ori: it must sound uniform).
 function speechParts(s) {
-  s = String(s || '').replace(/\s*·\s*/g, ', ').replace(/[“”„\u200e\u200f]/g, '');
+  s = String(s || '').replace(/\s*·\s*/g, ', ').replace(/[“”„\u200e\u200f]/g, '').trim();
   if (!HEB) return [['en-GB', s]];
   s = s.replace(/ק[״"]מ/g, 'קילומטר').replace(/(\d) ?מ[׳'](?![א-ת])/g, '$1 מטר').replace(/דק[׳']/g, 'דקות').replace(/(^|\s)ל־(?=(?:\d+ )?[A-Za-zÀ-ɏ])/g, '$1אל ').replace(/(\s)כ־(?=\d)/g, '$1בערך ');
-  const out = []; let at = 0; const he = t => { t = t.replace(/^[\s.,:–-]+/, '').trim(); if (/[א-ת\d]/.test(t)) out.push(['he-IL', t]); };
-  for (const m of s.matchAll(/(?:\d+ )?[A-Za-zÀ-ɏ](?:[A-Za-zÀ-ɏ0-9'’&\-–.,\/ ]*[A-Za-zÀ-ɏ0-9])?/g)) { he(s.slice(at, m.index)); out.push(['en-GB', m[0]]); at = m.index + m[0].length; }
-  he(s.slice(at)); return out;
+  return [['he-IL', s.normalize('NFD').replace(/([A-Za-z])[\u0300-\u036f]+/g, '$1').normalize('NFC')]];   // é → e: a Hebrew voice may stumble over accents
 }
 // close, tilted view that looks ahead, with you in the lower part of the screen
 let backToMe = 0;
 const navOffset = () => [0, Math.round(innerHeight * 0.16)];
 async function navView() {
   const p = myPos ? [myPos.lon, myPos.lat] : route && route.line && route.line[0] && route.line[0].p; if (!p) return;
-  const e = is3d ? await groundAt(p) : null, l = route && route.line, a = l && l[Math.min(3, l.length - 1)];
+  if (!is3d && !flatPicked) show3d(true);   // navigation is tilted, unless 2D was chosen by hand
+  const e = await groundAt(p), l = route && route.line, a = l && l[Math.min(3, l.length - 1)];
   map.easeTo(Object.assign({ center: p, zoom: 15.4, pitch: is3d ? 58 : 0, offset: navOffset(), duration: 1400, essential: true }, a && dist(p, a.p) > 5 ? { bearing: bearingTo(p, a.p) } : {}, e != null ? { elevation: e } : {}));
 }
 const norm180 = a => ((a + 540) % 360) - 180;
@@ -4185,7 +4205,7 @@ if (window.ResizeObserver) {
 
 // Back after the phone ran out of graphics memory: same view (see mapBack), and a running navigation goes on.
 if (BACK) {
-  if (BACK.is3d === false) whenStyle(() => $('btn3d').click());
+  if (BACK.is3d) show3d(true);
   if (BACK.nav) (async () => {
     startGeo(); for (let n = 0; n < 60 && !(myPos && DB.byId.size); n++) await new Promise(r => setTimeout(r, 500));
     if (!myPos || navOn) return; await planRoute(BACK.nav.target, BACK.nav.label); if (route && !navOn) startNav(BACK.nav.voice);
