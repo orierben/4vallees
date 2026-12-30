@@ -192,6 +192,9 @@ async def app_checks(cfg, L, site):
                 while left > 0 and k < len(line)-1:
                     d = DIST(a, line[k+1]); f = min(1, left/d) if d else 1; a = [a[0]+(line[k+1][0]-a[0])*f, a[1]+(line[k+1][1]-a[1])*f]; left -= min(left, d) if d else 0; k += f >= 1
                 await p.context.set_geolocation({'longitude': a[0]+shift, 'latitude': a[1], 'accuracy': 5}); await p.wait_for_timeout(1000)
+            for i in range(30):   # a busy computer handles the last positions seconds late: wait for them, and where nothing may be counted look 6 s longer
+                if (await p.evaluate("__chk.stats.dist") > 40) if start and not shift else i >= 6: break
+                await p.wait_for_timeout(1000)
             r = await p.evaluate("[__chk.stats.dist, __chk.stats.max, document.getElementById('speedo').hidden]"); await p.context.close(); return r
         car, ski, idle = await ride(1.5), await ride(0), await ride(0, False)
         rec('stats.only-riding', 'Measured only after Start and on the mountain, not in the car', car[0] == 0 and car[1] == 0 and idle[0] == 0 and idle[2] and ski[0] > 40 and not ski[2], f'without Start {idle[0]:.0f} m, far away {car[0]:.0f} m, on a run {ski[0]:.0f} m, top {ski[1]} km/h')
