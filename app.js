@@ -933,7 +933,46 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "Defibrillator · §":"דפיברילטור · $1",
 "First-aid post · §":"תחנת עזרה ראשונה · $1",
 "Nearest defibrillators":"הדפיברילטורים הקרובים",
-"Defibrillators in the ski area":"דפיברילטורים באזור הסקי"};
+"Defibrillators in the ski area":"דפיברילטורים באזור הסקי",
+"Toilets":"שירותים",
+"Toilets · §":"שירותים · $1",
+"Nearest first":"הקרובים קודם",
+"Paid":"בתשלום",
+"Position from OpenStreetMap. It may be closed when the lifts are.":"המיקום מתוך OpenStreetMap. ייתכן שהמקום סגור כשהמעליות סגורות.",
+"Only toilets that are really mapped. Mountain restaurants have their own.":"רק שירותים שרשומים במפה. במסעדות שעל ההר יש שירותים משלהן.",
+"Take me to":"קחו אותי אל",
+"The top":"ראש המסלול",
+"The bottom":"תחתית המסלול",
+"Bottom station":"התחנה התחתונה",
+"the top of §":"החלק העליון של $1",
+"the bottom of §":"החלק התחתון של $1",
+"The very top of this run can’t be reached on the open lifts and runs you chose. This route joins it further down.":"אי אפשר להגיע ממש לראש המסלול הזה במעליות ובמסלולים הפתוחים שבחרתם. הדרך הזו מצטרפת אליו קצת יותר למטה.",
+"On the map, closed lifts and runs are faded with a red sign, and navigation avoids them.":"על המפה, מעליות ומסלולים סגורים מוצגים חלש עם תמרור אדום, והניווט נמנע מהם.",
+"Closed today – run or lift":"סגור היום – מסלול או מעלית",
+"A hazard your group marked – press and hold the map to mark one":"סכנה שהקבוצה סימנה – לחיצה ארוכה על המפה מסמנת אחת",
+"Back online – your message was sent to the group":"הקליטה חזרה – ההודעה נשלחה לקבוצה",
+"⚠️ Hazard here":"⚠️ יש פה סכנה",
+"⚠️ Mark a hazard here":"⚠️ סימון סכנה כאן",
+"Mark a hazard":"סימון סכנה",
+"Your group sees it on the map for the rest of the day, and is warned when they get close.":"הקבוצה רואה את זה על המפה עד סוף היום, ומקבלת אזהרה כשמתקרבים.",
+"Ice":"קרח",
+"Rocks":"אבנים",
+"Too little snow":"מעט מדי שלג",
+"Danger":"סכנה",
+"Someone hurt? Call":"מישהו נפגע? חייגו",
+". This mark only reaches your group, not the ski patrol.":". הסימון מגיע רק לקבוצה שלכם, לא לצוות החילוץ.",
+"Marked – your group sees it":"סומן – הקבוצה רואה את זה",
+"No signal – your group will see it as soon as there is":"אין קליטה – הקבוצה תראה את זה ברגע שתהיה",
+"§ marked a hazard: §":"$1 סימן סכנה: $2",
+"§ marked a hazard: § near §":"$1 סימן סכנה: $2, ליד $3",
+"Careful, hazard ahead: §":"זהירות, סכנה לפניכם: $1",
+"Marked at":"סומן בשעה",
+"Marked by you. It may have changed since.":"סומן על ידיכם. ייתכן שהמצב השתנה מאז.",
+"Marked by §. It may have changed since.":"סומן על ידי $1. ייתכן שהמצב השתנה מאז.",
+"Remove for everyone":"הסרה אצל כולם",
+"Hide on my map":"הסתרה במפה שלי",
+"Menu":"תפריט",
+"Map style, 3D, the guide to run colours, and your settings. You can watch this tour again from there.":"סגנון המפה, תלת־ממד, מדריך לצבעי המסלולים וההגדרות. משם אפשר גם לראות שוב את הסיור."};
 const heRules = [], heSeen = new Map(), heSkip = '[data-raw],#map .maplibregl-ctrl-attrib,script,style';
 if (HEB) for (const k in HE) if (/[§#]/.test(k)) {
   let n = 0; const kinds = [];
@@ -1320,7 +1359,7 @@ const style = {
     { id: 'snowmap', type: 'raster', source: 'snowmap', layout: { visibility: 'none' } },
     { id: 'peak', type: 'symbol', source: 'omt', 'source-layer': 'mountain_peak', minzoom: 10.5, metadata: { base: 'labels' }, filter: ['step', ['zoom'], ['all', ['has', 'name'], ['>=', ['to-number', ['get', 'ele'], 0], 2900]], 12, ['has', 'name']],
       // the triangle marks the exact summit; the name moves to whichever side doesn't cover a run
-      layout: { 'icon-image': 'summit', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'text-field': ['concat', ['get', 'name'], '\n', ['to-string', ['get', 'ele']], ' m'], 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 10.5, 10, 14, 12.5], 'text-variable-anchor': ['bottom', 'top', 'left', 'right', 'bottom-left', 'bottom-right', 'top-left', 'top-right'], 'text-radial-offset': 0.9, 'text-padding': 1, 'text-justify': 'auto', 'text-max-width': 9 },
+      layout: { 'icon-image': 'summit', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'text-field': ['case', ['has', 'ele'], ['concat', ['get', 'name'], '\n', ['to-string', ['get', 'ele']], ' m'], ['get', 'name']], 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 10.5, 10, 14, 12.5], 'text-variable-anchor': ['bottom', 'top', 'left', 'right', 'bottom-left', 'bottom-right', 'top-left', 'top-right'], 'text-radial-offset': 0.9, 'text-padding': 1, 'text-justify': 'auto', 'text-max-width': 9 },
       paint: { 'text-color': '#22324a', 'text-halo-color': 'rgba(255,255,255,.92)', 'text-halo-width': 1.6 } },
     { id: 'place', type: 'symbol', source: 'omt', 'source-layer': 'place', metadata: { base: 'labels' }, filter: ['step', ['zoom'], ['in', ['get', 'class'], ['literal', ['city', 'town']]], 11, ['in', ['get', 'class'], ['literal', ['city', 'town', 'village']]], 12.8, ['in', ['get', 'class'], ['literal', ['city', 'town', 'village', 'hamlet']]]],
       layout: { 'text-field': ['coalesce', ['get', 'name:fr'], ['get', 'name']], 'text-font': FONTB, 'text-size': ['match', ['get', 'class'], ['city', 'town'], 14, 'village', 12.5, 11.5], 'text-max-width': 8 },
@@ -1436,7 +1475,7 @@ const fullHeight = () => { const el = map.getContainer(); el.style.height = navi
 const fullSoon = () => { for (const t of [0, 400, 1500]) setTimeout(fullHeight, t); };
 for (const n of ['resize', 'pageshow', 'orientationchange']) window.addEventListener(n, fullSoon); document.addEventListener('visibilitychange', () => { if (!document.hidden) fullSoon(); }); fullSoon();
 // Lines that are added later (route, my track, the chosen run) lie above the runs but below every icon and name.
-const underIcons = () => ['station', 'piste-label', 'piste-ref', 'lift-label', 'resto', 'resort', 'clinic', 'aid'].find(l => map.getLayer(l));
+const underIcons = () => ['station', 'piste-label', 'piste-ref', 'lift-label', 'closed', 'resto', 'resort', 'wc', 'clinic', 'aid'].find(l => map.getLayer(l));
 window.__fv4 = { get map() { return map; } };
 
 // Keep the camera's pivot on the real ground under the screen centre
@@ -1531,7 +1570,7 @@ map.once('load', fixGround);
 let is3d = false, flatPicked = false;   // flatPicked: 2D was chosen by hand, so navigation stays flat as well
 function show3d(v) { is3d = v; $('btn3d').textContent = v ? '3D' : '2D'; $('btn3d').classList.toggle('on', v); }
 map.on('pitch', () => { if (!is3d && byHand && map.getPitch() > 10) show3d(true); });   // tilted with two fingers: that is 3D
-$('btn3d').onclick = () => {
+$('btn3dRow').onclick = () => {
   show3d(!is3d); flatPicked = !is3d; wantPitch = null;
   map.easeTo(is3d ? { pitch: 60, duration: 700 } : { pitch: 0, bearing: 0, duration: 700 });
 };
@@ -1799,7 +1838,7 @@ function applyData(els) {
     map.addSource('resorts', { type: 'geojson', data: { type: 'FeatureCollection', features: PLACES.filter(p => /^Village|Resort|^Base/.test(p[1])).map(p => ({ type: 'Feature', properties: { i: PLACES.indexOf(p), n: p[0].replace(' · Médran', '') }, geometry: { type: 'Point', coordinates: [p[2], p[3]] } })) } });
     L({ id: 'resort', type: 'symbol', source: 'resorts', maxzoom: 13.2, layout: { 'text-field': ['get', 'n'], 'text-font': F, 'text-size': ['interpolate', ['linear'], ['zoom'], 9, 12, 12, 16], 'text-anchor': 'bottom', 'text-offset': [0, -0.4], 'text-allow-overlap': false, 'text-padding': 6 }, paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(11,27,46,.85)', 'text-halo-width': 1.6 } });
     for (const l of ['mytrack-case', 'mytrack', 'hl-case', 'hl-line', 'hl-pt', 'route-glow', 'route']) if (map.getLayer(l)) map.moveLayer(l, 'station');   // drawn before the runs arrived
-    applyLayerPrefs(); applyBlueOnly();
+    addClosedLayer(); applyLayerPrefs(); applyBlueOnly();
     setTimeout(() => (window.requestIdleCallback || setTimeout)(() => buildGraph().catch(() => {})), 5000);   // ready before the first route is asked for
   });
 }
@@ -1810,6 +1849,7 @@ map.on('click', e => {
   const p = e.point, pad = 16;
   if (map.getLayer('aid')) { const c = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ['aid'] }); if (c.length) { showAid(c[0].properties.i); return; } }
   if (map.getLayer('clinic')) { const c = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ['clinic'] }); if (c.length) { showClinic(c[0].properties.i); return; } }
+  if (map.getLayer('wc') && map.getLayoutProperty('wc', 'visibility') !== 'none') { const c = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ['wc'] }); if (c.length) { showToilet(c[0].properties.i); return; } }
   if (map.getLayer('resort')) { const c = map.queryRenderedFeatures([[p.x - 4, p.y - 4], [p.x + 4, p.y + 4]], { layers: ['resort'] }); if (c.length) { const q = PLACES[c[0].properties.i]; flyTo([q[2], q[3]], 13.8); return; } }
   // a restaurant icon under the finger always wins over the lines beneath it
   if (map.getLayer('resto') && map.getLayoutProperty('resto', 'visibility') !== 'none') {
@@ -1921,12 +1961,16 @@ $('btnWx').dataset.tag = 'wx'; $('btnSearch').dataset.tag = 'search'; $('btnPlac
 
 const kv = rows => '<dl class="kv">' + rows.filter(r => r[1] != null && r[1] !== '').map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('') + '</dl>';
 const statTiles = tiles => '<div class="stats">' + tiles.filter(t => t && t[1] != null && t[1] !== '').map(([k, v, s]) => `<div class="stat"><span>${esc(k)}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`).join('') + '</div>';
+const dayTiles = t => statTiles([t[2], t[0], t[1], t[3]]).replace('class="stats"', 'class="stats day"');   // the distance first and big
 function gmapsUrl(ll, name) {
   const q = name ? `${name}, ${nearestVillage(ll)}, Switzerland` : `${ll[1].toFixed(5)},${ll[0].toFixed(5)}`;
   return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 }
-function actions(ll, name, nav, runFid, fly = !nav) {
-  return `${nav ? `<div class="btns"><button class="btn brand" data-nav="${nav[0]},${nav[1]}"${runFid ? ` data-run="${runFid}"` : ''} data-label="${esc(name || 'destination')}"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></svg>Take me here</button></div>` : ''}<div class="btns">${nav && approved() ? `<button class="btn alt" data-meet="${ll[0]},${ll[1]}" data-label="${esc(name || 'here')}">👋 Let’s meet</button>` : ''}${fly ? `<button class="btn alt" data-fly="${ll[0]},${ll[1]}"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Show on map</button>` : ''}
+// a run or lift has two ends: say which one to go to
+const endBtns = (fid, name) => { const lift = DB.byId.get(fid).kind === 'lift', b = (end, txt, cls) => `<button class="btn ${cls}" data-end="${end}" data-of="${esc(fid)}" data-label="${esc(name)}">${txt}</button>`;
+  return `<h3>Take me to</h3><div class="btns">${lift ? b('bottom', 'Bottom station', 'brand') + b('top', 'Top station', 'alt') : b('top', 'The top', 'brand') + b('bottom', 'The bottom', 'alt')}</div>`; };
+function actions(ll, name, nav, runFid, fly = !nav, ends) {
+  return `${ends ? endBtns(ends, name) : nav ? `<div class="btns"><button class="btn brand" data-nav="${nav[0]},${nav[1]}"${runFid ? ` data-run="${runFid}"` : ''} data-label="${esc(name || 'destination')}"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></svg>Take me here</button></div>` : ''}<div class="btns">${nav && approved() ? `<button class="btn alt" data-meet="${ll[0]},${ll[1]}" data-label="${esc(name || 'here')}">👋 Let’s meet</button>` : ''}${fly ? `<button class="btn alt" data-fly="${ll[0]},${ll[1]}"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Show on map</button>` : ''}
   <a class="btn alt" href="${gmapsUrl(ll, name)}" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>Google Maps</a></div>`;
 }
 function profileSvg(p, color) {
@@ -2008,7 +2052,7 @@ async function showFeature(fid) {
     const line = f.area ? f.coords : chain(segs);
     const head = (d ? `<div class="pills"><span class="pill" style="background:${d.color}">${esc(d.ch)} · ${esc(d.name)}</span>${t['piste:ref'] || t.ref ? `<span class="pill soft">No. ${esc(t['piste:ref'] || t.ref)}</span>` : ''}${GROOM[t['piste:grooming']] ? `<span class="pill soft">${esc(GROOM[t['piste:grooming']])}</span>` : ''}${t['piste:lit'] === 'yes' ? '<span class="pill soft">Floodlit</span>' : ''}</div>` : `<div class="pills"><span class="pill soft">${esc(PISTE_TYPE[type] || type)}</span></div>`);
     const note = d && (t['piste:difficulty'] === 'freeride' || t['piste:difficulty'] === 'extreme') ? '<div class="explain warn"><b>Yellow ski route (itinéraire):</b> not groomed. Check the resort’s piste map and today’s conditions before skiing it.</div>' : '';
-    openSheet(name, head + statusHtml(fid) + `<div id="fstats">${statTiles([['Length', fmtM(lineLen(line))]])}<p class="note">Measuring the slope…</p></div>` + note + actions(line[Math.floor(line.length / 2)], name, line[0], d ? fid : null), d ? 'Ski run · ' + (segs.length > 1 ? segs.length + ' connected sections' : 'one section') : '', 'feature');
+    openSheet(name, head + statusHtml(fid) + actions(line[Math.floor(line.length / 2)], name, line[0], d ? fid : null, false, d && !f.area ? fid : null) + `<div id="fstats">${statTiles([['Length', fmtM(lineLen(line))]])}<p class="note">Measuring the slope…</p></div>` + note, d ? 'Ski run · ' + (segs.length > 1 ? segs.length + ' connected sections' : 'one section') : '', 'feature');
     if (!f.area) {
       const box = $('fstats');
       let p = await profileOf(line);
@@ -2027,7 +2071,7 @@ async function showFeature(fid) {
     const L = LIFT[f.ltype] || { name: 'Lift', fr: '', ex: '', speed: 4 };
     const a = f.coords[0], b = f.coords[f.coords.length - 1], h = lineLen(f.coords);
     const head = `<div class="pills"><span class="pill">${esc(L.name)}</span>${L.fr ? `<span class="pill soft">${esc(L.fr)}</span>` : ''}${t['aerialway:bubble'] === 'yes' ? '<span class="pill soft">Bubble</span>' : ''}${t['aerialway:heating'] === 'yes' ? '<span class="pill soft">Heated seats</span>' : ''}</div>`;
-    openSheet(t.name || L.name, head + statusHtml(fid) + `<div id="fstats">${statTiles([['Length', fmtM(h)]])}<p class="note">Measuring…</p></div><div class="explain">${esc(L.ex)}</div>` + actions(f.coords[Math.floor(f.coords.length / 2)], t.name || L.name, f.coords[0]), t.ref ? 'Lift no. ' + t.ref : (t.name ? L.name : ''), 'feature');
+    openSheet(t.name || L.name, head + statusHtml(fid) + actions(f.coords[Math.floor(f.coords.length / 2)], t.name || L.name, f.coords[0], null, false, NAV_LIFTS.has(f.ltype) ? fid : null) + `<div id="fstats">${statTiles([['Length', fmtM(h)]])}<p class="note">Measuring…</p></div><div class="explain">${esc(L.ex)}</div>`, t.ref ? 'Lift no. ' + t.ref : (t.name ? L.name : ''), 'feature');
     const box = $('fstats'), [ea, eb] = await Promise.all([elevAt(a), elevAt(b)]);
     if (!box || !box.isConnected) return;
     const rise = ea != null && eb != null ? Math.abs(eb - ea) : null, slopeLen = rise != null ? Math.hypot(h, rise) : h;
@@ -2043,15 +2087,15 @@ async function showFeature(fid) {
     const ll = f.coords[0], off = f.off, site = t.website || t['contact:website'];
     const phone = t.phone || t['contact:phone'] || '';
     const cuisine = (t.cuisine || '').split(';').map(c => CUISINE[c.trim()] || c.trim().replace(/_/g, ' ')).filter(Boolean).join(', ');
-    const head = `<div class="pills"><span class="pill" style="background:#ff5a3c">${esc(AMEN[t.amenity] || 'Restaurant')}</span>${off ? '<span class="pill" style="background:#f5b400;color:#3a2a00">★ Known mountain restaurant</span>' : ''}${!f.ski ? '<span class="pill soft">In the village</span>' : ''}</div>`;
-    openSheet(t.name || AMEN[t.amenity] || 'Restaurant', head + `<div id="fstats"></div>` +
+    const head = `<div class="pills"><span class="pill" style="background:#ff5a3c">${esc(AMEN[t.amenity] || 'Restaurant')}</span>${off && t.amenity === 'restaurant' ? '<span class="pill" style="background:#f5b400;color:#3a2a00">★ Known mountain restaurant</span>' : ''}${!f.ski ? '<span class="pill soft">In the village</span>' : ''}</div>`;
+    openSheet(t.name || AMEN[t.amenity] || 'Restaurant', head + actions(ll, t.name, ll) + `<div id="fstats"></div>` +
       kv([
         ['Cuisine', esc(cuisine)],
         ['Hours', t.opening_hours ? esc(hoursToday(t.opening_hours)) + ' <span class="note">(OpenStreetMap)</span>' : ''],
         ['Phone', phone ? `<a href="tel:${esc(phone.replace(/\s/g, ''))}">${esc(phone)}</a>` : ''],
         ['Website', site ? `<a href="${esc(/^https?:/.test(site) ? site : 'https://' + site)}" target="_blank" rel="noopener">${esc(site.replace(/^https?:\/\//, '').slice(0, 40))}</a>` : ''],
         ['Terrace', t.outdoor_seating === 'yes' ? 'Yes' : '']
-      ]) + actions(ll, t.name, ll), nearestVillage(ll), 'feature');
+      ]), nearestVillage(ll), 'feature');
     const e = parseFloat(t.ele);
     if ($('fstats')) $('fstats').innerHTML = statTiles([['Altitude', e > 0 ? nf(e) + ' m' : ''], ['From you', myPos ? fmtM(dist([myPos.lon, myPos.lat], ll)) : '', myPos ? 'straight line' : '']]);
   } else if (f.kind === 'station') {
@@ -2080,11 +2124,12 @@ function zoomToFeature(fid) {
 }
 
 // ---------- explore / search ----------
-let searchTab = 'lift';
-$('btnSearch').onclick = () => {
+let searchTab = 'areas';   // Ori: always opens on Areas
+$('btnSearch').onclick = e => {
   if (sheetOpenFor('search')) return closeSheet();
-  openSheet('Explore', `<div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="t" id="search" type="search" placeholder="Run, lift or restaurant…" autocomplete="off"></div>
-  ${openTodayRow()}
+  if (e) searchTab = 'areas';   // a real tap; coming back from a run or lift keeps the list you were in
+  openSheet('Navigation', `<div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="t" id="search" type="search" placeholder="Run, lift or restaurant…" autocomplete="off"></div>
+  ${openTodayRow()}<button class="row" id="openWc"><span class="ico" style="background:#0e7490">WC</span><span class="grow"><b>Toilets</b></span><span class="chev">›</span></button>
   <div class="tabs" id="stabs">${[['areas', 'Areas'], ['lift', 'Lifts'], ['piste', 'Runs'], ['resto', 'Restaurants']].map(([k, v]) => `<button data-tab="${k}" class="${k === searchTab ? 'sel' : ''}">${v}</button>`).join('')}</div>
   <div id="sres"></div>`, '', 'search');
   const run = () => renderSearch($('search').value.trim());
@@ -2094,15 +2139,16 @@ $('btnSearch').onclick = () => {
 };
 function renderSearch(q) {
   const ql = norm(q), items = [], seen = new Set();
+  let areas = '';
   if (searchTab === 'areas') {   // areas live in Explore now
     const el = $('sres'); if (!el) return;
-    el.innerHTML = PLACES.filter(([n, sub]) => !ql || fuzzy(n + ' ' + sub, q)).map(([n, sub, x, y, z]) => `<button class="row" data-fly="${x},${y},${z}"><span class="ico" style="background:#0b1b2e"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M2 20 9 8l4 6 3-4 6 10z"/></svg></span><span class="grow"><b>${esc(n)}</b><div class="sub">${esc(sub)}</div></span></button>`).join('') +
+    areas = PLACES.filter(([n, sub]) => !ql || fuzzy(n + ' ' + sub, q)).map(([n, sub, x, y, z]) => `<button class="row" data-fly="${x},${y},${z}"><span class="ico" style="background:#0b1b2e"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M2 20 9 8l4 6 3-4 6 10z"/></svg></span><span class="grow"><b>${esc(n)}</b><div class="sub">${esc(sub)}</div></span></button>`).join('') +
       (!ql ? `<button class="row" id="allArea2"><span class="ico" style="background:#2563eb">4V</span><span class="grow"><b>The whole 4 Vallées</b><div class="sub">Overview</div></span></button>` : '');
-    if ($('allArea2')) $('allArea2').onclick = showAll;
-    return;
+    if (!ql) { el.innerHTML = areas; $('allArea2').onclick = showAll; return; }   // with a word typed, everything is searched
+
   }
   for (const [fid, f] of DB.byId) {
-    if (f.kind !== searchTab) continue;
+    if (searchTab === 'areas' ? !['lift', 'piste', 'resto'].includes(f.kind) : f.kind !== searchTab) continue;
     const t = f.tags, name = t['piste:name'] || t.name || '', ref = t['piste:ref'] || t.ref || '';
     if (f.kind === 'piste' && (t['piste:type'] !== 'downhill' || (!name && !ref))) continue;
     if (f.kind === 'resto' && !f.ski && !layerPrefs.allResto) continue;
@@ -2112,15 +2158,15 @@ function renderSearch(q) {
     let icon = '', sub = '';
     if (f.kind === 'lift') { const L = LIFT[f.ltype] || {}; sub = L.name || 'Lift'; icon = `<span class="ico" style="background:#0b1b2e">${liftGlyph(f.ltype)}</span>`; }
     if (f.kind === 'piste') { const d = DIFF[t['piste:difficulty']] || DIFF_UNKNOWN; sub = d.ch + ' · ' + d.name; icon = `<span class="ico" style="background:${d.color}">${esc(ref || '•')}</span>`; }
-    if (f.kind === 'resto') { sub = (f.off ? '★ Known mountain restaurant · ' : '') + (AMEN[t.amenity] || ''); icon = `<span class="ico" style="background:#ff5a3c">${f.off ? '★' : '🍴'}</span>`; }
+    if (f.kind === 'resto') { sub = f.off && t.amenity === 'restaurant' ? '★ Known mountain restaurant' : AMEN[t.amenity] || ''; icon = `<span class="ico" style="background:#ff5a3c">${f.off ? '★' : '🍴'}</span>`; }
     const ll = f.coords[0];
     items.push({ fid, name: name || 'Run ' + ref, sub, icon, dm: myPos ? dist([myPos.lon, myPos.lat], ll) : null, off: f.off ? 1 : 0 });
   }
   if (ql) for (const i of items) { const n = norm(i.name); i.hit = n === ql ? 0 : n.startsWith(ql) ? 1 : n.includes(ql) ? 2 : 3; }
   items.sort((a, b) => ((a.hit ?? 0) - (b.hit ?? 0)) || (b.off - a.off) || (a.dm ?? 0) - (b.dm ?? 0) || a.name.localeCompare(b.name));
   const el = $('sres'); if (!el) return;
-  el.innerHTML = items.length ? items.slice(0, 150).map(i => `<button class="row" data-fid="${esc(i.fid)}">${i.icon}<span class="grow"><b>${esc(i.name)}</b><div class="sub">${esc(i.sub)}</div></span>${i.dm != null ? `<span class="sub">${fmtM(i.dm)}</span>` : ''}</button>`).join('')
-    : `<p class="empty">${DB.byId.size ? 'Nothing found.' : 'Still loading the data…'}</p>`;
+  el.innerHTML = areas + (items.length ? items.slice(0, 150).map(i => `<button class="row" data-fid="${esc(i.fid)}">${i.icon}<span class="grow"><b>${esc(i.name)}</b><div class="sub">${esc(i.sub)}</div></span>${i.dm != null ? `<span class="sub">${fmtM(i.dm)}</span>` : ''}</button>`).join('')
+    : areas ? '' : `<p class="empty">${DB.byId.size ? 'Nothing found.' : 'Still loading the data…'}</p>`);
 }
 const liftGlyph = t => ({ cable_car: 'CC', gondola: 'G', mixed_lift: 'GM', chair_lift: 'C', funicular: 'F' }[t] || 'T');
 
@@ -2143,6 +2189,9 @@ $('btnLegend').onclick = () => {
   <h3>On the map</h3>
   <div class="row"><span class="ico" style="background:#ff5a3c">🍴</span><span class="grow">Restaurant, café or bar on the mountain – tap for details</span></div>
   <div class="row"><span class="ico" style="background:#ff5a3c;box-shadow:0 0 0 3px #f5b400">★</span><span class="grow">Well-known mountain restaurant</span></div>
+  <div class="row"><span class="ico" style="background:#dc2626;border-radius:50%">–</span><span class="grow">Closed today – run or lift</span></div>
+  <div class="row"><span class="ico" style="background:#0e7490">WC</span><span class="grow">Toilets</span></div>
+  <div class="row"><span class="ico" style="background:#fff;box-shadow:0 0 0 2px #f59e0b">⚠️</span><span class="grow">A hazard your group marked – press and hold the map to mark one</span></div>
   <div class="row"><span class="av" style="background:#1463ff">•</span><span class="grow">You</span></div>
   <div class="row"><span class="av emo" style="border-color:#12a150">🐧</span><span class="grow">A friend – tap to see where they are and when they were last seen</span></div>
   <h3>Gestures</h3>
@@ -2152,14 +2201,14 @@ $('btnLegend').onclick = () => {
 };
 
 // ---------- map settings ----------
-const layerPrefs = Object.assign({ base: 'winter', snow: false, other: false, resto: true, allResto: false }, store.get('layers', {}), { snow: false });   // the OpenSnowMap overlay is only an emergency fallback now
+const layerPrefs = Object.assign({ base: 'winter', snow: false, other: false, resto: true, allResto: false, wc: true }, store.get('layers', {}), { snow: false });   // the OpenSnowMap overlay is only an emergency fallback now
 if (layerPrefs.sat) { layerPrefs.base = 'sat'; delete layerPrefs.sat; }
 function restoFilter() { return layerPrefs.allResto ? ['==', ['get', 'kind'], 'resto'] : ['all', ['==', ['get', 'kind'], 'resto'], ['==', ['get', 'ski'], 1]]; }
 function setVis(id, on) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }
 function applyLayerPrefs() {
   const st = map.getStyle(); if (!st) return;
   for (const l of st.layers) { const b = l.metadata && l.metadata.base; if (b) setVis(l.id, b === 'labels' ? layerPrefs.base !== 'topo' : b === layerPrefs.base); }
-  setVis('snowmap', layerPrefs.snow); setVis('piste-other', layerPrefs.other); setVis('resto', layerPrefs.resto);
+  setVis('snowmap', layerPrefs.snow); setVis('piste-other', layerPrefs.other); setVis('resto', layerPrefs.resto); setVis('wc', layerPrefs.wc !== false);
   if (map.getLayer('resto')) map.setFilter('resto', restoFilter());
 }
 let styleReady = !!(map.isStyleLoaded && map.isStyleLoaded());
@@ -2171,12 +2220,12 @@ $('btnLayers').onclick = () => {
   const tg = (id, label, on, sub = '') => `<label class="tog"><span><b>${label}</b>${sub ? `<div class="sub note" style="margin:0">${sub}</div>` : ''}</span><input type="checkbox" id="${id}" ${on ? 'checked' : ''}></label>`;
   const cards = [['winter', 'Winter', 'linear-gradient(160deg,#ffffff,#c8d8ee 55%,#5f7ea6)'], ['sat', 'Satellite', 'linear-gradient(160deg,#6b7f5d,#3c4a36 50%,#d9dde3)'], ['topo', 'Topo', 'linear-gradient(160deg,#f4f1e6,#d9e5c9 55%,#a7b98f)']];
   openSheet('Map', `<div class="basecards" id="baseSel">${cards.map(([k, v, g]) => `<button data-base="${k}" class="${layerPrefs.base === k ? 'sel' : ''}"><i style="background:${g}"></i><span>${v}</span></button>`).join('')}</div>` +
-    tg('tResto', 'Mountain restaurants', layerPrefs.resto) + tg('tAllResto', 'Village restaurants too', layerPrefs.allResto) +
+    tg('tResto', 'Mountain restaurants', layerPrefs.resto) + tg('tAllResto', 'Village restaurants too', layerPrefs.allResto) + tg('tWc', 'Toilets', layerPrefs.wc) +
     tg('tBlue', 'Blue runs only', blueOnly, 'Fades red and black runs') + tg('tOther', 'Touring, cross-country & sledging', layerPrefs.other) +
     `<p class="note">Runs, lifts and restaurants: OpenStreetMap${dataStamp ? ', updated ' + esc(new Date(dataStamp).toLocaleDateString('en-GB')) : ''}. Saved on the phone, so they show even without signal.</p>`, 'Style and layers', 'layers');
   $('baseSel').onclick = e => { const b = e.target.closest('[data-base]'); if (!b) return; layerPrefs.base = b.dataset.base; store.set('layers', layerPrefs); for (const x of $('baseSel').children) x.classList.toggle('sel', x === b); applyLayerPrefs(); };
   const bind = (id, k) => $(id).onchange = e => { layerPrefs[k] = e.target.checked; store.set('layers', layerPrefs); applyLayerPrefs(); };
-  bind('tResto', 'resto'); bind('tAllResto', 'allResto'); bind('tOther', 'other');
+  bind('tResto', 'resto'); bind('tAllResto', 'allResto'); bind('tWc', 'wc'); bind('tOther', 'other');
   $('tBlue').onchange = e => { blueOnly = e.target.checked; store.set('blueOnly', blueOnly); applyBlueOnly(); };
 };
 
@@ -2289,7 +2338,7 @@ async function showMe(again) {
   if (again !== true && sheetOpenFor('me')) return closeSheet();
   if (viewDay !== todayKey()) return showPastDay();
   const here = myPos ? await elevAt([myPos.lon, myPos.lat]) : null;
-  openSheet(me.name ? `${me.emoji} ${me.name}` : 'My day', dayPicker() + measureBox() + statTiles([
+  openSheet(me.name ? `${me.emoji} ${me.name}` : 'My day', dayPicker() + measureBox() + dayTiles([
     ['Top speed', stats.max ? stats.max + ' km/h' : '—'],
     ['Vertical down', stats.desc ? nf(stats.desc) + ' m' : '—'],
     ['Distance', stats.dist ? (stats.dist / 1000).toFixed(1) + ' km' : '—'],
@@ -2301,7 +2350,7 @@ async function showMe(again) {
 }
 function showPastDay() {
   const st = okStats(store.get('stats_' + viewDay, {}));
-  openSheet(me.name ? `${me.emoji} ${me.name}` : 'My day', dayPicker() + statTiles([
+  openSheet(me.name ? `${me.emoji} ${me.name}` : 'My day', dayPicker() + dayTiles([
     ['Top speed', st.max ? st.max + ' km/h' : '—'],
     ['Vertical down', st.desc ? nf(st.desc) + ' m' : '—'],
     ['Distance', st.dist ? (st.dist / 1000).toFixed(1) + ' km' : '—'],
@@ -2350,7 +2399,7 @@ function onPos(p) {
   paintBeam();
   if (first && $('btnMe').dataset.want) flyTo([myPos.lon, myPos.lat], Math.max(map.getZoom(), 14.5), true);
   else if (follow && !map.isMoving()) followTo(drawPos());
-  if (!p.sim) { sosTrack(); paceTick(p.coords); }
+  if (!p.sim) { sosTrack(); hazardNear(); paceTick(p.coords); }
   if (!p.sim) maybePublish();   // a simulation is never sent to friends
 }
 async function followTo(ll) {   // gentle pan instead of a full fly-to on every GPS update
@@ -2466,7 +2515,7 @@ function connect() {
 function disconnect() { for (const c of clients) try { c.end(true); } catch {} clients = []; }
 const live = () => clients.filter(c => c.connected);
 function pub(topic, payload) { const l = live(); for (const c of l) c.publish(topic, payload, { qos: 0, retain: true }); return l.length > 0; }
-const unsent = new Map();              // important messages waiting for signal (SOS, meet-ups)
+const unsent = new Map();              // important messages waiting for signal (SOS, meet-ups, hazards)
 function pubSure(topic, payload) { const ok = pub(topic, payload); if (ok) unsent.delete(topic); else unsent.set(topic, payload); return ok; }
 const clearTopic = t => { unsent.delete(t); return pub(t, new Uint8Array(0)); };
 
@@ -2475,7 +2524,7 @@ function onConnected() {
   if (grp.role === 'member' && grp.status === 'pending') publishRequest();
   if (grp.role === 'admin' && adm) { publishAdmin(); publishRoster(); }
   if (sharing && myPos && approved()) publishLoc(true);
-  if (approved() && unsent.size) { const n = unsent.size; for (const [t, p] of [...unsent]) pubSure(t, p); if (n && !unsent.size) { if (typeof mySos !== 'undefined' && mySos) status('Back online – your alert was sent to your group', 5000); else status('Back online – your invite was sent', 3000); } }
+  if (approved() && unsent.size) { const n = unsent.size; for (const [t, p] of [...unsent]) pubSure(t, p); if (n && !unsent.size) { if (typeof mySos !== 'undefined' && mySos) status('Back online – your alert was sent to your group', 5000); else status('Back online – your message was sent to the group', 3000); } }
 }
 
 async function onMessage(t, payload) {
@@ -2490,6 +2539,7 @@ async function onMessage(t, payload) {
     if (r && r.epoch === K.epoch && r.members && (!roster || r.t >= (roster.t || 0))) { roster = r; refreshFriends(); updateCount(); if (typeof retryPrivate === 'function') retryPrivate(); }
     return;
   }
+  if (kind === 'h' && K.G) return onHazard(id, empty ? null : await unseal(K.G, payload).catch(() => null));
   if ((kind === 's' || kind === 'p') && typeof onGroupExtra === 'function') {
     if (!K.G) return;
     return onGroupExtra(kind, id, empty ? null : await unseal(K.G, payload).catch(() => null));
@@ -2580,7 +2630,7 @@ async function removeMember(id) {
   K.G = await aesFrom(unb64u(adm.G)); K.epoch = adm.epoch;
   const k = await pairKey(grp.adminPriv, gone.pub, 'grant');
   pub(K.base + '/g/' + id, await seal(k, { denied: true, t: Date.now() }));
-  clearTopic(K.base + '/l/' + id);
+  clearTopic(K.base + '/l/' + id); clearTopic(K.base + '/h/' + id);
   for (const [mid, m] of Object.entries(adm.members)) if (mid !== adm.adminId) await grantTo(mid, m.pub);
   await publishRoster(); await publishAdmin();
   removeFriend(id);
@@ -2641,11 +2691,11 @@ async function restoreAdmin(b) {
 }
 function leaveGroup() {
   if (grp && live().length) {
-    clearTopic(K.base + '/l/' + me.id);
+    clearTopic(K.base + '/l/' + me.id); clearTopic(K.base + '/h/' + me.id);
     if (grp.role === 'member') clearTopic(K.base + '/r/' + me.id);
     if (grp.role === 'admin' && adm) {   // closing the group: wipe everything retained on the brokers
       clearTopic(K.base + '/a'); clearTopic(K.base + '/m');
-      for (const id of Object.keys(adm.members)) { clearTopic(K.base + '/g/' + id); clearTopic(K.base + '/l/' + id); }
+      for (const id of Object.keys(adm.members)) { clearTopic(K.base + '/g/' + id); clearTopic(K.base + '/l/' + id); clearTopic(K.base + '/h/' + id); }
       for (const id of pending.keys()) clearTopic(K.base + '/r/' + id);
     }
   }
@@ -2653,7 +2703,7 @@ function leaveGroup() {
     disconnect(); clearAllFriends(); pending.clear(); roster = null;
     grp = null; adm = null; store.set('grp', null); store.set('adm', null);
     sharing = false; store.set('sharing', false); for (const k in K) delete K[k];
-    updateNet(); updateCount(); closeSheet();
+    updateNet(); updateCount(); forgetHaz(); closeSheet();
   }, 400);
 }
 
@@ -2788,7 +2838,7 @@ async function loadWx(force) {
 }
 function paintWxBtn() {
   const b = $('btnWx'); if (!b || !wx) return;
-  const c = wx.lv[1].current; b.innerHTML = `<span class="wxi">${WX_CODE(c.weather_code)[0]}</span><span>${Math.round(c.temperature_2m)}° · Weather</span>`; b.dataset.tag = 'wx';
+  const c = wx.lv[1].current; b.innerHTML = `<span class="wxi">${WX_CODE(c.weather_code)[0]}</span><span>${Math.round(c.temperature_2m)}°</span>`; b.dataset.tag = 'wx';
 }
 const dayName = (d, i) => i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : new Date(d + 'T12:00').toLocaleDateString(LOC, { weekday: 'short', day: 'numeric' });
 async function showWx() {
@@ -3008,7 +3058,8 @@ function updateNavBar(k, toNext) {
   $('navX').textContent = navOn ? 'End' : '✕';
   const title = st => { if (!st) return ''; const t = document.createElement('div'); t.innerHTML = stepHtml(st); return t.querySelector('b').innerHTML; };
   if (navOn) {   // Waze-style: big instruction on top, arrival time below
-    $('navIco').innerHTML = s ? (s.kind === 'lift' ? liftGlyph(s.ltype) : s.kind === 'walk' ? '⛷' : `<span style="width:30px;height:30px;border-radius:9px;background:${DIFF_TEXT(s.diff).color};display:block"></span>`) : '🏁';
+    $('navIco').style.background = !s || s.kind === 'lift' ? '' : s.kind === 'walk' ? '#7a8796' : DIFF_TEXT(s.diff).color;
+    $('navIco').innerHTML = s ? (s.kind === 'lift' ? liftGlyph(s.ltype) : s.kind === 'walk' ? '⛷' : '<svg class="i" viewBox="0 0 24 24"><path d="M6 4c0 5 10 5 10 10v5M11 15l5 5 5-5"/></svg>') : '🏁';
     $('navDist').textContent = s ? (toNext != null && toNext > 30 ? fmtM(Math.round(toNext / 10) * 10) : 'Now') : 'Arriving';
     $('navInstr').innerHTML = s ? title(s) : esc(route.label);
     $('navThen').hidden = !then; $('navThen').innerHTML = then ? `<span style="color:var(--muted)">Then</span> ${title(then)}` : '';
@@ -3024,7 +3075,7 @@ function showRoute() {
     ${route.late && route.late.length ? (route.late.every(x => x.close <= Date.now())
       ? `<div class="explain warn"><b>The lifts are closed now.</b> On this route they close between ${hm(new Date(Math.min(...route.late.map(x => +x.close))))} and ${hm(new Date(Math.max(...route.late.map(x => +x.close))))}. Fine for planning tomorrow.</div>`
       : `<div class="explain warn"><b>Closed by the time you get there:</b> ${route.late.slice(0, 3).map(x => `the ${esc(x.lift)} (closes ${hm(x.close)})`).join(', ')}${route.late.length > 3 ? ` and ${route.late.length - 3} more` : ''}. Pick another destination or leave earlier.</div>`) : ''}
-    ${route.joinedLow ? `<div class="explain warn">The top of this run can’t be reached by lift (it starts off-piste). This route takes you to the lowest part you can get to.</div>` : ''}
+    ${route.joinedLow ? `<div class="explain warn">The very top of this run can’t be reached on the open lifts and runs you chose. This route joins it further down.</div>` : ''}
     ${route.walk || (route.partial && route.partial <= 60) ? '' : route.partial ? `<div class="explain warn">No lift or run reaches this exact spot. This route takes you as close as possible – ${fmtM(route.partial)} away.</div>` : route.harder ? `<div class="explain warn">There’s no way using only the runs you chose, so this route includes harder runs (black or yellow).</div>` : ''}
     <button class="row" id="navFrom"><span class="grow"><div class="sub">From</div><b>${route.from ? esc(route.fromLabel || 'chosen spot') : 'My location'}</b></span><span class="sub">Change</span></button>
     ${route.from ? `<p class="note">Live guidance follows your GPS, so it starts from your own location. Choose “My location” above to use it.</p>`
@@ -3048,11 +3099,12 @@ const goalFrac = new Map();
 async function goalsFor(target) {
   const G = await buildGraph(); goalFrac.clear();
   const m = new Map(), put = (id, c) => { if (!(m.get(id) <= c)) m.set(id, c); };
+  if (target.end && !target.runFid) { for (const r of [45, 120]) if (!m.size) for (const [id, d] of G.near(target.ll, r)) put(id, d / 1.2 * 3); if (m.size) return m; }   // exactly this end, not just somewhere near it
   if (target.runFid && DB.byId.get(target.runFid)) {
     const line = chain(runGroup(target.runFid));
     const [ea, eb] = await Promise.all([elevAt(line[0]), elevAt(line[line.length - 1])]);
     const L = (ea != null && eb != null && eb > ea) ? line.slice().reverse() : line, n = L.length;
-    L.forEach((p, i) => { for (const [id, d] of G.near(p, 25)) { put(id, d / 1.2 + (i / n) * 900); if (!(goalFrac.get(id) <= i / n)) goalFrac.set(id, i / n); } });
+    L.forEach((p, i) => { for (const [id, d] of G.near(p, 25)) { put(id, d / 1.2 + (i / n) * (target.end === 'top' ? 9000 : 900)); if (!(goalFrac.get(id) <= i / n)) goalFrac.set(id, i / n); } });
   }
   if (!m.size) for (const [id, d] of G.near(target.ll, 200)) put(id, d / 1.2);
   return m;
@@ -3095,7 +3147,7 @@ async function planRoute(target, label, from, opt = {}) {
   const path = pathTo(r.prev, r.best);
   const steps = path.length ? addToward(stepsOf(path), label) : [];
   const wasNav = navOn;
-  const joinedLow = target.runFid && (goalFrac.get(r.best) || 0) > 0.5;
+  const joinedLow = target.runFid && (goalFrac.get(r.best) || 0) > (target.end === 'top' ? 0.12 : 0.5);
   route = { to: target.ll, target, walk: partial > 60 && inVillage(target.ll), label, from, fromLabel: opt.fromLabel, steps, harder, partial, joinedLow, ski: steps.filter(s => s.kind === 'run').reduce((a, s) => a + s.len, 0), lifts: steps.filter(s => s.kind === 'lift').length };
   route.late = lateLifts(steps);
   buildLine(); drawRoute();
@@ -3104,6 +3156,14 @@ async function planRoute(target, label, from, opt = {}) {
   if (steps.length) { const bb = new maplibregl.LngLatBounds(); steps.forEach(s => s.coords.forEach(p => bb.extend(p)));
     setTimeout(() => fitView(bb, 14.6), 330); }
 }
+// the top or the bottom of a run or lift: the two ends of the whole run, told apart by their height
+async function planEnd(fid, end, name, from) {
+  const f = DB.byId.get(fid); if (!f) return;
+  const line = f.kind === 'lift' ? f.coords : chain(runGroup(fid)), a = line[0], b = line[line.length - 1], [ea, eb] = await Promise.all([elevAt(a), elevAt(b)]);
+  const firstIsTop = ea != null && eb != null && Math.abs(ea - eb) > 5 ? ea > eb : f.kind !== 'lift';   // no heights: runs are drawn downwards, lifts upwards
+  return planRoute({ ll: (end === 'top') === firstIsTop ? a : b, runFid: f.kind === 'piste' && end === 'top' ? fid : null, end }, `${end === 'top' ? 'the top' : 'the bottom'} of ${name}`, from);
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-end]'); if (b) planEnd(b.dataset.of, b.dataset.end, b.dataset.label); });
 function pickStart(target, label, why) {
   openSheet('Start from', (why ? `<p class="note">${esc(why)}</p>` : '') +
     `<button class="row" data-from="me"><span class="grow"><b>📍 My location</b><div class="sub">${myPos ? 'Live guidance with GPS' : 'Turns on your location'}</div></span></button>` +
@@ -3164,7 +3224,7 @@ function speechParts(s) {
 }
 // close, tilted view that looks ahead, with you in the lower part of the screen
 let backToMe = 0;
-const navOffset = () => [0, Math.round(innerHeight * 0.16)];
+const navOffset = () => [0, Math.round(Math.min(innerHeight * 0.16, innerHeight / 2 - $('navTop').offsetHeight - $('navBar').offsetHeight - 130))];   // you, just above the panel at the bottom
 async function navView() {
   const p = myPos ? [myPos.lon, myPos.lat] : route && route.line && route.line[0] && route.line[0].p; if (!p) return;
   if (!is3d && !flatPicked) show3d(true);   // navigation is tilted, unless 2D was chosen by hand
@@ -3283,8 +3343,8 @@ function pinSheet() {
   if (!pin) return;
   const ll = pin.getLngLat().toArray(), near = nearestNamed(ll) || '';
   openSheet('Dropped pin', (near ? `<p class="note">Near ${esc(near)}</p>` : '') + actions(ll, near ? 'the pin near ' + near : 'the pin', ll) +
-    `<div class="btns"><button class="btn alt" id="pinX">🗑 Remove pin</button></div>`, 'Drag the pin to move it · tap it to open this again', 'pin');
-  $('pinX').onclick = removePin;
+    (approved() ? `<div class="btns"><button class="btn alt" id="pinHaz">⚠️ Mark a hazard here</button></div>` : '') + `<div class="btns"><button class="btn alt" id="pinX">🗑 Remove pin</button></div>`, 'Drag the pin to move it · tap it to open this again', 'pin');
+  $('pinX').onclick = removePin; if ($('pinHaz')) $('pinHaz').onclick = () => pickHazard(ll);
 }
 function removePin() { if (pin) { pin.remove(); pin = null; } if (sheetOpenFor('pin')) closeSheet(); }
 (() => {
@@ -3297,7 +3357,7 @@ function removePin() { if (pin) { pin.remove(); pin = null; } if (sheetOpenFor('
   map.on('movestart', e => { if (t && e.originalEvent) cancel(); });
   map.on('contextmenu', e => { if (!TOUCH) dropPin(e.lngLat.toArray()); });
 })();
-if (location.hostname === 'localhost') { window.__plan = planRoute; window.__DB = DB; window.__nav = { startNav, navTick, get route() { return route; }, get navOn() { return navOn; }, get snap() { return snapPos; }, get arrow() { return navArrow && navArrow.getLngLat().toArray(); }, addToward, stepHtml, stepSpeech }; }   // test hook (local only)
+if (location.hostname === 'localhost') { window.__plan = planRoute; window.__planEnd = planEnd; window.__DB = DB; window.__nav = { startNav, navTick, get route() { return route; }, get navOn() { return navOn; }, get snap() { return snapPos; }, get arrow() { return navArrow && navArrow.getLngLat().toArray(); }, addToward, stepHtml, stepSpeech }; }   // test hook (local only)
 
 if (location.hostname === 'localhost') window.__sim = { simulate, get simOn() { return simOn; } };
 
@@ -3447,7 +3507,7 @@ function showOpenToday() {
   const cl = ST.lifts.filter(x => !runningToday(x)), cr = (ST.slopes || []).filter(x => !runningToday(x) && !isLink(x));
   const nR = (ST.slopes || []).filter(x => !isLink(x)).length, L = ST.lifts.length - cl.length, R = nR - cr.length;
   openSheet('Open today', `${statTiles([[stEarly() ? 'Lifts open or due' : 'Lifts running', `${L} / ${ST.lifts.length}`], [stEarly() ? 'Runs open or due' : 'Runs open', `${R} / ${nR}`]])}
-    <p class="note" style="margin-top:4px">On the map, closed lifts and runs are faded and navigation avoids them.</p>
+    <p class="note" style="margin-top:4px">On the map, closed lifts and runs are faded with a red sign, and navigation avoids them.</p>
     ${linksHtml()}
     <h3>Lifts closed today${cl.length ? ' · ' + cl.length : ''}</h3>${cl.length ? cl.map(x => row(x, 'lift')).join('') : '<p class="note">None</p>'}
     <h3>Runs closed today${cr.length ? ' · ' + cr.length : ''}</h3>${cr.length ? cr.map(x => row(x, 'run')).join('') : '<p class="note">None</p>'}
@@ -3607,10 +3667,11 @@ async function showEmergency() {
   leaveSim(); freshFix();   // the real position, measured now
   const pos = myPos ? `${myPos.lat.toFixed(5)}, ${myPos.lon.toFixed(5)}` : '';
   openSheet('Emergency', `
+    ${EMERGENCY.slice(0, 1).map(([n, t, sub], i) => `<a class="row sos-row${i === 0 ? ' main' : ''}" href="tel:${n}"><span class="num">${telFmt(n)}</span><span class="grow"><b>${esc(t)}</b>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</span><span class="call">Call</span></a>`).join('')}
     <div class="explain warn"><b>Accident on the slopes? Call 144.</b> Say where you are (run name, lift, the number on the nearest piste marker) and what happened. Mark the spot above the injured person with crossed skis.</div>
     ${pos ? `<div class="sos-pos"><div><small>Your position</small><b id="sosPos">${pos}</b><small id="sosAcc"></small><small id="sosAlt"></small></div><button class="btn alt" id="sosCopy">Copy</button></div>` : `<button class="row" id="sosLoc"><span class="grow"><b>📍 Show my exact position</b><div class="sub">To read out to rescuers</div></span></button>`}
     ${sosGroupHtml()}
-    ${EMERGENCY.map(([n, t, sub], i) => `<a class="row sos-row${i === 0 ? ' main' : ''}" href="tel:${n}"><span class="num">${telFmt(n)}</span><span class="grow"><b>${esc(t)}</b>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</span><span class="call">Call</span></a>`).join('')}
+    ${EMERGENCY.slice(1).map(([n, t, sub], i) => `<a class="row sos-row" href="tel:${n}"><span class="num">${telFmt(n)}</span><span class="grow"><b>${esc(t)}</b>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</span><span class="call">Call</span></a>`).join('')}
     <h3>Ski patrol – direct line</h3>
     ${PATROL.map(([n, t]) => `<a class="row sos-row" href="tel:${n}"><span class="num">${telFmt(n)}</span><span class="grow"><b data-raw>${esc(t)}</b></span><span class="call">Call</span></a>`).join('')}
     <p class="note">Nendaz, Veysonnaz and Siviez: call 144.</p>
@@ -3919,6 +3980,119 @@ async function openFrom(from, box) {
   const p = pubOf(from); if (!p || !myPriv() || typeof box !== 'string') return null;
   return unseal(await pairKey(myPriv(), p, 'meet:' + from + '>' + me.id + ':' + K.epoch), unb64u(box)).catch(() => null);
 }
+// ---------- closed marks, toilets, and hazards marked by the group ----------
+// Toilets: only those really mapped in OpenStreetMap (looked up 30.12.2026) at most 350 m from our runs and lifts, seen one by one.
+// Left out: a private golf club, one marked "check if really exists", and places that are not in the ski area. [id, x, y, place, note]
+const TOILETS = [
+  ['n2612252142', 7.19606, 46.06032, 'Bruson', ''], ['w880123846', 7.20052, 46.0545, 'Bruson · Moneyeu', ''], ['n2184300357', 7.21471, 46.07862, 'Le Châble', ''],
+  ['n250155102', 7.21885, 46.12208, 'Savoleyres', ''], ['n304058376', 7.23359, 46.09352, 'Médran', ''], ['n11195729487', 7.23477, 46.14434, 'La Tzoumaz', ''],
+  ['n8986220464', 7.25167, 46.12967, 'Vallon d’Arbi', ''], ['n250155103', 7.26808, 46.09935, 'Les Attelas', ''], ['n1068324641', 7.27012, 46.07993, 'La Chaux', ''],
+  ['w1540023759', 7.28737, 46.18075, 'Haute-Nendaz', ''], ['n14058656007', 7.29063, 46.18244, 'Haute-Nendaz · Ecluses', ''], ['n250155106', 7.30194, 46.08498, 'Col des Gentianes', ''],
+  ['n14124156897', 7.30409, 46.11335, 'Tortin', 'Paid'], ['n14058532294', 7.31592, 46.13537, 'Siviez', ''], ['n12628452126', 7.36676, 46.17999, 'Thyon · Mont Rouge', ''],
+  ['n13647429911', 7.36743, 46.18108, 'Thyon · Le Tipi', ''], ['n9513369984', 7.37243, 46.18121, 'Thyon · Tsermetta', '']
+];
+const wcName = w => 'Toilets · ' + w[3];
+function showToilet(i) {
+  const w = TOILETS[i]; if (!w) return; const ll = [w[1], w[2]];
+  openSheet(wcName(w), (w[4] ? `<div class="pills"><span class="pill soft">${w[4]}</span></div>` : '') + `<div id="fstats">${statTiles([['From you', myPos ? fmtM(dist([myPos.lon, myPos.lat], ll)) : '', 'straight line']])}</div>` + actions(ll, wcName(w), ll) +
+    '<p class="note">Position from OpenStreetMap. It may be closed when the lifts are.</p>', 'Toilets', 'feature');
+  highlight([[ll]], '#0e7490');
+}
+function showToilets() {
+  const L = TOILETS.map((w, i) => [i, w, myPos ? dist([myPos.lon, myPos.lat], [w[1], w[2]]) : 0]).sort((a, b) => a[2] - b[2]);
+  openSheet('Toilets', L.map(([i, w, d]) => `<button class="row" data-wc="${i}"><span class="ico" style="background:#0e7490">WC</span><span class="grow"><b data-raw>${esc(w[3])}</b>${w[4] ? `<div class="sub">${w[4]}</div>` : ''}</span>${myPos ? `<span class="sub">${fmtM(d)}</span>` : ''}</button>`).join('') +
+    '<p class="note">Only toilets that are really mapped. Mountain restaurants have their own.</p>', myPos ? 'Nearest first' : '', 'toilets');
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#openWc')) { showToilets(); setBack(() => $('btnSearch').onclick()); return; }
+  const b = e.target.closest('[data-wc]'); if (!b) return;
+  const w = TOILETS[+b.dataset.wc]; showToilet(+b.dataset.wc); setBack(showToilets); setTimeout(() => fitView(new maplibregl.LngLatBounds([w[1], w[2]], [w[1], w[2]]), 15.8), 320);
+});
+whenStyle(() => {
+  if (!map.hasImage('wc')) map.addImage('wc', makeIcon((g, s) => { g.fillStyle = '#0e7490'; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.roundRect ? g.roundRect(4, 4, s - 8, s - 8, 13) : g.rect(4, 4, s - 8, s - 8); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = '800 18px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('WC', s / 2, s / 2 + 1); }), { pixelRatio: 2 });
+  map.addSource('wc', { type: 'geojson', data: { type: 'FeatureCollection', features: TOILETS.map((w, i) => ({ type: 'Feature', properties: { i }, geometry: { type: 'Point', coordinates: [w[1], w[2]] } })) } });
+  map.addLayer({ id: 'wc', type: 'symbol', source: 'wc', minzoom: 13, layout: { 'icon-image': 'wc', 'icon-size': ['interpolate', ['linear'], ['zoom'], 13, 0.6, 15.5, 0.95], 'icon-allow-overlap': ['step', ['zoom'], false, 14.5, true], visibility: layerPrefs.wc === false ? 'none' : 'visible' } });
+});
+
+// ---- closed runs and lifts: a "no entry" sign along the line ----
+const closedIcon = () => makeIcon((g, s) => { g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 3, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 6, 0, 7); g.fillStyle = '#dc2626'; g.fill(); g.fillStyle = '#fff'; g.fillRect(s * .25, s * .42, s * .5, s * .16); });
+function addClosedLayer() {   // called once, when the runs and lifts are drawn
+  if (map.getLayer('closed') || !map.getSource('osm')) return;
+  if (!map.hasImage('closed')) map.addImage('closed', closedIcon(), { pixelRatio: 2 });
+  map.addLayer({ id: 'closed', type: 'symbol', source: 'osm', filter: ['all', ['==', ['get', 'closed'], 1], ['any', ['==', ['get', 'kind'], 'lift'], ['all', ['==', ['get', 'down'], 1], ['==', ['get', 'area'], 0]]]], minzoom: 11.5,
+    layout: { 'symbol-placement': 'line', 'symbol-spacing': 170, 'icon-image': 'closed', 'icon-size': ['interpolate', ['linear'], ['zoom'], 11.5, 0.55, 14, 0.85, 16, 1.05], 'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport', 'icon-padding': 10 } }, map.getLayer('resto') ? 'resto' : undefined);
+  for (const l of ['wc', 'clinic', 'aid']) if (map.getLayer(l)) map.moveLayer(l);   // icons above the runs, whichever arrived first
+}
+
+// ---- hazards: ice, rocks… seen by everyone in my group, for the rest of the day ----
+// Travel like the meet-ups: encrypted with the group key, one retained message per person holding all of that person's marks.
+const HAZ = [['🧊', 'Ice'], ['🪨', 'Rocks'], ['🌱', 'Too little snow'], ['⚠️', 'Danger']];
+const HAZ_TTL = 8 * 3600e3, HAZ_MAX = 6, hazIn = new Map(), hazPins = new Map();   // hazIn: person -> { name, list: [{ k, ll, t }] }
+let hazHidden = store.get('hazHidden', []), hazTold = new Set();
+const hazKey = (id, h) => id + ':' + h.t, hazFresh = h => Date.now() - h.t < HAZ_TTL;
+let myHaz = store.get('myHaz', []).filter(hazFresh);
+function hazAll() {
+  const out = myHaz.filter(hazFresh).map(h => ({ ...h, by: me.id, key: hazKey(me.id, h) }));
+  for (const [id, p] of hazIn) if (inRoster(id)) for (const h of p.list) if (hazFresh(h) && !hazHidden.includes(hazKey(id, h))) out.push({ ...h, by: id, name: p.name, key: hazKey(id, h) });
+  return approved() ? out : [];
+}
+function onHazard(id, m) {
+  if (id === me.id) return;
+  if (!m) { hazIn.delete(id); paintHaz(); return; }
+  if (m.by !== id || m.epoch !== K.epoch || !Array.isArray(m.list)) return;
+  const list = m.list.slice(0, HAZ_MAX).filter(h => h && HAZ[h.k] && Array.isArray(h.ll) && h.ll.length === 2 && h.ll.every(Number.isFinite) && inArea(h.ll) && Number.isFinite(h.t) && h.t < Date.now() + 6e5 && hazFresh(h)).map(h => ({ k: h.k, ll: [h.ll[0], h.ll[1]], t: h.t }));
+  const had = new Set((hazIn.get(id) || { list: [] }).list.map(h => h.t)), name = okName(m.name);
+  hazIn.set(id, { name, list }); paintHaz();
+  const now = list.find(h => !had.has(h.t) && Date.now() - h.t < 10 * 60e3 && !hazHidden.includes(hazKey(id, h)));
+  if (now) { buzz([60, 40, 60]); const at = nearestNamed(now.ll); status(`${name} marked a hazard: ${HAZ[now.k][1]}${at ? ' near ' + at : ''}`, 5000); }
+}
+async function sendHaz() {
+  myHaz = myHaz.filter(hazFresh).slice(-HAZ_MAX); store.set('myHaz', myHaz); paintHaz();
+  if (!approved()) return false;
+  if (!myHaz.length) return clearTopic(K.base + '/h/' + me.id);
+  return pubSure(K.base + '/h/' + me.id, await seal(K.G, { by: me.id, epoch: K.epoch, name: me.name || 'No name', list: myHaz }));
+}
+function pickHazard(ll) {
+  if (!approved()) { status('Join a group first', 3000); return; }
+  openSheet('Mark a hazard', `<p class="note" style="margin-top:0">Your group sees it on the map for the rest of the day, and is warned when they get close.</p>
+    ${HAZ.map(([e, n], k) => `<button class="row" data-haz="${k}"><span class="emo">${e}</span><span class="grow"><b>${n}</b></span></button>`).join('')}
+    <div class="explain warn">Someone hurt? Call <b>144</b>. This mark only reaches your group, not the ski patrol.</div>`, nearestNamed(ll) ? 'Near ' + nearestNamed(ll) : '', 'hazset');
+  $('sheetBody').querySelectorAll('[data-haz]').forEach(b => b.onclick = async () => {
+    const h = { k: +b.dataset.haz, ll: [+ll[0].toFixed(6), +ll[1].toFixed(6)], t: Date.now() }; myHaz.push(h); hazTold.add(hazKey(me.id, h));
+    closeSheet(); removePin(); const ok = await sendHaz();
+    status(ok ? 'Marked – your group sees it' : 'No signal – your group will see it as soon as there is', 3500);
+  });
+}
+function hazardHere() {   // from the friends screen: the real GPS position, never the drawn or simulated one
+  if (!myPos || simOn) { startGeo(); status('Waiting for GPS…', 3000); return; }
+  pickHazard([myPos.lon, myPos.lat]);
+}
+function showHazard(key) {
+  const h = hazAll().find(x => x.key === key); if (!h) return; const mine = h.by === me.id, at = nearestNamed(h.ll);
+  openSheet(HAZ[h.k][0] + ' ' + HAZ[h.k][1], `${statTiles([['From you', myPos ? fmtM(dist([myPos.lon, myPos.lat], h.ll)) : '', 'straight line'], ['Marked at', hm(new Date(h.t))]])}
+    <p class="note">${mine ? 'Marked by you' : `Marked by ${esc(h.name)}`}. It may have changed since.</p>
+    <div class="btns"><button class="btn alt" id="hazX">${mine ? 'Remove for everyone' : 'Hide on my map'}</button></div>`, at ? 'Near ' + at : '', 'hazard');
+  $('hazX').onclick = () => { if (mine) { myHaz = myHaz.filter(x => x.t !== h.t); sendHaz(); } else { hazHidden = [...hazHidden, h.key].slice(-60); store.set('hazHidden', hazHidden); paintHaz(); } closeSheet(); };
+}
+function paintHaz() {
+  const all = hazAll(), keys = new Set(all.map(h => h.key));
+  for (const [k, mk] of hazPins) if (!keys.has(k)) { mk.remove(); hazPins.delete(k); }
+  for (const h of all) if (!hazPins.has(h.key)) {
+    const el = document.createElement('div'); el.className = 'hazpin'; el.innerHTML = `<b>${HAZ[h.k][0]}</b><span></span>`; el.setAttribute('role', 'button'); el.setAttribute('aria-label', HAZ[h.k][1]);
+    el.addEventListener('click', ev => { ev.stopPropagation(); showHazard(h.key); });
+    hazPins.set(h.key, new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(h.ll).addTo(map));
+  }
+}
+function hazardNear() {   // on every real GPS fix: one warning for each hazard, 150 m before it
+  if (!myPos || (myPos.acc || 0) > 60) return;
+  for (const h of hazAll()) {
+    if (hazTold.has(h.key) || dist([myPos.lon, myPos.lat], h.ll) > 150) continue;
+    hazTold.add(h.key); buzz([120, 60, 120]); status(`Careful, hazard ahead: ${HAZ[h.k][1]}`, 5000); if (navOn && voiceOn) say(`Careful, hazard ahead: ${HAZ[h.k][1]}`);
+  }
+}
+function forgetHaz() { hazIn.clear(); myHaz = []; store.set('myHaz', myHaz); paintHaz(); }   // left the group
+setInterval(() => { if (hazPins.size) paintHaz(); }, 60000);
+if (location.hostname === 'localhost') window.__haz = { onHazard, hazAll, pickHazard, TOILETS, near: hazardNear, forget: forgetHaz, seat: id => { roster = roster || { members: {} }; roster.members[id] = { name: id }; } };
 // ---------- shareable day card (an image made on the phone – nothing is uploaded) ----------
 async function dayCard(trip) {
   const day = viewDay; let P, st;
@@ -4143,20 +4317,22 @@ async function checkVersion() {
   } catch { say('Couldn’t check. Try again when you have signal.'); }
   if (b.isConnected) b.disabled = false;
 }
-$('brand').onclick = showSettings;
+$('btnSet').onclick = showSettings;
+// the small menu at the top: what is needed once in a while
+const showMenu = on => { $('menu').hidden = !on; $('brand').setAttribute('aria-expanded', String(on)); };
+$('brand').onclick = () => { const on = $('menu').hidden; closeSheet(); showMenu(on); };
+document.addEventListener('click', e => { if (!$('menu').hidden && !e.target.closest('#brand,#btn3dRow')) showMenu(false); }, true);
 // ---------- a short tour of the buttons, once for a new user (again any time from Settings) ----------
 const TOUR = [
   [null, 'The map', TOUCH ? 'Tap any run, lift or restaurant to see its details, and “Take me there” for directions. Drag to move, pinch to zoom. Two fingers up or down tilt the view, twisting turns it.'
     : 'Click any run, lift or restaurant to see its details, and “Take me there” for directions. Drag to move, scroll to zoom. Hold the right mouse button and drag to turn and tilt.'],
-  ['#btnSearch', 'Explore', 'Find any run, lift, restaurant or area by name, and see what’s open today.'],
+  ['#btnSearch', 'Navigation', 'Find any run, lift, restaurant or area by name, and see what’s open today.'],
   ['#btnWx', 'Weather', 'Snow, sun and wind on the mountain, with the avalanche bulletin and webcams.'],
-  ['#btnLegend', 'Guide', 'What the run colours and lift types mean, and how to use the map.'],
   ['#btnStats', 'My day', 'Press Start to measure speed, vertical and distance and to draw your route. Press Stop when you’re done. Keep the app open on the screen while measuring.'],
   ['#friendsBtn', 'Friends', 'Start a group or join one. Friends you approve appear live on the map, and you choose when to share your own position.'],
   ['#btnMe', 'Where am I?', 'Jumps to your position on the map.'],
-  ['#btn3d,#btnLayers', 'Map view', 'Switch between 3D and flat, and pick the winter, satellite or other map style.'],
-  ['#btnSos', 'Emergency', 'Your exact position, rescue phone numbers to call, and a button that alerts your group.'],
-  ['#brand', 'Settings', 'Your profile, voice directions and saving the map for use without signal. You can watch this tour again from there.']
+  ['#brand', 'Menu', 'Map style, 3D, the guide to run colours, and your settings. You can watch this tour again from there.'],
+  ['#btnSos', 'Emergency', 'Your exact position, rescue phone numbers to call, and a button that alerts your group.']
 ];
 if (!store.get('welcomed2', false)) store.set('newUser', true);
 const tourDue = () => store.get('newUser', false) && !store.get('toured', false);
@@ -4327,7 +4503,7 @@ async function groupSheet() {
   const backed = store.get('backedUp', false);
   openSheet(isAdm ? 'My group' : 'Friends', pendHtml + `
     ${isAdm && !backed ? `<div class="explain warn"><b>Save your admin backup code.</b> The admin key lives only on this device – without it you can’t approve new friends if the phone is lost. <div class="btns" style="margin:8px 0 0"><button class="btn sm" id="bBackup2">Show backup code</button></div></div>` : ''}
-    ${approved() ? `<div class="btns"><button class="btn brand" id="bMeet">👋 Let’s meet</button></div>` : ''}
+    ${approved() ? `<div class="btns"><button class="btn brand" id="bMeet">👋 Let’s meet</button><button class="btn alt" id="bHaz">⚠️ Hazard here</button></div>` : ''}
     ${statusSection()}
     ${leaderboard()}
     <h3>On the map</h3><div id="friendList"></div>
@@ -4338,7 +4514,7 @@ async function groupSheet() {
     <div class="btns"><button class="btn brand" id="bShare">Share invite link</button><a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(tr('Our 4 Vallées ski map 🏔️ Open the link, pick a nickname and emoji, and I’ll approve you:') + ' ' + joinLink())}">WhatsApp</a></div>` : ''}
     <div class="explain"><b>Good to know:</b> your location updates while the app is open on screen. When the phone is locked, friends see your last position and when it was updated.</div>
     <div class="btns"><button class="btn alt" id="bEdit">Edit name & emoji</button>${isAdm ? '<button class="btn alt" id="bBackup">Admin backup code</button>' : ''}<button class="btn alt" id="bLeave">${isAdm ? 'Close group' : 'Leave group'}</button></div>`, isAdm ? 'You’re the admin' : 'Group', 'group');
-  renderFriendList(); bindStatus(); if ($('bMeet')) $('bMeet').onclick = meetFromFriends;
+  renderFriendList(); bindStatus(); if ($('bMeet')) { $('bMeet').onclick = meetFromFriends; $('bHaz').onclick = hazardHere; }
   $('tShare').onchange = e => { setSharing(e.target.checked); status(e.target.checked ? 'Sharing your location ✓' : 'Location sharing stopped', 2000); };
   $('tWake').onchange = e => { store.set('wake', e.target.checked); setWake(e.target.checked); };
   if ($('bShare')) $('bShare').onclick = async () => {

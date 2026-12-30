@@ -8,7 +8,7 @@ import os, sys, subprocess
 if os.name == 'nt' and not sys.flags.utf8_mode: sys.exit(subprocess.call([sys.executable, '-X', 'utf8'] + sys.argv))   # Windows: read and write UTF-8
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 75      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 77      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -87,9 +87,9 @@ async def app_checks(cfg, L, site):
               const b=e.getBoundingClientRect();if(e.closest('#sheetBody,#tourCard,#nav')&&b.width&&(b.left<-1||b.right>innerWidth+1)&&!e.closest('.chips,.seg,[style*="overflow"]'))out.add(n+': “'+t.slice(0,40)+'” leaves the screen')}};
           const shut=async()=>{$('sheetClose').click();await W(350)};
           if(document.documentElement.dir!=='rtl')out.add('the page is not right-to-left');look('map');$('btnMe').click();await W(1500);
-          for(const i of ['btnSearch','btnWx','btnLegend','btnStats','friendsBtn','btnLayers','btnSos','brand']){$(i).click();await W(700);look(i);await shut()}
+          for(const i of ['btnSearch','btnWx','btnLegend','btnStats','friendsBtn','btnLayers','btnSos','btnSet','brand']){$(i).click();await W(700);look(i);await shut()}
           for(const [t,n] of [['lift',0],['piste',0],['resto',0]]){$('btnSearch').click();await W(400);const b=document.querySelector('#stabs [data-tab='+t+']');if(b)b.click();await W(300);const r=document.querySelectorAll('#sres button')[n];if(r)r.click();await W(700);look(t);await shut()}
-          $('brand').click();await W(400);$('stTour').click();await W(900);for(let i=0;i<30&&$('tour');i++){look('tour '+(i+1));$('tourNext').click();await W(120)}
+          $('btnSet').click();await W(400);$('stTour').click();await W(900);for(let i=0;i<30&&$('tour');i++){look('tour '+(i+1));$('tourNext').click();await W(120)}
           const P=__chk.PLACES;for(let i=1;i<Math.min(4,P.length);i++){__plan({ll:[P[i][2],P[i][3]]},P[i][0],[P[0][2],P[0][3]]);await W(2500);look('route');const r=__nav.route;if(r)for(const s of r.steps){const say=__chk.stepSpeech(s);if(!/[\\u0590-\\u05ff]/.test(say)||/\\b(take|ride|ski|towards|run|then|walk)\\b/i.test(say))out.add('spoken: “'+say+'”')}await shut()}
           return seen>150?[...out]:['only '+seen+' texts were seen']}"""); await p.context.close(); lst('screen.hebrew', 'Hebrew: everything translated, nothing cut off', H, 0, None, cfg)
         # a friend's SOS while the first-time tour is open: the tour closes at once and nothing lies above the alert, also when both start together
@@ -98,7 +98,7 @@ async def app_checks(cfg, L, site):
               const still=async()=>{let a=-1;await U(()=>{const e=$('sosTheir'),y=e?e.getBoundingClientRect().top:-1,ok=e&&y===a&&y<innerHeight;a=y;return ok})};
               const sos=n=>__grp.onGroupExtra('s','chk'+n,{id:'chk'+n,epoch:__grp.ctx().epoch,name:'Test',emoji:'',lat:__chk.PLACES[0][3],lon:__chk.PLACES[0][2],acc:5,ft:Date.now(),t:Date.now()});
               const look=n=>{const e=$('sosTheir');if($('tour'))out.push(n+': the tour is still open');if(!e||!$('sheet').classList.contains('open'))return out.push(n+': no alert on the screen');const b=e.getBoundingClientRect(),h=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);if(!h||!h.closest('#sheet'))out.push(n+': something covers the alert')};
-              const open=async()=>{$('sheetClose').click();await W(400);$('brand').click();await U(()=>$('stTour'));$('stTour').click()};
+              const open=async()=>{$('sheetClose').click();await W(400);$('btnSet').click();await U(()=>$('stTour'));$('stTour').click()};
               await open();await U(()=>$('tour'));if(!$('tour'))out.push('the tour did not open');sos(1);await still();look('SOS during the tour');
               if($('tour'))$('tourSkip').click();await open();sos(2);await W(1200);await still();look('SOS as the tour starts');return out}"""); await p.context.close(); lst('sos.over-tour', 'A friend’s SOS closes the tour and is never covered', o, 0, None, cfg)
         # choosing a place while "my location" is on, far away: the map stays there, seen from above, I'm not faded; lines lie under icons; one voice; no white when zooming out
@@ -115,7 +115,7 @@ async def app_checks(cfg, L, site):
               if(!e||+getComputedStyle(e).opacity<.9)out.push('my own marker is faded or missing');if(m.getMinZoom()<7)out.push('the map can be zoomed out to an empty world');
               if(m.getCanvas().clientHeight<m.getContainer().clientHeight-1)out.push('an empty strip below the map');return out}""", q); lst('view.places', 'A chosen place stays on the screen, seen from above', o, 0, None, cfg)
             o = await p.evaluate("""async()=>{const W=t=>new Promise(r=>setTimeout(r,t)),out=[],P=__chk.PLACES;__plan({ll:[P[1][2],P[1][3]]},P[1][0],[P[0][2],P[0][3]]);for(let i=0;i<60&&!__fv4.map.getLayer('route');i++)await W(500);__fv4.map.getLayer('route')||out.push('no route was drawn');
-              const L=__fv4.map.getStyle().layers.map(l=>l.id),lines=['mytrack-case','mytrack','hl-case','hl-line','hl-pt','route-glow','route'];for(const i of ['station','resto','clinic','aid'])for(const l of lines)if(L.includes(i)&&L.indexOf(l)>L.indexOf(i))out.push(l+' covers '+i);return out}"""); lst('screen.icons-on-top', 'Routes and tracks never cover icons', o, 0, None, cfg)
+              const L=__fv4.map.getStyle().layers.map(l=>l.id),lines=['mytrack-case','mytrack','hl-case','hl-line','hl-pt','route-glow','route'];for(const i of ['station','closed','resto','wc','clinic','aid'])for(const l of lines)if(L.includes(i)&&L.indexOf(l)>L.indexOf(i))out.push(l+' covers '+i);return out}"""); lst('screen.icons-on-top', 'Routes and tracks never cover icons', o, 0, None, cfg)
             o = await p.evaluate("""()=>{const out=[],f=__chk.speechParts,r=__nav.route;if(!f||!r)return ['nothing to listen to'];const T=[...r.steps.map(s=>'עכשיו, '+__chk.stepSpeech(s)+'.'),'צריך לצאת חזרה ל־Siviez בעוד 20 דקות.','דפיברילטור · After Bar במרחק 1.2 ק״מ.'];
               for(const t of T)for(const [l,x] of f(t)){if(f(t).length!==1||l!=='he-IL')out.push('more than one voice in: “'+t+'”');if(/[·״׳]|(^|\\s)[לבכמ]־?$/.test(x))out.push('cannot be read aloud: “'+x+'”')}return out}"""); lst('voice.languages', 'One voice says the whole sentence', o, 0, None, cfg)
             o = await p.evaluate("""()=>{const out=[];for(const f of __fv4.map.getSource('osm')?[...__DB.byId.values()]:[])if(f.kind==='resto'&&/^(bar|pub)$/.test(f.tags.amenity)&&f.off)out.push(f.tags.name);return out}"""); lst('data.bars', 'A bar is called a bar, not a known restaurant', o, 0, None, cfg)
@@ -123,6 +123,33 @@ async def app_checks(cfg, L, site):
             o = await p.evaluate("""async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),out=[],gl=m.getCanvas().getContext('webgl2'),q=__chk.PLACES[0];document.getElementById('sheetClose').click();m.setPaintProperty('bg','background-color','#ff00ff');
               for(const [a,b,pitch,max] of [[14.5,11.5,0,.02],[13.5,10.5,45,.02],[14.5,9,60,.15]]){m.jumpTo({center:[q[2],q[3]],zoom:a,pitch});for(let i=0;i<40&&!(m.getSource('demLow')&&m.isSourceLoaded('demLow'));i++)await W(500);await W(2500);m.jumpTo({zoom:b});m.redraw();
                 const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,d=new Uint8Array(w*h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,d);let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>200&&d[i+1]<60&&d[i+2]>200)n++;if(n/(w*h)>max)out.push('zoom '+a+' to '+b+': '+Math.round(100*n/(w*h))+'% of the screen is empty')}return out}"""); await p.context.close(); lst('view.zoom-out', 'Zooming out fast never shows an empty map', o, 0, None, cfg)
+        # closed runs carry a sign, both ends of runs and lifts can be chosen, toilets lie at the slopes, hazards reach the group and nobody else's can be forged
+        async def marks():
+            p = await page(700, dict(longitude=34.9, latitude=32.0, accuracy=9))
+            o = await p.evaluate("""async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),out=[];for(let i=0;i<40&&!m.getLayer('closed');i++)await W(500);if(!m.getLayer('closed'))return ['closed runs have no sign'];
+              const d=m.getSource('osm')._data,F=(d.geojson||d).features,L=m.getStyle().layers.map(l=>l.id);if(L.indexOf('closed')<L.indexOf('lift'))out.push('the sign lies under the lines');const x=F.filter(f=>f.properties.kind==='lift'&&f.geometry.coordinates.length)[0];if(!x)return out;
+              const put=()=>{F.forEach(f=>f.properties.closed=f===x?1:0);m.getSource('osm').setData({type:'FeatureCollection',features:F})};put();const c=x.geometry.coordinates;const a=c[0],b=c[c.length-1];m.jumpTo({center:[(a[0]+b[0])/2,(a[1]+b[1])/2],zoom:14,pitch:0});let n=0;for(let i=0;i<60&&!n;i++){if(i%16===15)put();await W(500);n=m.queryRenderedFeatures({layers:['closed']}).length}if(!n)out.push('a closed lift shows no sign on the map');return out}"""); lst('map.closed-sign', 'A closed run or lift carries a clear sign', o, 0, None, cfg)
+            o = await p.evaluate("""async()=>{const out=[],W=t=>new Promise(r=>setTimeout(r,t)),$=i=>document.getElementById(i),P=__chk.PLACES,from=[P[0][2],P[0][3]];__chk.setLevel('all');await __chk.buildGraph();let n=0,tried=0;
+              for(const kind of ['lift','piste'])for(const [id,f] of [...__DB.byId].filter(([i,f])=>f.kind===kind&&!f.area&&(f.tags['piste:name']||f.tags.name)&&(kind==='lift'?__chk.NAV_LIFTS.has(f.ltype)&&f.coords.length:f.tags['piste:type']==='downhill'&&f.coords.length>8)).filter((x,i)=>i%9===0).slice(0,4)){
+                const c=f.coords,e=await Promise.all([__chk.elevAt(c[0]),__chk.elevAt(c[c.length-1])]),name=f.tags['piste:name']||f.tags.name,got={};
+                for(const end of ['top','bottom']){tried++;$('sheetClose').click();await __planEnd(id,end,name,from);const r=__nav.route;if(!r||!r.steps.length||r.target.end!==end)continue;n++;const s=r.steps[r.steps.length-1].coords;if(!r.partial&&!r.joinedLow)got[end]=await __chk.elevAt(s[s.length-1]);const d=__chk.dist(s[s.length-1],r.to);if(d>130&&!r.partial&&!r.joinedLow)out.push(name+': the '+end+' is missed by '+Math.round(d)+' m')}
+                if(got.top!=null&&got.bottom!=null&&e[0]!=null&&Math.abs(e[0]-e[1])>60&&got.top<=got.bottom)out.push(name+': top and bottom are mixed up')}
+              if(n<tried/2)out.push('only '+n+' of '+tried+' routes to an end were found');return out}"""); lst('route.ends', 'Routes lead to the chosen end of a run or lift', o, 0, None, cfg)
+            o = await p.evaluate("""()=>{const out=[],T=__haz.TOILETS,ids=new Set();if(!__fv4.map.getLayer('wc'))out.push('toilets are not on the map');for(const [id,x,y,n] of T){if(!/^[nwr]\\d+$/.test(id)||ids.has(id))out.push('strange or double source: '+id);ids.add(id);if(!n)out.push('no place name: '+id);let d=1e9;for(const f of __DB.byId.values())if(f.kind==='piste'||f.kind==='lift')for(const c of f.coords)d=Math.min(d,__chk.dist(c,[x,y]));if(d>350)out.push(n+' '+id+': '+Math.round(d)+' m from the nearest run or lift')}return out}"""); lst('data.toilets', 'Toilets have a source and lie at the runs and lifts', o, 0, None, cfg)
+            q = await p.evaluate("()=>{const c=[...__DB.byId.values()].find(f=>f.kind==='piste'&&f.coords.length>4).coords;return c[2]}")
+            await p.evaluate("()=>{document.getElementById('sheetClose').click();document.getElementById('friendsBtn').click()}"); await p.wait_for_timeout(700); await p.fill('#nm', 'Test'); await p.click('#go'); await p.wait_for_timeout(1500)
+            o = await p.evaluate("""async q=>{const W=t=>new Promise(r=>setTimeout(r,t)),out=[],E=__grp.ctx().epoch,H=(id,o)=>__haz.onHazard(id,Object.assign({by:id,epoch:E,name:'F'},o)),n=()=>document.querySelectorAll('.hazpin').length,now=Date.now();if(E==null)return ['no group could be made'];__haz.seat('c');H('a',{list:[{k:0,ll:q,t:now}]});if(n())out.push('a stranger\\u2019s hazard was accepted');__haz.seat('a');__haz.seat('b');
+              H('a',{list:[{k:0,ll:q,t:now}]});if(n()!==1)out.push('a friend\\u2019s hazard is not on the map');H('b',{by:'c',list:[{k:1,ll:q,t:now}]});if(n()!==1)out.push('a hazard in someone else\\u2019s name was accepted');H('b',{epoch:E+1,list:[{k:1,ll:q,t:now}]});H('b',{list:[{k:99,ll:q,t:now},{k:1,ll:['x',1],t:now},{k:1,ll:q,t:now-9*36e5}]});if(n()!==1)out.push('an old or broken hazard was accepted');
+              document.querySelector('.hazpin').click();await W(500);const b=document.getElementById('hazX');if(!b)out.push('a tap on the hazard opens nothing');else b.click();await W(300);if(n())out.push('hiding does not hide');H('a',{list:[{k:0,ll:q,t:now},{k:2,ll:q,t:now+1}]});return out}""", q)
+            await p.evaluate("()=>{window.SAID=[];new MutationObserver(()=>SAID.push(document.getElementById('load').textContent)).observe(document.getElementById('load'),{childList:true,characterData:true,subtree:true})}"); await p.context.set_geolocation(dict(longitude=q[0] + .0005, latitude=q[1], accuracy=6)); await p.evaluate("()=>document.getElementById('btnMe').click()"); told = ''
+            for i in range(60):
+                told = ' | '.join(await p.evaluate('SAID')); await p.wait_for_timeout(500)
+                if i % 8 == 7: await p.context.set_geolocation(dict(longitude=q[0] + .0005 - i * 1e-6, latitude=q[1], accuracy=6))
+                if 'hazard ahead' in told: break
+            if 'hazard ahead' not in told: o.append('no warning close to a hazard, only: ' + told[:120])
+            await p.evaluate("()=>__haz.onHazard('a',null)")
+            if await p.evaluate("()=>document.querySelectorAll('.hazpin').length"): o.append('a removed hazard stays on the map')
+            await p.context.close(); lst('group.hazards', 'Hazards of the group: shown, warned about, removed; false ones refused', o, 0, None, cfg)
         # the logo is on the screen before any of the big files has arrived
         async def opening():
             c = await b.new_context(viewport={'width': 390, 'height': 700}); asked = []; hold = lambda r: asked.append(r.request.url.split('/')[-1][:40])   # never answered, like a very slow line
@@ -132,6 +159,7 @@ async def app_checks(cfg, L, site):
             if painted is None: o.append('nothing is drawn until the big files arrive')
             if await p.evaluate("()=>performance.getEntriesByType('navigation')[0].loadEventEnd<=0"): o.append('the page is not finished before the big files: ' + ', '.join(asked[:3]))
             await c.close(); lst('screen.opening', 'The logo is there at once when the app opens', o, 0, None, cfg)
+        if cfg.get('_only_routes') and os.environ.get('RC_TEST_MARKS'): await marks(); await b.close(); srv.shutdown(); lst('screen.errors', 'No program errors', errs, 0, None, cfg); return   # only for selftest.py
         p = await page(300); o = await p.evaluate('(' + open(HERE + '/page.js', encoding='utf-8').read().split('\n', 1)[1].strip() + ')(1)'); await p.context.close(); B = o['bad']; n = o['counts']
         S = o['status']
         if S:
@@ -181,12 +209,18 @@ async def app_checks(cfg, L, site):
             await p.click(f'#stabs [data-tab={kind if kind != "run" else "piste"}]') if await p.locator(f'#stabs [data-tab={kind if kind != "run" else "piste"}]').count() else None
             await p.fill('#search', name); await p.wait_for_timeout(350)
             if name.lower()[:8] not in (await p.inner_text('#sres')).lower(): miss.append(f'{kind} “{name}”')
-        lst('screen.search', 'Search finds what exists', miss, int(len(pick)*(1-L['search'])), len(pick), cfg); await p.context.close()
-        p = await page(h=667); left = await p.evaluate('''async()=>{const W=t=>new Promise(r=>setTimeout(r,t)),out=[];document.getElementById('brand').click();await W(400);document.getElementById('stTour').click();await W(600);
+        lst('screen.search', 'Search finds what exists', miss, int(len(pick)*(1-L['search'])), len(pick), cfg)
+        # the search always opens on Areas and finds runs and lifts from there too; SOS can be pressed on the map and while navigating
+        o = await p.evaluate('''async name=>{const W=t=>new Promise(r=>setTimeout(r,t)),$=i=>document.getElementById(i),out=[];$('sheetClose').click();await W(500);$('btnSearch').click();await W(400);const s=document.querySelector('#stabs .sel');if(!s||s.dataset.tab!=='areas')out.push('the search does not open on Areas');
+          $('search').value=name;$('search').dispatchEvent(new Event('input'));await W(400);if(!$('sres').textContent.toLowerCase().includes(name.toLowerCase()))out.push('from Areas, “'+name+'” is not found');$('sheetClose').click();await W(600);
+          const top=n=>{const b=$('btnSos').getBoundingClientRect(),h=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);if(!b.width||!h||!h.closest('#btnSos'))out.push('SOS is hidden or covered '+n)};top('on the map');
+          const N=['navTop','navBar'],was=N.map(i=>$(i).hidden);document.body.classList.add('navigating');for(const i of N)$(i).hidden=false;for(const c of [false,true]){$('navBar').classList.toggle('sim',c);await W(200);top(c?'in a simulation':'while navigating')}
+          document.body.classList.remove('navigating');$('navBar').classList.remove('sim');N.forEach((i,k)=>$(i).hidden=was[k]);return out}''', pick[0][1]); lst('screen.home', 'Search opens on Areas; SOS always within reach', o, 0, None, cfg); await p.context.close()
+        p = await page(h=667); left = await p.evaluate('''async()=>{const W=t=>new Promise(r=>setTimeout(r,t)),out=[];document.getElementById('btnSet').click();await W(400);document.getElementById('stTour').click();await W(600);
           for(let i=0;i<30&&document.getElementById('tour');i++){const c=document.getElementById('tourCard').getBoundingClientRect(),h=document.getElementById('tourHole'),b=h.getBoundingClientRect(),n=document.getElementById('tourT').textContent;await W(350);const q=h.getBoundingClientRect();
             if(c.left<0||c.top<0||c.right>innerWidth||c.bottom>innerHeight)out.push(n+': the text leaves the screen');if(!h.className&&(q.width<30||q.top<c.bottom&&q.bottom>c.top&&q.left<c.right&&q.right>c.left))out.push(n+': the text covers the button');document.getElementById('tourNext').click();await W(50)}
           if(document.getElementById('tour'))out.push('the tour does not end');return out}'''); await p.context.close(); lst('screen.tour', 'The tour points at real buttons and fits a small phone', left, 0, None, cfg)
-        await hebrew(T[0][2]); await sos_tour(); await places(); await opening()
+        await hebrew(T[0][2]); await sos_tour(); await places(); await marks(); await opening()
         p = await page(667); o = await p.evaluate("""async()=>{const $=i=>document.getElementById(i),I=['backBar','meetBar','speedo'];$('backTxt').textContent='A long text that needs several lines in the bar. '.repeat(3);$('meetTxt').textContent='Meet at a place with a rather long name · 14:30';for(const i of I)$(i).hidden=false;document.body.classList.add('two-bars');
           await new Promise(r=>setTimeout(r,500));const b=I.map(i=>$(i).getBoundingClientRect()),out=[];for(let i=0;i<2;i++)if(b[i+1].top<b[i].bottom)out.push(I[i]+' covers '+I[i+1]);return out}"""); await p.context.close(); lst('screen.bars', 'The bars at the top never cover each other or the speed', o, 0, None, cfg)
         # tidy map: stairs and loose nameless bits aren't drawn as runs, joining bits have no direction arrows of their own; names aren't placed anew in every frame

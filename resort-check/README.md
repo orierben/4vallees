@@ -33,6 +33,11 @@ Needs internet for the height checks. Needs Python with `playwright` and `pillow
 - **Icons on top:** routes, tracks and the chosen run never cover an icon
 - **Voice:** one voice for the whole sentence, names included
 - **Zooming out:** the first picture after a fast zoom out is covered by the map everywhere, never white
+- **Home screen:** the search opens on Areas and finds everything from there; SOS can be pressed on the map and while navigating
+- **Closed sign:** closed runs and lifts carry a clear sign, above the lines
+- **Two ends:** a route really leads to the chosen top or bottom of a run or lift
+- **Toilets:** each has a source (OpenStreetMap id) and lies at most 350 m from a run or lift; the list (`TOILETS` in the app) is made by hand for each resort
+- **Hazards:** a friend's mark appears, warns nearby, can be hidden and removed; false, old or broken ones are refused
 - **Bars:** a bar is only called a bar
 - **Opening:** the logo is there before the big files arrive
 - **Tidy map:** no stairs or loose nameless bits drawn as runs; names are not placed anew in every frame
