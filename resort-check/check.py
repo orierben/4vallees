@@ -57,6 +57,7 @@ def make_site(cfg, app):
 
 # ---------- 2. routes, 3. the screen ----------
 async def app_checks(cfg, L, site):
+    part = cfg.get('_part', 0)   # 0 = everything
     from playwright.async_api import async_playwright
     class Q(http.server.SimpleHTTPRequestHandler):
         def __init__(s, *a, **k): super().__init__(*a, directory=site, **k)
@@ -143,7 +144,7 @@ async def app_checks(cfg, L, site):
               document.querySelector('.hazpin').click();await W(500);const b=document.getElementById('hazX');if(!b)out.push('a tap on the hazard opens nothing');else b.click();await W(300);if(n())out.push('hiding does not hide');H('a',{list:[{k:0,ll:q,t:now},{k:2,ll:q,t:now+1}]});return out}""", q)
             await p.evaluate("()=>{window.SAID=[];new MutationObserver(()=>SAID.push(document.getElementById('load').textContent)).observe(document.getElementById('load'),{childList:true,characterData:true,subtree:true})}"); await p.context.set_geolocation(dict(longitude=q[0] + .0005, latitude=q[1], accuracy=6)); await p.evaluate("()=>document.getElementById('btnMe').click()"); told = ''
             for i in range(60):
-                told = ' | '.join(await p.evaluate('SAID')); await p.wait_for_timeout(500)
+                told = ' | '.join(await p.evaluate("()=>{__haz.seat('a');return SAID}")); await p.wait_for_timeout(500)   # the real group list from the server may arrive late and has no invented friends
                 if i % 8 == 7: await p.context.set_geolocation(dict(longitude=q[0] + .0005 - i * 1e-6, latitude=q[1], accuracy=6))
                 if 'hazard ahead' in told: break
             if 'hazard ahead' not in told: o.append('no warning close to a hazard, only: ' + told[:120])
@@ -160,114 +161,118 @@ async def app_checks(cfg, L, site):
             if await p.evaluate("()=>performance.getEntriesByType('navigation')[0].loadEventEnd<=0"): o.append('the page is not finished before the big files: ' + ', '.join(asked[:3]))
             await c.close(); lst('screen.opening', 'The logo is there at once when the app opens', o, 0, None, cfg)
         if cfg.get('_only_routes') and os.environ.get('RC_TEST_MARKS'): await marks(); await b.close(); srv.shutdown(); lst('screen.errors', 'No program errors', errs, 0, None, cfg); return   # only for selftest.py
-        p = await page(300); o = await p.evaluate('(' + open(HERE + '/page.js', encoding='utf-8').read().split('\n', 1)[1].strip() + ')(1)'); await p.context.close(); B = o['bad']; n = o['counts']
-        S = o['status']
-        if S:
-            for k, t in (('lifts', 'lift'), ('runs', 'run')):
-                left = S[k+'Left']; acc = cfg.get('accepted', {}).get('status.'+k, {}); new = [x for x in left if not any(a in x for a in acc)]
-                rec('status.'+k, f'Official {t} list matches the map', len(new) <= S[k]*(1-L[k+'_matched']), f'{S[k]-len(left)} of {S[k]} matched' + (f', {len(left)-len(new)} accepted with a reason' if len(new) != len(left) else ''), new)
-        else: rec('status.lifts', 'Official lift list matches the map', None, 'no official status source yet')
-        lst('route.places', 'A route between every two places', o['noPair'], 0, o['pairs'], cfg)
-        lst('route.gaps', 'Routes have no jumps', B['gap'], 0, None, cfg); lst('route.online', 'Routes stay on mapped runs and lifts', B['off'], 0, None, cfg)
-        lst('route.level', 'Never a harder run without saying so', B['level'], 0, None, cfg); lst('route.numbers', 'Lengths are real numbers', B['number'], 0, None, cfg)
-        lst('route.end', 'Routes end where the app says', B['end'], 0, None, cfg); lst('route.closed', 'A closed lift is never used', B['closed'], 0, o['closedTried'], cfg)
-        if o['elev']: lst('height.uphill', 'Nobody is sent uphill on skis', B['uphill'], 0, None, cfg); lst('height.lifts', 'Lifts go up', o['dir']['L'], 0, o['dir']['n'], cfg)
-        else: rec('height.uphill', 'Nobody is sent uphill on skis', None, 'the height data could not be reached from this computer'); rec('height.lifts', 'Lifts go up', None, 'same reason')
-        lst('reach.lifts', 'Every lift can be reached', o['liftNo'], 0, n['lifts'], cfg); lst('reach.runs', 'Runs can be reached', o['runNo'], int(n['runs']*L['run_unreachable']), n['runs'], cfg)
-        lst('reach.restaurants', 'Mountain restaurants can be reached', o['restoNo'], int(n['restos']*L['resto_unreachable']), n['restos'], cfg)
-        lst('reach.home', 'From every lift there is a way back to a village', o['stuck'] if not o['homeless'] else ['no village in the list of places'], 0, n['lifts'], cfg)
+        if part in (0, 1):   # part 1: routes, 3D view, taps, search, tour
+            p = await page(300); o = await p.evaluate('(' + open(HERE + '/page.js', encoding='utf-8').read().split('\n', 1)[1].strip() + ')(1)'); await p.context.close(); B = o['bad']; n = o['counts']
+            S = o['status']
+            if S:
+                for k, t in (('lifts', 'lift'), ('runs', 'run')):
+                    left = S[k+'Left']; acc = cfg.get('accepted', {}).get('status.'+k, {}); new = [x for x in left if not any(a in x for a in acc)]
+                    rec('status.'+k, f'Official {t} list matches the map', len(new) <= S[k]*(1-L[k+'_matched']), f'{S[k]-len(left)} of {S[k]} matched' + (f', {len(left)-len(new)} accepted with a reason' if len(new) != len(left) else ''), new)
+            else: rec('status.lifts', 'Official lift list matches the map', None, 'no official status source yet')
+            lst('route.places', 'A route between every two places', o['noPair'], 0, o['pairs'], cfg)
+            lst('route.gaps', 'Routes have no jumps', B['gap'], 0, None, cfg); lst('route.online', 'Routes stay on mapped runs and lifts', B['off'], 0, None, cfg)
+            lst('route.level', 'Never a harder run without saying so', B['level'], 0, None, cfg); lst('route.numbers', 'Lengths are real numbers', B['number'], 0, None, cfg)
+            lst('route.end', 'Routes end where the app says', B['end'], 0, None, cfg); lst('route.closed', 'A closed lift is never used', B['closed'], 0, o['closedTried'], cfg)
+            if o['elev']: lst('height.uphill', 'Nobody is sent uphill on skis', B['uphill'], 0, None, cfg); lst('height.lifts', 'Lifts go up', o['dir']['L'], 0, o['dir']['n'], cfg)
+            else: rec('height.uphill', 'Nobody is sent uphill on skis', None, 'the height data could not be reached from this computer'); rec('height.lifts', 'Lifts go up', None, 'same reason')
+            lst('reach.lifts', 'Every lift can be reached', o['liftNo'], 0, n['lifts'], cfg); lst('reach.runs', 'Runs can be reached', o['runNo'], int(n['runs']*L['run_unreachable']), n['runs'], cfg)
+            lst('reach.restaurants', 'Mountain restaurants can be reached', o['restoNo'], int(n['restos']*L['resto_unreachable']), n['restos'], cfg)
+            lst('reach.home', 'From every lift there is a way back to a village', o['stuck'] if not o['homeless'] else ['no village in the list of places'], 0, n['lifts'], cfg)
 
-        if o['elev']:
-            p = await page(700); V = await p.evaluate('''async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),out=[];m.painter.render=()=>{};let seen=0;
-              const clr=()=>{const t=m.transform,g=m.terrain.getElevationForLngLatZoom(t.getCameraLngLat(),t.zoom);if(g>0)seen++;return t.getCameraAltitude()-g};
-              for(const q of __chk.PLACES)for(const [z,pi,b] of [[16.5,70,0],[16,65,120],[16.5,60,240]]){m.jumpTo({center:[q[2],q[3]],zoom:z,pitch:pi,bearing:b});await W(1500);let min=1e9;
-                for(let i=0;i<50;i++){m.panBy([Math.sin(i/9)*12,-28],{duration:0},{originalEvent:{}});min=Math.min(min,clr());if(i%6==0)await W(60)}if(min<25)out.push(q[0]+': '+Math.round(min)+' m above the ground')}
-              return seen>100?out:null}'''); await p.context.close()
-            if V is None: rec('view.camera', 'Zoomed in, the view never dives into the mountain', None, 'the 3D terrain did not load')
-            else: lst('view.camera', 'Zoomed in, the view never dives into the mountain', V, 0, None, cfg)
-            p = await page(700); V = await p.evaluate('''async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),out=[];m.painter.render=()=>{};await W(1500);const cam=()=>{const c=m.transform.getCameraLngLat();return [c.lng*77200,c.lat*111320,m.transform.getCameraAltitude()]};
-              for(const q of __chk.PLACES){m.flyTo({center:[q[2],q[3]],zoom:15,pitch:58,duration:1500,essential:true});await new Promise(r=>m.once('moveend',r));const a=cam();await W(1200);const b=cam(),d=Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);if(d>40)out.push(q[0]+': the view moves '+Math.round(d)+' m after landing')}return out}'''); await p.context.close()
-            lst('view.landing', 'Flying to a place ends without a jump', V, 0, None, cfg)
-        else: rec('view.landing', 'Flying to a place ends without a jump', None, 'same reason'); rec('view.camera', 'Zoomed in, the view never dives into the mountain', None, 'same reason')
-        if cfg.get('_only_routes') and os.environ.get('RC_TEST_HEBREW'): await hebrew(o['at'])
-        if cfg.get('_only_routes') and os.environ.get('RC_TEST_SOS'): await sos_tour()
-        if cfg.get('_only_routes') and os.environ.get('RC_TEST_PLACES'): await places(); await opening()
-        if cfg.get('_only_routes'): await b.close(); srv.shutdown(); return
+            if o['elev']:
+                p = await page(700); V = await p.evaluate('''async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),out=[];m.painter.render=()=>{};let seen=0;
+                  const clr=()=>{const t=m.transform,g=m.terrain.getElevationForLngLatZoom(t.getCameraLngLat(),t.zoom);if(g>0)seen++;return t.getCameraAltitude()-g};
+                  for(const q of __chk.PLACES)for(const [z,pi,b] of [[16.5,70,0],[16,65,120],[16.5,60,240]]){m.jumpTo({center:[q[2],q[3]],zoom:z,pitch:pi,bearing:b});await W(1500);let min=1e9;
+                    for(let i=0;i<50;i++){m.panBy([Math.sin(i/9)*12,-28],{duration:0},{originalEvent:{}});min=Math.min(min,clr());if(i%6==0)await W(60)}if(min<25)out.push(q[0]+': '+Math.round(min)+' m above the ground')}
+                  return seen>100?out:null}'''); await p.context.close()
+                if V is None: rec('view.camera', 'Zoomed in, the view never dives into the mountain', None, 'the 3D terrain did not load')
+                else: lst('view.camera', 'Zoomed in, the view never dives into the mountain', V, 0, None, cfg)
+                p = await page(700); V = await p.evaluate('''async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),out=[];m.painter.render=()=>{};await W(1500);const cam=()=>{const c=m.transform.getCameraLngLat();return [c.lng*77200,c.lat*111320,m.transform.getCameraAltitude()]};
+                  for(const q of __chk.PLACES){m.flyTo({center:[q[2],q[3]],zoom:15,pitch:58,duration:1500,essential:true});await new Promise(r=>m.once('moveend',r));const a=cam();await W(1200);const b=cam(),d=Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);if(d>40)out.push(q[0]+': the view moves '+Math.round(d)+' m after landing')}return out}'''); await p.context.close()
+                lst('view.landing', 'Flying to a place ends without a jump', V, 0, None, cfg)
+            else: rec('view.landing', 'Flying to a place ends without a jump', None, 'same reason'); rec('view.camera', 'Zoomed in, the view never dives into the mountain', None, 'same reason')
+            if cfg.get('_only_routes') and os.environ.get('RC_TEST_HEBREW'): await hebrew(o['at'])
+            if cfg.get('_only_routes') and os.environ.get('RC_TEST_SOS'): await sos_tour()
+            if cfg.get('_only_routes') and os.environ.get('RC_TEST_PLACES'): await places(); await opening()
+            if cfg.get('_only_routes'): await b.close(); srv.shutdown(); return
         p = await page()
         T = await p.evaluate("""(()=>{const o=[];for(const [id,f] of __DB.byId){const n=f.tags['piste:name']||f.tags.name;if(!n)continue;if(f.kind==='resto'&&f.ski)o.push(['resto',n,f.coords[0]]);
           if(f.kind==='piste'&&!f.area&&f.coords.length>4&&f.tags['piste:type']==='downhill')o.push(['run',n,f.coords[f.coords.length>>1]]);if(f.kind==='lift'&&__chk.NAV_LIFTS.has(f.ltype))o.push(['lift',n,f.coords[f.coords.length>>1]])}return o})()""")
         rnd = random.Random(7); pick = [x for k, c in (('lift', 7), ('run', 8), ('resto', 5)) for x in rnd.sample([t for t in T if t[0] == k], min(c, sum(t[0] == k for t in T)))]
-        await p.evaluate("(()=>{const b=document.getElementById('btn3d');if(b.textContent.includes('3D'))b.click()})()"); await p.wait_for_timeout(900); miss = []
-        for kind, name, ll in pick:
-            await p.evaluate("l=>{document.getElementById('sheetClose').click();__fv4.map.jumpTo({center:l,zoom:15.5,pitch:0,bearing:0})}", ll); await p.wait_for_timeout(1600)
-            near = [t[1].lower() for t in T if DIST(t[2], ll) < 40 and t[0] == kind]; xy = await p.evaluate("l=>{const q=__fv4.map.project(l);return [q.x,q.y]}", ll); await p.touchscreen.tap(*xy); await p.wait_for_timeout(600)
-            t = (await p.inner_text('#sheetTitle')).lower() if await p.evaluate("document.getElementById('sheet').classList.contains('open')") else ''
-            if not t or not any(x[:8] in t or t[:8] in x for x in near): miss.append(f'{kind} “{name}” → {t or "nothing opened"}')
-        lst('screen.taps', 'A tap opens exactly what was tapped', miss, int(len(pick)*(1-L['taps'])), len(pick), cfg)
-        miss = []; await p.evaluate("document.getElementById('sheetClose').click()"); await p.click('#btnSearch'); await p.wait_for_timeout(500)
-        for kind, name, _ in pick:
-            await p.click(f'#stabs [data-tab={kind if kind != "run" else "piste"}]') if await p.locator(f'#stabs [data-tab={kind if kind != "run" else "piste"}]').count() else None
-            await p.fill('#search', name); await p.wait_for_timeout(350)
-            if name.lower()[:8] not in (await p.inner_text('#sres')).lower(): miss.append(f'{kind} “{name}”')
-        lst('screen.search', 'Search finds what exists', miss, int(len(pick)*(1-L['search'])), len(pick), cfg)
-        # the search always opens on Areas and finds runs and lifts from there too; SOS can be pressed on the map and while navigating
-        o = await p.evaluate('''async name=>{const W=t=>new Promise(r=>setTimeout(r,t)),$=i=>document.getElementById(i),out=[];$('sheetClose').click();await W(500);$('btnSearch').click();await W(400);const s=document.querySelector('#stabs .sel');if(!s||s.dataset.tab!=='areas')out.push('the search does not open on Areas');
-          $('search').value=name;$('search').dispatchEvent(new Event('input'));await W(400);if(!$('sres').textContent.toLowerCase().includes(name.toLowerCase()))out.push('from Areas, “'+name+'” is not found');$('sheetClose').click();await W(600);
-          const top=n=>{const b=$('btnSos').getBoundingClientRect(),h=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);if(!b.width||!h||!h.closest('#btnSos'))out.push('SOS is hidden or covered '+n)};top('on the map');
-          const N=['navTop','navBar'],was=N.map(i=>$(i).hidden);document.body.classList.add('navigating');for(const i of N)$(i).hidden=false;for(const c of [false,true]){$('navBar').classList.toggle('sim',c);await W(200);top(c?'in a simulation':'while navigating')}
-          document.body.classList.remove('navigating');$('navBar').classList.remove('sim');N.forEach((i,k)=>$(i).hidden=was[k]);return out}''', pick[0][1]); lst('screen.home', 'Search opens on Areas; SOS always within reach', o, 0, None, cfg); await p.context.close()
-        p = await page(h=667); left = await p.evaluate('''async()=>{const W=t=>new Promise(r=>setTimeout(r,t)),out=[];document.getElementById('btnSet').click();await W(400);document.getElementById('stTour').click();await W(600);
-          for(let i=0;i<30&&document.getElementById('tour');i++){const c=document.getElementById('tourCard').getBoundingClientRect(),h=document.getElementById('tourHole'),b=h.getBoundingClientRect(),n=document.getElementById('tourT').textContent;await W(350);const q=h.getBoundingClientRect();
-            if(c.left<0||c.top<0||c.right>innerWidth||c.bottom>innerHeight)out.push(n+': the text leaves the screen');if(!h.className&&(q.width<30||q.top<c.bottom&&q.bottom>c.top&&q.left<c.right&&q.right>c.left))out.push(n+': the text covers the button');document.getElementById('tourNext').click();await W(50)}
-          if(document.getElementById('tour'))out.push('the tour does not end');return out}'''); await p.context.close(); lst('screen.tour', 'The tour points at real buttons and fits a small phone', left, 0, None, cfg)
-        await hebrew(T[0][2]); await sos_tour(); await places(); await marks(); await opening()
-        p = await page(667); o = await p.evaluate("""async()=>{const $=i=>document.getElementById(i),I=['backBar','meetBar','speedo'];$('backTxt').textContent='A long text that needs several lines in the bar. '.repeat(3);$('meetTxt').textContent='Meet at a place with a rather long name · 14:30';for(const i of I)$(i).hidden=false;document.body.classList.add('two-bars');
-          await new Promise(r=>setTimeout(r,500));const b=I.map(i=>$(i).getBoundingClientRect()),out=[];for(let i=0;i<2;i++)if(b[i+1].top<b[i].bottom)out.push(I[i]+' covers '+I[i+1]);return out}"""); await p.context.close(); lst('screen.bars', 'The bars at the top never cover each other or the speed', o, 0, None, cfg)
-        # tidy map: stairs and loose nameless bits aren't drawn as runs, joining bits have no direction arrows of their own; names aren't placed anew in every frame
-        p = await page(700); o = await p.evaluate("""()=>{const m=__fv4.map,f=m.getSource('osm')._data,F=(f.geojson||f).features,N=t=>t['piste:name']||t.name||t['piste:ref']||t.ref,out=[];for(const x of F){const p=x.properties,g=__DB.byId.get(p.fid);if(p.kind!=='piste'||p.down!==1||!g||N(g.tags))continue;if(g.tags.highway==='steps')out.push('stairs drawn as a run: '+p.fid);if(g.stub)out.push('loose end drawn as a run: '+p.fid)}return {out,lean:!!m.style.__lean&&m._fadeDuration===0,st:[...__DB.byId.values()].filter(g=>g.stairs).length,li:F.filter(x=>x.properties.link===1).length}}"""); await p.context.close()
-        lst('screen.tidy', 'No stairs or loose bits drawn as runs', o['out'], 0, None, cfg); print('       ', o['st'], 'stairs,', o['li'], 'joining bits')
-        rec('smooth.names', 'Names are not placed anew in every frame', o['lean'], 'five times a second while moving' if o['lean'] else 'the library changed – look at _updatePlacement in b.js')
-        # first aid: every place in aid.json lies in the ski area, and the emergency page offers the rescue numbers
-        p = await page(700); o = await p.evaluate("""async()=>{let A=[];try{const r=await fetch('aid.json');if(r.ok)A=(await r.json()).places}catch{}const out=[],OUT=['n10944507838','n10976347858','n12469084000'],gone=A.filter(a=>OUT.includes(a.id));A=A.filter(a=>!OUT.includes(a.id));let S;for(let i=0;A.length&&i<60&&!(S=__fv4.map.getSource('aid'));i++)await new Promise(r=>setTimeout(r,500));if(S){const d=S._data,F=(d.geojson||d).features;if(F.length!==A.length)out.push('on the map: '+F.length+' places instead of '+A.length);for(const a of gone)if(F.some(f=>f.geometry.coordinates[0]===a.x&&f.geometry.coordinates[1]===a.y))out.push('outside the ski area but shown: '+a.id)}else if(A.length)out.push('first-aid places are not on the map');for(const a of A){let d=1e9;for(const g of __DB.byId.values())for(const c of g.coords||[])d=Math.min(d,Math.hypot((c[0]-a.x)*77200,(c[1]-a.y)*111320));if(d>3000)out.push((a.n||a.k)+' '+a.id+': '+Math.round(d)+' m from the nearest run or lift')}
-          document.getElementById('btnSos').click();await new Promise(r=>setTimeout(r,500));const t=[...document.querySelectorAll('#sheetBody a[href^="tel:"]')].map(e=>e.getAttribute('href').slice(4));if(t[0]!=='144'&&t[0]!=='112')out.push('the first number is '+t[0]);for(const x of t)if(!/^(\\+\\d{8,14}|\\d{3,4}|0900\\d{6})$/.test(x))out.push('strange number '+x);for(const e of document.querySelectorAll('#sheetBody [data-aid]')){const b=e.closest('.row').querySelector('b').textContent;if(!b.includes(' · ')&&!(A[+e.dataset.aid]||{}).n)out.push('no place name: '+(A[+e.dataset.aid]||{}).id)}return {out,n:A.length,t:t.length}}"""); await p.context.close()
-        lst('sos.first-aid', 'First-aid places lie in the ski area and have a place name, rescue numbers are complete', o['out'], 0, None, cfg); print('       ', o['n'], 'first-aid places,', o['t'], 'numbers')
-        # graphics memory: an iPhone stops drawing the map when it needs too much; and if that happens anyway, the map must come back by itself
-        p = await page(700); o = await p.evaluate("""async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),R=m.painter.renderToTexture,out=[];if(!R)return null;m.painter.render=()=>{};
-          const q=R.pool,n=q._size,mk=[];const a=q._createObject(0),b=q._createObject(1);const one=a.fbo.depthAttachment.get()===b.fbo.depthAttachment.get();const mb=Math.round((n+(one?1:n))*q._tileSize**2*4/1048576);
-          const cache=Math.max(...Object.values(m.style.tileManagers).map(t=>t._maxTileCacheSize??999));return {mb,cache}}"""); await p.context.close()
-        if o is None: rec('smooth.memory', 'The map stays small enough for a phone', None, 'no 3D terrain here')
-        else: rec('smooth.memory', 'The map stays small enough for a phone', o['mb'] <= 320 and o['cache'] <= 20, f"terrain pictures at most {o['mb']} MB (limit 320), {o['cache']} spare tiles per layer")
-        p = await page(700); await p.evaluate("()=>{const m=__fv4.map;m.jumpTo({center:[m.getCenter().lng+.01,m.getCenter().lat],zoom:14,pitch:50});window.OLD=1;window.C=m.getCenter().lng;m.getCanvas().getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()}"); await p.wait_for_timeout(15000)
-        o = await p.evaluate("()=>({old:!!window.OLD,lost:__fv4.map.getCanvas().getContext('webgl2').isContextLost(),z:__fv4.map.getZoom()})"); await p.context.close()
-        rec('smooth.comes-back', 'If the phone takes the graphics away, the map returns to the same place', not o['old'] and not o['lost'] and abs(o['z']-14) < .3, f"zoom {o['z']:.1f}, " + ('still blank' if o['lost'] else 'map is back'))
-        # smoothness: while fingers move the map, nothing may stop to ask the graphics chip a question
-        p = await page(700); cd = await p.context.new_cdp_session(p)
-        await p.evaluate('''()=>{const m=__fv4.map;window.RP=0;window.MV=0;m.on('move',()=>MV++);for(const G of [WebGLRenderingContext,WebGL2RenderingContext]){const o=G.prototype.readPixels;G.prototype.readPixels=function(...a){if(m.isMoving())RP++;return o.apply(this,a)}}
-          const e=document.createElement('div');new maplibregl.Marker({element:e}).setLngLat(m.getCenter()).addTo(m)}''')
-        await cd.send('Input.synthesizePinchGesture', {'x': 180, 'y': 350, 'scaleFactor': 2.5, 'relativeSpeed': 400, 'gestureSourceType': 'touch'}); n1 = await p.evaluate('RP')
-        await p.evaluate('''()=>{const m=__fv4.map;for(let i=0;i<30;i++)m.panBy([6,4],{duration:0},{originalEvent:{}})}'''); mv, rpx = await p.evaluate('[MV,RP]'); await p.context.close()
-        rec('smooth.no-waiting', 'Moving the map never waits for the graphics chip', mv > 25 and rpx <= 4, f'{rpx} waits in {mv} movements')
-        # a car far from the resort must not count as riding; the same movement down a run must
-        line = await (P0 := await page()).evaluate("(()=>{let b=null;for(const f of __DB.byId.values())if(f.kind==='piste'&&!f.area&&f.tags['piste:type']==='downhill'&&(!b||f.coords.length>b.length))b=f.coords;return b})()"); await P0.context.close()
-        async def ride(shift, start=True):
-            p = await page(geo={'longitude': line[0][0]+shift, 'latitude': line[0][1], 'accuracy': 5}); tap = lambda i: p.evaluate("i=>document.getElementById(i).click()", i); await tap('btnMe'); await p.wait_for_timeout(2500)
-            if start: await tap('btnStats'); await p.wait_for_selector('#bMeasure', state='attached', timeout=60000); await p.wait_for_timeout(500); await tap('bMeasure'); await p.wait_for_timeout(500); await tap('sheetClose')
-            a = list(line[0]); k = 0
-            for _ in range(9):   # about 12 m every second along the line
-                left = 12
-                while left > 0 and k < len(line)-1:
-                    d = DIST(a, line[k+1]); f = min(1, left/d) if d else 1; a = [a[0]+(line[k+1][0]-a[0])*f, a[1]+(line[k+1][1]-a[1])*f]; left -= min(left, d) if d else 0; k += f >= 1
-                await p.context.set_geolocation({'longitude': a[0]+shift, 'latitude': a[1], 'accuracy': 5}); await p.wait_for_timeout(1000)
-            for i in range(30):   # a busy computer handles the last positions seconds late: wait for them, and where nothing may be counted look 6 s longer
-                if (await p.evaluate("__chk.stats.dist") > 40) if start and not shift else i >= 6: break
-                await p.wait_for_timeout(1000)
-            r = await p.evaluate("[__chk.stats.dist, __chk.stats.max, document.getElementById('speedo').hidden]"); await p.context.close(); return r
-        car, ski, idle = await ride(1.5), await ride(0), await ride(0, False)
-        rec('stats.only-riding', 'Measured only after Start and on the mountain, not in the car', car[0] == 0 and car[1] == 0 and idle[0] == 0 and idle[2] and ski[0] > 40 and not ski[2], f'without Start {idle[0]:.0f} m, far away {car[0]:.0f} m, on a run {ski[0]:.0f} m, top {ski[1]} km/h')
-        run = next(t for t in pick if t[0] == 'run'); q = [run[2][0]+0.0011, run[2][1]+0.0006]   # about 100 m beside a run
-        p = await page(geo={'longitude': q[0], 'latitude': q[1], 'accuracy': 8}); await p.click('#btnMe'); await p.wait_for_timeout(1500); await p.click('#btnSos'); await p.wait_for_timeout(1500)
-        try: la, lo = [float(x) for x in (await p.inner_text('#sosPos')).split(', ')]; e = DIST([lo, la], q); rec('sos.position', 'Emergency shows the real position, also off-piste', e <= L['sos_m'], f'{e:.1f} m off')
-        except Exception as x: rec('sos.position', 'Emergency shows the real position, also off-piste', False, 'no position shown: ' + str(x)[:80])
+        if part in (0, 1):
+            await p.evaluate("(()=>{const b=document.getElementById('btn3d');if(b.textContent.includes('3D'))b.click()})()"); await p.wait_for_timeout(900); miss = []
+            for kind, name, ll in pick:
+                await p.evaluate("l=>{document.getElementById('sheetClose').click();__fv4.map.jumpTo({center:l,zoom:15.5,pitch:0,bearing:0})}", ll); await p.wait_for_timeout(1600)
+                near = [t[1].lower() for t in T if DIST(t[2], ll) < 40 and t[0] == kind]; xy = await p.evaluate("l=>{const q=__fv4.map.project(l);return [q.x,q.y]}", ll); await p.touchscreen.tap(*xy); await p.wait_for_timeout(600)
+                t = (await p.inner_text('#sheetTitle')).lower() if await p.evaluate("document.getElementById('sheet').classList.contains('open')") else ''
+                if not t or not any(x[:8] in t or t[:8] in x for x in near): miss.append(f'{kind} “{name}” → {t or "nothing opened"}')
+            lst('screen.taps', 'A tap opens exactly what was tapped', miss, int(len(pick)*(1-L['taps'])), len(pick), cfg)
+            miss = []; await p.evaluate("document.getElementById('sheetClose').click()"); await p.click('#btnSearch'); await p.wait_for_timeout(500)
+            for kind, name, _ in pick:
+                await p.click(f'#stabs [data-tab={kind if kind != "run" else "piste"}]') if await p.locator(f'#stabs [data-tab={kind if kind != "run" else "piste"}]').count() else None
+                await p.fill('#search', name); await p.wait_for_timeout(350)
+                if name.lower()[:8] not in (await p.inner_text('#sres')).lower(): miss.append(f'{kind} “{name}”')
+            lst('screen.search', 'Search finds what exists', miss, int(len(pick)*(1-L['search'])), len(pick), cfg)
+            # the search always opens on Areas and finds runs and lifts from there too; SOS can be pressed on the map and while navigating
+            o = await p.evaluate('''async name=>{const W=t=>new Promise(r=>setTimeout(r,t)),$=i=>document.getElementById(i),out=[];$('sheetClose').click();await W(500);$('btnSearch').click();await W(400);const s=document.querySelector('#stabs .sel');if(!s||s.dataset.tab!=='areas')out.push('the search does not open on Areas');
+              $('search').value=name;$('search').dispatchEvent(new Event('input'));await W(400);if(!$('sres').textContent.toLowerCase().includes(name.toLowerCase()))out.push('from Areas, “'+name+'” is not found');$('sheetClose').click();await W(600);
+              const top=n=>{const b=$('btnSos').getBoundingClientRect(),h=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);if(!b.width||!h||!h.closest('#btnSos'))out.push('SOS is hidden or covered '+n)};top('on the map');
+              const N=['navTop','navBar'],was=N.map(i=>$(i).hidden);document.body.classList.add('navigating');for(const i of N)$(i).hidden=false;for(const c of [false,true]){$('navBar').classList.toggle('sim',c);await W(200);top(c?'in a simulation':'while navigating')}
+              document.body.classList.remove('navigating');$('navBar').classList.remove('sim');N.forEach((i,k)=>$(i).hidden=was[k]);return out}''', pick[0][1]); lst('screen.home', 'Search opens on Areas; SOS always within reach', o, 0, None, cfg); await p.context.close()
+            p = await page(h=667); left = await p.evaluate('''async()=>{const W=t=>new Promise(r=>setTimeout(r,t)),out=[];document.getElementById('btnSet').click();await W(400);document.getElementById('stTour').click();await W(600);
+              for(let i=0;i<30&&document.getElementById('tour');i++){const c=document.getElementById('tourCard').getBoundingClientRect(),h=document.getElementById('tourHole'),b=h.getBoundingClientRect(),n=document.getElementById('tourT').textContent;await W(350);const q=h.getBoundingClientRect();
+                if(c.left<0||c.top<0||c.right>innerWidth||c.bottom>innerHeight)out.push(n+': the text leaves the screen');if(!h.className&&(q.width<30||q.top<c.bottom&&q.bottom>c.top&&q.left<c.right&&q.right>c.left))out.push(n+': the text covers the button');document.getElementById('tourNext').click();await W(50)}
+              if(document.getElementById('tour'))out.push('the tour does not end');return out}'''); await p.context.close(); lst('screen.tour', 'The tour points at real buttons and fits a small phone', left, 0, None, cfg)
+        else: await p.context.close()
+        if part in (0, 2): await hebrew(T[0][2]); await sos_tour(); await places(); await marks(); await opening()   # part 2: Hebrew, SOS, places, signs, hazards, opening
+        if part in (0, 3):   # part 3: bars, tidy map, first aid, smoothness, measuring
+            p = await page(667); o = await p.evaluate("""async()=>{const $=i=>document.getElementById(i),I=['backBar','meetBar','speedo'];$('backTxt').textContent='A long text that needs several lines in the bar. '.repeat(3);$('meetTxt').textContent='Meet at a place with a rather long name · 14:30';for(const i of I)$(i).hidden=false;document.body.classList.add('two-bars');
+              await new Promise(r=>setTimeout(r,500));const b=I.map(i=>$(i).getBoundingClientRect()),out=[];for(let i=0;i<2;i++)if(b[i+1].top<b[i].bottom)out.push(I[i]+' covers '+I[i+1]);return out}"""); await p.context.close(); lst('screen.bars', 'The bars at the top never cover each other or the speed', o, 0, None, cfg)
+            # tidy map: stairs and loose nameless bits aren't drawn as runs, joining bits have no direction arrows of their own; names aren't placed anew in every frame
+            p = await page(700); o = await p.evaluate("""()=>{const m=__fv4.map,f=m.getSource('osm')._data,F=(f.geojson||f).features,N=t=>t['piste:name']||t.name||t['piste:ref']||t.ref,out=[];for(const x of F){const p=x.properties,g=__DB.byId.get(p.fid);if(p.kind!=='piste'||p.down!==1||!g||N(g.tags))continue;if(g.tags.highway==='steps')out.push('stairs drawn as a run: '+p.fid);if(g.stub)out.push('loose end drawn as a run: '+p.fid)}return {out,lean:!!m.style.__lean&&m._fadeDuration===0,st:[...__DB.byId.values()].filter(g=>g.stairs).length,li:F.filter(x=>x.properties.link===1).length}}"""); await p.context.close()
+            lst('screen.tidy', 'No stairs or loose bits drawn as runs', o['out'], 0, None, cfg); print('       ', o['st'], 'stairs,', o['li'], 'joining bits')
+            rec('smooth.names', 'Names are not placed anew in every frame', o['lean'], 'five times a second while moving' if o['lean'] else 'the library changed – look at _updatePlacement in b.js')
+            # first aid: every place in aid.json lies in the ski area, and the emergency page offers the rescue numbers
+            p = await page(700); o = await p.evaluate("""async()=>{let A=[];try{const r=await fetch('aid.json');if(r.ok)A=(await r.json()).places}catch{}const out=[],OUT=['n10944507838','n10976347858','n12469084000'],gone=A.filter(a=>OUT.includes(a.id));A=A.filter(a=>!OUT.includes(a.id));let S;for(let i=0;A.length&&i<60&&!(S=__fv4.map.getSource('aid'));i++)await new Promise(r=>setTimeout(r,500));if(S){const d=S._data,F=(d.geojson||d).features;if(F.length!==A.length)out.push('on the map: '+F.length+' places instead of '+A.length);for(const a of gone)if(F.some(f=>f.geometry.coordinates[0]===a.x&&f.geometry.coordinates[1]===a.y))out.push('outside the ski area but shown: '+a.id)}else if(A.length)out.push('first-aid places are not on the map');for(const a of A){let d=1e9;for(const g of __DB.byId.values())for(const c of g.coords||[])d=Math.min(d,Math.hypot((c[0]-a.x)*77200,(c[1]-a.y)*111320));if(d>3000)out.push((a.n||a.k)+' '+a.id+': '+Math.round(d)+' m from the nearest run or lift')}
+              document.getElementById('btnSos').click();await new Promise(r=>setTimeout(r,500));const t=[...document.querySelectorAll('#sheetBody a[href^="tel:"]')].map(e=>e.getAttribute('href').slice(4));if(t[0]!=='144'&&t[0]!=='112')out.push('the first number is '+t[0]);for(const x of t)if(!/^(\\+\\d{8,14}|\\d{3,4}|0900\\d{6})$/.test(x))out.push('strange number '+x);for(const e of document.querySelectorAll('#sheetBody [data-aid]')){const b=e.closest('.row').querySelector('b').textContent;if(!b.includes(' · ')&&!(A[+e.dataset.aid]||{}).n)out.push('no place name: '+(A[+e.dataset.aid]||{}).id)}return {out,n:A.length,t:t.length}}"""); await p.context.close()
+            lst('sos.first-aid', 'First-aid places lie in the ski area and have a place name, rescue numbers are complete', o['out'], 0, None, cfg); print('       ', o['n'], 'first-aid places,', o['t'], 'numbers')
+            # graphics memory: an iPhone stops drawing the map when it needs too much; and if that happens anyway, the map must come back by itself
+            p = await page(700); o = await p.evaluate("""async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),R=m.painter.renderToTexture,out=[];if(!R)return null;m.painter.render=()=>{};
+              const q=R.pool,n=q._size,mk=[];const a=q._createObject(0),b=q._createObject(1);const one=a.fbo.depthAttachment.get()===b.fbo.depthAttachment.get();const mb=Math.round((n+(one?1:n))*q._tileSize**2*4/1048576);
+              const cache=Math.max(...Object.values(m.style.tileManagers).map(t=>t._maxTileCacheSize??999));return {mb,cache}}"""); await p.context.close()
+            if o is None: rec('smooth.memory', 'The map stays small enough for a phone', None, 'no 3D terrain here')
+            else: rec('smooth.memory', 'The map stays small enough for a phone', o['mb'] <= 320 and o['cache'] <= 20, f"terrain pictures at most {o['mb']} MB (limit 320), {o['cache']} spare tiles per layer")
+            p = await page(700); await p.evaluate("()=>{const m=__fv4.map;m.jumpTo({center:[m.getCenter().lng+.01,m.getCenter().lat],zoom:14,pitch:50});window.OLD=1;window.C=m.getCenter().lng;m.getCanvas().getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()}"); await p.wait_for_timeout(15000)
+            o = await p.evaluate("()=>({old:!!window.OLD,lost:__fv4.map.getCanvas().getContext('webgl2').isContextLost(),z:__fv4.map.getZoom()})"); await p.context.close()
+            rec('smooth.comes-back', 'If the phone takes the graphics away, the map returns to the same place', not o['old'] and not o['lost'] and abs(o['z']-14) < .3, f"zoom {o['z']:.1f}, " + ('still blank' if o['lost'] else 'map is back'))
+            # smoothness: while fingers move the map, nothing may stop to ask the graphics chip a question
+            p = await page(700); cd = await p.context.new_cdp_session(p)
+            await p.evaluate('''()=>{const m=__fv4.map;window.RP=0;window.MV=0;m.on('move',()=>MV++);for(const G of [WebGLRenderingContext,WebGL2RenderingContext]){const o=G.prototype.readPixels;G.prototype.readPixels=function(...a){if(m.isMoving())RP++;return o.apply(this,a)}}
+              const e=document.createElement('div');new maplibregl.Marker({element:e}).setLngLat(m.getCenter()).addTo(m)}''')
+            await cd.send('Input.synthesizePinchGesture', {'x': 180, 'y': 350, 'scaleFactor': 2.5, 'relativeSpeed': 400, 'gestureSourceType': 'touch'}); n1 = await p.evaluate('RP')
+            await p.evaluate('''()=>{const m=__fv4.map;for(let i=0;i<30;i++)m.panBy([6,4],{duration:0},{originalEvent:{}})}'''); mv, rpx = await p.evaluate('[MV,RP]'); await p.context.close()
+            rec('smooth.no-waiting', 'Moving the map never waits for the graphics chip', mv > 25 and rpx <= 4, f'{rpx} waits in {mv} movements')
+            # a car far from the resort must not count as riding; the same movement down a run must
+            line = await (P0 := await page()).evaluate("(()=>{let b=null;for(const f of __DB.byId.values())if(f.kind==='piste'&&!f.area&&f.tags['piste:type']==='downhill'&&(!b||f.coords.length>b.length))b=f.coords;return b})()"); await P0.context.close()
+            async def ride(shift, start=True):
+                p = await page(geo={'longitude': line[0][0]+shift, 'latitude': line[0][1], 'accuracy': 5}); tap = lambda i: p.evaluate("i=>document.getElementById(i).click()", i); await tap('btnMe'); await p.wait_for_timeout(2500)
+                if start: await tap('btnStats'); await p.wait_for_selector('#bMeasure', state='attached', timeout=60000); await p.wait_for_timeout(500); await tap('bMeasure'); await p.wait_for_timeout(500); await tap('sheetClose')
+                a = list(line[0]); k = 0
+                for _ in range(9):   # about 12 m every second along the line
+                    left = 12
+                    while left > 0 and k < len(line)-1:
+                        d = DIST(a, line[k+1]); f = min(1, left/d) if d else 1; a = [a[0]+(line[k+1][0]-a[0])*f, a[1]+(line[k+1][1]-a[1])*f]; left -= min(left, d) if d else 0; k += f >= 1
+                    await p.context.set_geolocation({'longitude': a[0]+shift, 'latitude': a[1], 'accuracy': 5}); await p.wait_for_timeout(1000)
+                for i in range(30):   # a busy computer handles the last positions seconds late: wait for them, and where nothing may be counted look 6 s longer
+                    if (await p.evaluate("__chk.stats.dist") > 40) if start and not shift else i >= 6: break
+                    await p.wait_for_timeout(1000)
+                r = await p.evaluate("[__chk.stats.dist, __chk.stats.max, document.getElementById('speedo').hidden]"); await p.context.close(); return r
+            car, ski, idle = await ride(1.5), await ride(0), await ride(0, False)
+            rec('stats.only-riding', 'Measured only after Start and on the mountain, not in the car', car[0] == 0 and car[1] == 0 and idle[0] == 0 and idle[2] and ski[0] > 40 and not ski[2], f'without Start {idle[0]:.0f} m, far away {car[0]:.0f} m, on a run {ski[0]:.0f} m, top {ski[1]} km/h')
+            run = next(t for t in pick if t[0] == 'run'); q = [run[2][0]+0.0011, run[2][1]+0.0006]   # about 100 m beside a run
+            p = await page(geo={'longitude': q[0], 'latitude': q[1], 'accuracy': 8}); await p.click('#btnMe'); await p.wait_for_timeout(1500); await p.click('#btnSos'); await p.wait_for_timeout(1500)
+            try: la, lo = [float(x) for x in (await p.inner_text('#sosPos')).split(', ')]; e = DIST([lo, la], q); rec('sos.position', 'Emergency shows the real position, also off-piste', e <= L['sos_m'], f'{e:.1f} m off')
+            except Exception as x: rec('sos.position', 'Emergency shows the real position, also off-piste', False, 'no position shown: ' + str(x)[:80])
         await b.close()
     srv.shutdown(); lst('screen.errors', 'No program errors', errs, 0, None, cfg)
 
@@ -283,11 +288,11 @@ def resort_checks(cfg, app):
         c = cfg.get('confirmed_by_hand', {}).get(k); rec('hand.'+k, t + ' checked against the official source', True if c else None, c or 'needs a look by hand')
 
 def main():
-    a = argparse.ArgumentParser(); a.add_argument('resort'); a.add_argument('--app', default=os.path.join(HERE, '..') if os.path.exists(os.path.join(HERE, '..', 'app.js')) else os.path.join(HERE, '..', '4vallees')); a.add_argument('--only-routes', action='store_true', help='skip the slower screen checks (never enough for a verdict)'); a.add_argument('--report', default=os.path.join(HERE, 'reports')); a = a.parse_args()
+    a = argparse.ArgumentParser(); a.add_argument('resort'); a.add_argument('--app', default=os.path.join(HERE, '..') if os.path.exists(os.path.join(HERE, '..', 'app.js')) else os.path.join(HERE, '..', '4vallees')); a.add_argument('--part', type=int, default=0, choices=[0, 1, 2, 3], help='only a third of the screen checks, so that three computers can share them'); a.add_argument('--only-routes', action='store_true', help='skip the slower screen checks (never enough for a verdict)'); a.add_argument('--report', default=os.path.join(HERE, 'reports')); a = a.parse_args()
     cfg = json.load(open(a.resort, encoding='utf-8')); base = os.path.dirname(os.path.dirname(os.path.abspath(a.resort))); here = os.path.dirname(os.path.abspath(a.resort)); L = dict(DEFAULT, **cfg.get('limits', {}))
     rd = lambda p: json.load(open(p if os.path.isabs(p) else next(q for q in (os.path.join(here, p), os.path.join(base, p), os.path.join(a.app, p)) if os.path.exists(q)), encoding='utf-8'))
     cfg['_osm'] = rd(cfg['data']); cfg['_status'] = rd(cfg['status']) if cfg.get('status') else None
-    cfg['_only_routes'] = a.only_routes
+    cfg['_only_routes'] = a.only_routes; cfg['_part'] = a.part
     data_checks(cfg, L, cfg['_osm']['elements']); site = make_site(cfg, a.app)
     try: asyncio.run(app_checks(cfg, L, site))
     except Exception as e: rec('run.crash', 'The check ran to the end', False, repr(e)[:300])
@@ -296,5 +301,5 @@ def main():
     if a.only_routes: rec('screen.skipped', 'Screen checks', None, 'skipped')
     f = [r for r in RES if r['ok'] is False]; u = [r for r in RES if r['ok'] is None]; verdict = 'FAIL' if f else 'NOT COMPLETE' if u else 'PASS'
     os.makedirs(a.report, exist_ok=True); json.dump(dict(resort=cfg['name'], when=datetime.datetime.now().isoformat(timespec='minutes'), verdict=verdict, results=RES), open(os.path.join(a.report, cfg['id'] + '.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-    print(f"\n{cfg['name']}: {verdict} – {len(RES)-len(f)-len(u)} passed, {len(f)} failed, {len(u)} not checked"); sys.exit(0 if verdict == 'PASS' else 1 if f else 2)
+    print(f"\n{cfg['name']}{', part ' + str(a.part) + ' of 3' if a.part else ''}: {verdict} – {len(RES)-len(f)-len(u)} passed, {len(f)} failed, {len(u)} not checked"); sys.exit(0 if verdict == 'PASS' else 1 if f else 2)
 if __name__ == '__main__': main()

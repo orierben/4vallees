@@ -16,6 +16,8 @@ If step 3 is forgotten, the check `rule.up-to-date` fails for every resort.
 4. Look at every finding. Fix it, or write it under `accepted` with the reason.
 5. Phone numbers, avalanche region, webcams, weather point and data permission are confirmed by hand against the official source (`confirmed_by_hand`).
 
+The full check takes more than half an hour on a slow computer. `--part 1`, `2` and `3` each do a third of the screen checks; the GitHub workflow runs all three at the same time. **The verdict is PASS only when all three parts pass.** Without `--part` everything runs in one go.
+
 `python3 selftest.py` breaks things on purpose and shows that the check notices.
 Needs internet for the height checks. Needs Python with `playwright` and `pillow`, and Chrome.
 

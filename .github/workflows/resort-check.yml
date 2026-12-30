@@ -10,11 +10,12 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3] } }   # three computers share the check
     env: { RESORT: '${{ inputs.resort }}' }
     steps:
       - uses: actions/checkout@v4
       - run: pip install playwright pillow && python -m playwright install --with-deps chromium
-      - run: python resort-check/check.py "resort-check/resorts/$RESORT.json" --app .
+      - run: python resort-check/check.py "resort-check/resorts/$RESORT.json" --app . --part ${{ matrix.part }}
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: resort-report, path: resort-check/reports }
+        with: { name: 'resort-report-${{ matrix.part }}', path: resort-check/reports }
