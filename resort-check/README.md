@@ -28,7 +28,8 @@ Needs internet for the height checks. Needs Python with `playwright` and `pillow
 - **View:** zoomed in on 3D, the camera stays above the ground; flying to a place ends without a jump
 - **Smooth:** moving the map never waits for the graphics chip
 - **Screen:** the first-time tour; bars never cover each other; taps, search, emergency position, program errors; speed and distance are measured only after Start and on the mountain, not in the car
-- **First aid:** first-aid posts and defibrillators (aid.json) lie in the ski area; the ski patrol's direct numbers must be looked up by hand for each resort
+- **First aid:** first-aid posts and defibrillators (aid.json) lie in the ski area; the ski patrol's direct numbers must be looked up by hand for each resort; each one is shown with the name of its place; places left out by hand (`AID_OUT` in the app) must not come back
+- **SOS first:** a friend's SOS closes the first-time tour at once and nothing covers it
 - **Tidy map:** no stairs or loose nameless bits drawn as runs; names are not placed anew in every frame
 - **Graphics memory:** the map stays small enough for a phone, and comes back by itself if the phone stops drawing it
 - **Hebrew:** all screens and spoken directions: no sentence left in English, nothing beyond the edge of the screen, minus signs on the right side

@@ -8,7 +8,7 @@ import os, sys, subprocess
 if os.name == 'nt' and not sys.flags.utf8_mode: sys.exit(subprocess.call([sys.executable, '-X', 'utf8'] + sys.argv))   # Windows: read and write UTF-8
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 72      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 73      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -92,6 +92,15 @@ async def app_checks(cfg, L, site):
           $('brand').click();await W(400);$('stTour').click();await W(900);for(let i=0;i<30&&$('tour');i++){look('tour '+(i+1));$('tourNext').click();await W(120)}
           const P=__chk.PLACES;for(let i=1;i<Math.min(4,P.length);i++){__plan({ll:[P[i][2],P[i][3]]},P[i][0],[P[0][2],P[0][3]]);await W(2500);look('route');const r=__nav.route;if(r)for(const s of r.steps){const say=__chk.stepSpeech(s);if(!/[\\u0590-\\u05ff]/.test(say)||/\\b(take|ride|ski|towards|run|then|walk)\\b/i.test(say))out.add('spoken: “'+say+'”')}await shut()}
           return seen>150?[...out]:['only '+seen+' texts were seen']}"""); await p.context.close(); lst('screen.hebrew', 'Hebrew: everything translated, nothing cut off', H, 0, None, cfg)
+        # a friend's SOS while the first-time tour is open: the tour closes at once and nothing lies above the alert, also when both start together
+        async def sos_tour():
+            p = await page(667); o = await p.evaluate("""async()=>{const W=t=>new Promise(r=>setTimeout(r,t)),$=i=>document.getElementById(i),out=[],U=async f=>{for(let i=0;i<150&&!f();i++)await W(100)};__fv4.map.painter.render=()=>{};   // waits for the screen, not for a fixed time: a busy computer is slow
+              const still=async()=>{let a=-1;await U(()=>{const e=$('sosTheir'),y=e?e.getBoundingClientRect().top:-1,ok=e&&y===a&&y<innerHeight;a=y;return ok})};
+              const sos=n=>__grp.onGroupExtra('s','chk'+n,{id:'chk'+n,epoch:__grp.ctx().epoch,name:'Test',emoji:'',lat:__chk.PLACES[0][3],lon:__chk.PLACES[0][2],acc:5,ft:Date.now(),t:Date.now()});
+              const look=n=>{const e=$('sosTheir');if($('tour'))out.push(n+': the tour is still open');if(!e||!$('sheet').classList.contains('open'))return out.push(n+': no alert on the screen');const b=e.getBoundingClientRect(),h=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);if(!h||!h.closest('#sheet'))out.push(n+': something covers the alert')};
+              const open=async()=>{$('sheetClose').click();await W(400);$('brand').click();await U(()=>$('stTour'));$('stTour').click()};
+              await open();await U(()=>$('tour'));if(!$('tour'))out.push('the tour did not open');sos(1);await still();look('SOS during the tour');
+              if($('tour'))$('tourSkip').click();await open();sos(2);await W(1200);await still();look('SOS as the tour starts');return out}"""); await p.context.close(); lst('sos.over-tour', 'A friend’s SOS closes the tour and is never covered', o, 0, None, cfg)
         p = await page(300); o = await p.evaluate('(' + open(HERE + '/page.js', encoding='utf-8').read().split('\n', 1)[1].strip() + ')(1)'); await p.context.close(); B = o['bad']; n = o['counts']
         S = o['status']
         if S:
@@ -122,6 +131,7 @@ async def app_checks(cfg, L, site):
             lst('view.landing', 'Flying to a place ends without a jump', V, 0, None, cfg)
         else: rec('view.landing', 'Flying to a place ends without a jump', None, 'same reason'); rec('view.camera', 'Zoomed in, the view never dives into the mountain', None, 'same reason')
         if cfg.get('_only_routes') and os.environ.get('RC_TEST_HEBREW'): await hebrew(o['at'])
+        if cfg.get('_only_routes') and os.environ.get('RC_TEST_SOS'): await sos_tour()
         if cfg.get('_only_routes'): await b.close(); srv.shutdown(); return
         p = await page()
         T = await p.evaluate("""(()=>{const o=[];for(const [id,f] of __DB.byId){const n=f.tags['piste:name']||f.tags.name;if(!n)continue;if(f.kind==='resto'&&f.ski)o.push(['resto',n,f.coords[0]]);
@@ -144,7 +154,7 @@ async def app_checks(cfg, L, site):
           for(let i=0;i<30&&document.getElementById('tour');i++){const c=document.getElementById('tourCard').getBoundingClientRect(),h=document.getElementById('tourHole'),b=h.getBoundingClientRect(),n=document.getElementById('tourT').textContent;await W(350);const q=h.getBoundingClientRect();
             if(c.left<0||c.top<0||c.right>innerWidth||c.bottom>innerHeight)out.push(n+': the text leaves the screen');if(!h.className&&(q.width<30||q.top<c.bottom&&q.bottom>c.top&&q.left<c.right&&q.right>c.left))out.push(n+': the text covers the button');document.getElementById('tourNext').click();await W(50)}
           if(document.getElementById('tour'))out.push('the tour does not end');return out}'''); await p.context.close(); lst('screen.tour', 'The tour points at real buttons and fits a small phone', left, 0, None, cfg)
-        await hebrew(T[0][2])
+        await hebrew(T[0][2]); await sos_tour()
         p = await page(667); o = await p.evaluate("""async()=>{const $=i=>document.getElementById(i),I=['backBar','meetBar','speedo'];$('backTxt').textContent='A long text that needs several lines in the bar. '.repeat(3);$('meetTxt').textContent='Meet at a place with a rather long name · 14:30';for(const i of I)$(i).hidden=false;document.body.classList.add('two-bars');
           await new Promise(r=>setTimeout(r,500));const b=I.map(i=>$(i).getBoundingClientRect()),out=[];for(let i=0;i<2;i++)if(b[i+1].top<b[i].bottom)out.push(I[i]+' covers '+I[i+1]);return out}"""); await p.context.close(); lst('screen.bars', 'The bars at the top never cover each other or the speed', o, 0, None, cfg)
         # tidy map: stairs and loose nameless bits aren't drawn as runs, joining bits have no direction arrows of their own; names aren't placed anew in every frame
@@ -152,9 +162,9 @@ async def app_checks(cfg, L, site):
         lst('screen.tidy', 'No stairs or loose bits drawn as runs', o['out'], 0, None, cfg); print('       ', o['st'], 'stairs,', o['li'], 'joining bits')
         rec('smooth.names', 'Names are not placed anew in every frame', o['lean'], 'five times a second while moving' if o['lean'] else 'the library changed – look at _updatePlacement in b.js')
         # first aid: every place in aid.json lies in the ski area, and the emergency page offers the rescue numbers
-        p = await page(700); o = await p.evaluate("""async()=>{let A=[];try{const r=await fetch('aid.json');if(r.ok)A=(await r.json()).places}catch{}const out=[];for(const a of A){let d=1e9;for(const g of __DB.byId.values())for(const c of g.coords||[])d=Math.min(d,Math.hypot((c[0]-a.x)*77200,(c[1]-a.y)*111320));if(d>3000)out.push((a.n||a.k)+' '+a.id+': '+Math.round(d)+' m from the nearest run or lift')}
-          document.getElementById('btnSos').click();await new Promise(r=>setTimeout(r,500));const t=[...document.querySelectorAll('#sheetBody a[href^="tel:"]')].map(e=>e.getAttribute('href').slice(4));if(t[0]!=='144'&&t[0]!=='112')out.push('the first number is '+t[0]);for(const x of t)if(!/^(\\+\\d{8,14}|\\d{3,4}|0900\\d{6})$/.test(x))out.push('strange number '+x);return {out,n:A.length,t:t.length}}"""); await p.context.close()
-        lst('sos.first-aid', 'First-aid places lie in the ski area, rescue numbers are complete', o['out'], 0, None, cfg); print('       ', o['n'], 'first-aid places,', o['t'], 'numbers')
+        p = await page(700); o = await p.evaluate("""async()=>{let A=[];try{const r=await fetch('aid.json');if(r.ok)A=(await r.json()).places}catch{}const out=[],OUT=['n10944507838','n10976347858','n12469084000'],gone=A.filter(a=>OUT.includes(a.id));A=A.filter(a=>!OUT.includes(a.id));let S;for(let i=0;A.length&&i<60&&!(S=__fv4.map.getSource('aid'));i++)await new Promise(r=>setTimeout(r,500));if(S){const d=S._data,F=(d.geojson||d).features;if(F.length!==A.length)out.push('on the map: '+F.length+' places instead of '+A.length);for(const a of gone)if(F.some(f=>f.geometry.coordinates[0]===a.x&&f.geometry.coordinates[1]===a.y))out.push('outside the ski area but shown: '+a.id)}else if(A.length)out.push('first-aid places are not on the map');for(const a of A){let d=1e9;for(const g of __DB.byId.values())for(const c of g.coords||[])d=Math.min(d,Math.hypot((c[0]-a.x)*77200,(c[1]-a.y)*111320));if(d>3000)out.push((a.n||a.k)+' '+a.id+': '+Math.round(d)+' m from the nearest run or lift')}
+          document.getElementById('btnSos').click();await new Promise(r=>setTimeout(r,500));const t=[...document.querySelectorAll('#sheetBody a[href^="tel:"]')].map(e=>e.getAttribute('href').slice(4));if(t[0]!=='144'&&t[0]!=='112')out.push('the first number is '+t[0]);for(const x of t)if(!/^(\\+\\d{8,14}|\\d{3,4}|0900\\d{6})$/.test(x))out.push('strange number '+x);for(const e of document.querySelectorAll('#sheetBody [data-aid]')){const b=e.closest('.row').querySelector('b').textContent;if(!b.includes(' · ')&&!(A[+e.dataset.aid]||{}).n)out.push('no place name: '+(A[+e.dataset.aid]||{}).id)}return {out,n:A.length,t:t.length}}"""); await p.context.close()
+        lst('sos.first-aid', 'First-aid places lie in the ski area and have a place name, rescue numbers are complete', o['out'], 0, None, cfg); print('       ', o['n'], 'first-aid places,', o['t'], 'numbers')
         # graphics memory: an iPhone stops drawing the map when it needs too much; and if that happens anyway, the map must come back by itself
         p = await page(700); o = await p.evaluate("""async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),R=m.painter.renderToTexture,out=[];if(!R)return null;m.painter.render=()=>{};
           const q=R.pool,n=q._size,mk=[];const a=q._createObject(0),b=q._createObject(1);const one=a.fbo.depthAttachment.get()===b.fbo.depthAttachment.get();const mb=Math.round((n+(one?1:n))*q._tileSize**2*4/1048576);

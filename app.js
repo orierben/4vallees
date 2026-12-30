@@ -3481,8 +3481,12 @@ const EMERGENCY = [
 const PATROL = [['+41277752506', 'Verbier · La Tzoumaz · Bruson'], ['+41272825713', 'Thyon · Les Collons · Les Masses']];
 // First-aid posts and defibrillators in the ski area: aid.json, made from OpenStreetMap by GitHub. Only places that are really mapped – nothing is guessed.
 let AID = [];
+// Villages of defibrillators with no known place next to them: locality in the official Swiss address register (swisstopo), looked up by position on 30.12.2026.
+const AID_AT = { n10978232233: 'Lourtier' };
+// Not in the ski area although near a lift or run on the map: Riddes, Fionnay, Ovronnaz. Left out here, so a newly fetched aid.json can't bring them back.
+const AID_OUT = ['n10944507838', 'n10976347858', 'n12469084000'];
 // where it is: the known place next to it, otherwise the nearest station or restaurant
-const aidAt = a => { if (a.at !== undefined) return a.at; let n = '', d = 700; const see = (nm, ll, max) => { const q = dist(ll, [a.x, a.y]); if (nm && q < Math.min(d, max)) { d = q; n = nm; } };
+const aidAt = a => { if (AID_AT[a.id]) return AID_AT[a.id]; if (a.at !== undefined) return a.at; let n = '', d = 700; const see = (nm, ll, max) => { const q = dist(ll, [a.x, a.y]); if (nm && q < Math.min(d, max)) { d = q; n = nm; } };
   for (const p of PLACES) see(p[0].split(' · ').pop(), [p[2], p[3]], 700); if (!n) for (const f of DB.byId.values()) if (f.kind === 'station' || f.kind === 'resto') see(f.tags.name, f.coords[0], 200);
   if (DB.byId.size) a.at = n; return n; };
 const aidName = a => a.n || (a.k === 'aed' ? 'Defibrillator' : 'First-aid post') + (aidAt(a) ? ' · ' + aidAt(a) : ''), aidLL = a => [a.x, a.y];
@@ -3499,7 +3503,7 @@ function aidHtml() {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-aid]'); if (!b) return; const i = +b.dataset.aid, ll = aidLL(AID[i]); showAid(i); setTimeout(() => fitView(new maplibregl.LngLatBounds(ll, ll), 15.5), 320); setBack(showEmergency); });
 (async () => {
-  try { const r = await fetch('aid.json', { cache: 'no-cache' }); if (!r.ok) return; AID = (await r.json()).places || []; } catch { return; }
+  try { const r = await fetch('aid.json', { cache: 'no-cache' }); if (!r.ok) return; AID = ((await r.json()).places || []).filter(a => !AID_OUT.includes(a.id)); } catch { return; }
   if (AID.length) whenStyle(() => {
     if (map.getSource('aid')) return;
     const ic = (bg, fg, sign) => makeIcon((g, s) => { g.fillStyle = bg; g.strokeStyle = fg; g.lineWidth = 5; g.beginPath(); g.roundRect ? g.roundRect(5, 5, s - 10, s - 10, 13) : g.rect(5, 5, s - 10, s - 10); g.fill(); g.stroke(); g.fillStyle = fg; g.beginPath(); if (sign) { g.moveTo(s * 0.56, s * 0.2); g.lineTo(s * 0.3, s * 0.55); g.lineTo(s * 0.47, s * 0.55); g.lineTo(s * 0.42, s * 0.8); g.lineTo(s * 0.7, s * 0.43); g.lineTo(s * 0.53, s * 0.43); g.closePath(); } else { g.rect(s / 2 - 4, 14, 8, s - 28); g.rect(14, s / 2 - 4, s - 28, 8); } g.fill(); });
@@ -3733,6 +3737,7 @@ function bindSosGroup() {
 }
 function alertSos(id) {
   const s = sosIn.get(id); if (!s) return;
+  if (tourAt >= 0) tourEnd();   // the tour lies above everything and would hide the alert
   buzz([400, 150, 400, 150, 400]);
   say(`${s.name} needs help.`, true);
   showSosFrom(id);
@@ -4129,11 +4134,11 @@ function tourPlace() {
 }
 window.addEventListener('resize', tourPlace);
 document.addEventListener('keydown', e => { if (tourAt >= 0 && e.key === 'Escape') { e.stopImmediatePropagation(); tourEnd(); } }, true);
-function startTour() { closeSheet(); setTimeout(() => tourStep(0), 320); }
+function startTour() { closeSheet(); setTimeout(() => sheetOpenFor('sosin') || tourStep(0), 320); }   // a friend's SOS that arrived meanwhile goes first
 // for a new user: once the welcome steps (or joining a group) are finished and the screen is free
 const tourWatch = () => tourDue() && splashGone.then(() => { let calm = 0; const iv = setInterval(() => {
   if (!tourDue()) return clearInterval(iv);
-  calm = sheet.classList.contains('open') || navOn || $('a2hs') || tourAt >= 0 ? 0 : calm + 1;
+  calm = sheet.classList.contains('open') || navOn || $('a2hs') || tourAt >= 0 || $('btnSos').classList.contains('alarm') ? 0 : calm + 1;   // never during a friend's SOS
   if (calm >= 3) { clearInterval(iv); tourStep(0); }
 }, 500); });
 
