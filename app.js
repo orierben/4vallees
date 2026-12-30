@@ -651,7 +651,7 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "destination":"היעד",
 "Simulation ended":"ההדמיה הסתיימה",
 "Rerouting…":"מחשב דרך חדשה…",
-"Rerouting":"מחשב דרך חדשה",
+"Rerouting":"יצאתם מהמסלול. מחשב דרך חדשה",
 "Voice on":"הקול פועל",
 "Voice off":"הקול כבוי",
 "Dropped pin":"נקודה שסימנתם",
@@ -880,12 +880,12 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "Version # is ready. End navigation first.":"גרסה $1 מוכנה. קודם סיימו את הניווט.",
 "Getting version #…":"מוריד את גרסה $1…",
 "Couldn’t check. Try again when you have signal.":"לא הצלחתי לבדוק. נסו שוב כשתהיה קליטה.",
-"Starting route to §. First, §.":"יוצאים אל $1. קודם, $2.",
+"Starting route to §. First, §.":"יוצאים לדרך, אל $1. קודם כול, $2.",
 "Now, §.":"עכשיו, $1.",
 "In # metres, §.":"בעוד $1 מטר, $2.",
 "Skis off. § is about # minutes on foot.":"מורידים את הציוד. $1 במרחק של כ־$2 דקות הליכה.",
 "You’re as close as the lifts and runs go. § is § away.":"זה הכי קרוב שאפשר להגיע במעליות ובמסלולים. $1 במרחק $2.",
-"You have arrived at §.":"הגעתם אל $1.",
+"You have arrived at §.":"הגעתם ליעד: $1.",
 "You’ve reached the end of the runs":"הגעתם לסוף המסלולים",
 "Ski lift":"מעלית סקי",
 "Ski touring":"סקי טיולים",
@@ -1316,7 +1316,7 @@ const BACK = (() => { try { const v = JSON.parse(sessionStorage.fv4_back || 'nul
 const map = new maplibregl.Map({
   container: 'map', style, ...START, ...(INTRO || {}), ...(BACK ? BACK.view : {}), maxPitch: TOUCH ? 70 : 75, attributionControl: { compact: true },
   prefetchZoomDelta: TOUCH ? 1 : 3, ...(TOUCH ? { maxTileCacheSize: 12 } : {}), refreshExpiredTiles: false,
-  pixelRatio: pr, fadeDuration: 0, minZoom: 2, maxZoom: 16.5, renderWorldCopies: false,
+  pixelRatio: pr, fadeDuration: 0, minZoom: 8, maxZoom: 16.5, renderWorldCopies: false,
   // We set the camera's target height ourselves (from the real elevation model). MapLibre's own
   // ground-clamping uses whatever terrain tile happens to be loaded and made fly-to targets miss.
   centerClampedToGround: false
@@ -1327,7 +1327,7 @@ const map = new maplibregl.Map({
   const h = map.handlers && map.handlers._handlersById && map.handlers._handlersById.mapEvent, tch = ['touchstart', 'touchmove', 'touchend', 'touchcancel'];
   if (h) for (const k of tch) { const f = h[k]; if (f) h[k] = function (...a) { if (map.listens(k)) return f.apply(this, a); }; }
   const M = maplibregl.Marker.prototype, up = M._updateOpacity;
-  if (up) M._updateOpacity = function (now) { if (now || !this._map || !this._map.isMoving()) return up.call(this, now); };
+  if (up) M._updateOpacity = () => {};   // people and pins are never faded: the library often took them for hidden behind a mountain
 }
 // Graphics memory. The library paints the map onto pictures of 2048 × 2048 that it lays over the mountains, keeps up to 30 of them and gives
 // each a depth buffer of its own: almost 1 GB, and an iPhone then stops drawing the map altogether. They are painted one after the other, so
@@ -1409,6 +1409,13 @@ if (TOUCH) {
     if (slow / n > 0.2 && pr > 1.25) { pr = Math.max(1.25, pr - 0.25); store.set('pr', pr); }   // used from the next launch – changing it now would freeze the map for a moment
     n = slow = 0; });
 }
+// Back from another app, an iPhone sometimes reports a page that is one status bar too short, and an empty strip stays below the map.
+const fullHeight = () => { const el = map.getContainer(); el.style.height = navigator.standalone && innerHeight > innerWidth ? Math.max(innerHeight, screen.height) + 'px' : '';
+  if (Math.abs(map.getCanvas().clientHeight - el.clientHeight) > 1) map.resize(); };
+const fullSoon = () => { for (const t of [0, 400, 1500]) setTimeout(fullHeight, t); };
+for (const n of ['resize', 'pageshow', 'orientationchange']) window.addEventListener(n, fullSoon); document.addEventListener('visibilitychange', () => { if (!document.hidden) fullSoon(); }); fullSoon();
+// Lines that are added later (route, my track, the chosen run) lie above the runs but below every icon and name.
+const underIcons = () => ['station', 'piste-label', 'piste-ref', 'lift-label', 'resto', 'resort', 'clinic', 'aid'].find(l => map.getLayer(l));
 window.__fv4 = { get map() { return map; } };
 
 // Keep the camera's pivot on the real ground under the screen centre
@@ -1512,9 +1519,18 @@ const syncCompass = () => { const b = map.getBearing(); compassSvg.style.transfo
 map.on('rotate', syncCompass); syncCompass();
 $('compass').onclick = () => map.easeTo({ bearing: 0, duration: 500 });
 
-async function flyTo(ll, z = 15) {
-  map.flyTo({ center: ll, zoom: z, pitch: is3d ? 58 : 0, duration: 1800, essential: true });
+// Going to a place: always seen from above (two fingers tilt it). Very far away (testing at home) the map would only cross areas
+// that aren't loaded and stay white, so there it changes at once.
+let goSeq = 0;
+async function goTo(o, how = 'flyTo', keep) {
+  if (!keep) lookAway();   // otherwise the next GPS reading pulls the map back to me
+  wantPitch = null; const seq = ++goSeq; o = Object.assign({ pitch: 0, essential: true }, o);
+  if (dist(map.getCenter().toArray(), o.center) < 60e3) return void map[how](o);
+  const e = is3d ? await Promise.race([groundAt(o.center).catch(() => null), new Promise(r => setTimeout(r, 1500, null))]) : null; if (seq !== goSeq) return;
+  delete o.duration; flight = null; map.jumpTo(Object.assign(o, e != null ? { elevation: e } : {}));
 }
+const flyTo = (ll, z = 15, keep) => goTo({ center: ll, zoom: z, duration: 1800 }, 'flyTo', keep);
+const showAll = () => { closeSheet(); goTo({ center: START.center, zoom: START.zoom, bearing: 0, duration: 1800 }); };
 
 // map icons
 function makeIcon(draw, size = 48) {
@@ -1761,6 +1777,7 @@ function applyData(els) {
     // our resorts, always readable – tap to fly there
     map.addSource('resorts', { type: 'geojson', data: { type: 'FeatureCollection', features: PLACES.filter(p => /^Village|Resort|^Base/.test(p[1])).map(p => ({ type: 'Feature', properties: { i: PLACES.indexOf(p), n: p[0].replace(' · Médran', '') }, geometry: { type: 'Point', coordinates: [p[2], p[3]] } })) } });
     L({ id: 'resort', type: 'symbol', source: 'resorts', maxzoom: 13.2, layout: { 'text-field': ['get', 'n'], 'text-font': F, 'text-size': ['interpolate', ['linear'], ['zoom'], 9, 12, 12, 16], 'text-anchor': 'bottom', 'text-offset': [0, -0.4], 'text-allow-overlap': false, 'text-padding': 6 }, paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(11,27,46,.85)', 'text-halo-width': 1.6 } });
+    for (const l of ['mytrack-case', 'mytrack', 'hl-case', 'hl-line', 'hl-pt', 'route-glow', 'route']) if (map.getLayer(l)) map.moveLayer(l, 'station');   // drawn before the runs arrived
     applyLayerPrefs(); applyBlueOnly();
     setTimeout(() => (window.requestIdleCallback || setTimeout)(() => buildGraph().catch(() => {})), 5000);   // ready before the first route is asked for
   });
@@ -1856,8 +1873,7 @@ async function fitView(b, maxZ = 14.6) {
   const ox = sx * Math.cos(br) - sy * Math.sin(br), oy = sx * Math.sin(br) + sy * Math.cos(br);
   const cx = wx + ox, cy = wy + oy;
   const center = [cx / W * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * cy / W))) / rad_];
-  const o = { center, zoom: z, pitch: is3d ? 50 : 0, duration: 1400, essential: true };
-  map.easeTo(o);
+  goTo({ center, zoom: z, duration: 1400 }, 'easeTo');
 }
 function closeSheet() { sheet.classList.remove('open'); sheetTag = ''; for (const b of $('dock').children) b.classList.remove('on'); clearHighlight(); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('tour')) closeSheet(); });   // on a computer
@@ -1907,10 +1923,10 @@ function highlight(coordsList, color = '#2563eb') {   // the item's own colour, 
   const fc = { type: 'FeatureCollection', features: coordsList.map(c => ({ type: 'Feature', properties: { c: color }, geometry: c.length === 1 ? { type: 'Point', coordinates: c[0] } : { type: 'LineString', coordinates: c } })) };
   if (!map.getSource('hl')) {
     map.addSource('hl', { type: 'geojson', data: fc });
-    const ln = ['==', ['geometry-type'], 'LineString'], before = ['piste-ref', 'piste-label', 'lift-label', 'station'].find(l => map.getLayer(l));
+    const ln = ['==', ['geometry-type'], 'LineString'], before = underIcons();
     map.addLayer({ id: 'hl-case', type: 'line', source: 'hl', filter: ln, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 7, 16, 17] } }, before);
     map.addLayer({ id: 'hl-line', type: 'line', source: 'hl', filter: ln, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 4, 16, 10] } }, before);
-    map.addLayer({ id: 'hl-pt', type: 'circle', source: 'hl', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 18, 'circle-color': ['get', 'c'], 'circle-opacity': 0.25, 'circle-stroke-color': ['get', 'c'], 'circle-stroke-width': 3 } });
+    map.addLayer({ id: 'hl-pt', type: 'circle', source: 'hl', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 18, 'circle-color': ['get', 'c'], 'circle-opacity': 0.25, 'circle-stroke-color': ['get', 'c'], 'circle-stroke-width': 3 } }, before);
   } else map.getSource('hl').setData(fc);
 }
 const featColor = fid => { const ft = DB.features.find(x => x.properties.fid === fid); return ft && ft.properties.color || '#1f2937'; };
@@ -2061,7 +2077,7 @@ function renderSearch(q) {
     const el = $('sres'); if (!el) return;
     el.innerHTML = PLACES.filter(([n, sub]) => !ql || fuzzy(n + ' ' + sub, q)).map(([n, sub, x, y, z]) => `<button class="row" data-fly="${x},${y},${z}"><span class="ico" style="background:#0b1b2e"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M2 20 9 8l4 6 3-4 6 10z"/></svg></span><span class="grow"><b>${esc(n)}</b><div class="sub">${esc(sub)}</div></span></button>`).join('') +
       (!ql ? `<button class="row" id="allArea2"><span class="ico" style="background:#2563eb">4V</span><span class="grow"><b>The whole 4 Vallées</b><div class="sub">Overview</div></span></button>` : '');
-    if ($('allArea2')) $('allArea2').onclick = async () => { closeSheet(); const e = is3d ? await groundAt(START.center) : null; map.flyTo(Object.assign({ ...START, pitch: is3d ? START.pitch : 0, duration: 1800 }, e != null ? { elevation: e } : {})); };
+    if ($('allArea2')) $('allArea2').onclick = showAll;
     return;
   }
   for (const [fid, f] of DB.byId) {
@@ -2092,7 +2108,7 @@ $('btnPlaces').onclick = () => {
   if (sheetOpenFor('places')) return closeSheet();
   openSheet('Jump to an area', PLACES.map(([n, sub, x, y, z]) => `<button class="row" data-fly="${x},${y},${z}"><span class="ico" style="background:linear-gradient(135deg,#1463ff,#00b3d6)"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M2 20 9 8l4 6 3-4 6 10z"/></svg></span><span class="grow"><b>${esc(n)}</b><div class="sub">${esc(sub)}</div></span></button>`).join('') +
     `<button class="row" id="allArea"><span class="ico" style="background:#0b1b2e">4V</span><span class="grow"><b>The whole 4 Vallées</b><div class="sub">Overview</div></span></button>`, '', 'places');
-  $('allArea').onclick = async () => { closeSheet(); const e = is3d ? await groundAt(START.center) : null; map.flyTo(Object.assign({ ...START, pitch: is3d ? START.pitch : 0, duration: 1800 }, e != null ? { elevation: e } : {})); };
+  $('allArea').onclick = showAll;
 };
 
 // ---------- guide / legend ----------
@@ -2311,7 +2327,7 @@ function onPos(p) {
     styleMe();
   } else meMarker.setLngLat([myPos.lon, myPos.lat]);
   paintBeam();
-  if (first && $('btnMe').dataset.want) flyTo([myPos.lon, myPos.lat], Math.max(map.getZoom(), 14.5));
+  if (first && $('btnMe').dataset.want) flyTo([myPos.lon, myPos.lat], Math.max(map.getZoom(), 14.5), true);
   else if (follow && !map.isMoving()) followTo(drawPos());
   if (!p.sim) { sosTrack(); paceTick(p.coords); }
   if (!p.sim) maybePublish();   // a simulation is never sent to friends
@@ -2331,10 +2347,11 @@ $('btnMe').onclick = () => {
   $('btnMe').dataset.want = '1'; compassOn();   // iPhone asks once for the compass – it must come from a tap
   if (!myPos) { startGeo(); status('Finding you…', 4000); return; }
   follow = !follow; $('btnMe').classList.toggle('on', follow);
-  flyTo([myPos.lon, myPos.lat], Math.max(map.getZoom(), 14.5));
+  if (navOn && follow) navView(); else flyTo([myPos.lon, myPos.lat], Math.max(map.getZoom(), 14.5), true);
 };
-map.on('dragstart', () => { if (!follow && !navOn) return; follow = false; $('btnMe').classList.remove('on'); clearTimeout(backToMe);
-  if (navOn) backToMe = setTimeout(() => { if (navOn && !sheet.classList.contains('open')) { follow = true; $('btnMe').classList.add('on'); navView(); } }, 12000); });   // like Waze: look around, then it returns to you
+function lookAway() { if (!follow && !navOn) return; follow = false; $('btnMe').classList.remove('on'); clearTimeout(backToMe);
+  if (navOn) backToMe = setTimeout(() => { if (navOn && !sheet.classList.contains('open')) { follow = true; $('btnMe').classList.add('on'); navView(); } }, 12000); }
+map.on('dragstart', lookAway);   // like Waze: look around, then it returns to you
 // phones sometimes stop sending positions after the app was in the background – start again
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' || watchId == null) return;
   setTimeout(() => { if (watchId != null && myPos && Date.now() - myPos.t > 60000) { navigator.geolocation.clearWatch(watchId); watchId = null; startGeo(); } }, 8000); });
@@ -2689,10 +2706,10 @@ function drawTrack(force) {
   whenStyle(() => {
     if (!map.getSource('mytrack')) {
       map.addSource('mytrack', { type: 'geojson', data: trackGeo() });
-      map.addLayer({ id: 'mytrack-case', type: 'line', source: 'mytrack', layout: { 'line-cap': 'round', 'line-join': 'round', visibility: trackOn ? 'visible' : 'none' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 9] } });
+      map.addLayer({ id: 'mytrack-case', type: 'line', source: 'mytrack', layout: { 'line-cap': 'round', 'line-join': 'round', visibility: trackOn ? 'visible' : 'none' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 9] } }, underIcons());
       map.addLayer({ id: 'mytrack', type: 'line', source: 'mytrack', layout: { 'line-cap': 'round', 'line-join': 'round', visibility: trackOn ? 'visible' : 'none' },
         paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.2, 16, 5.5],
-          'line-color': ['interpolate', ['linear'], ['get', 'v'], 0, '#7c3aed', 15, '#2563eb', 35, '#06b6d4', 55, '#f59e0b', 75, '#ef4444'] } });
+          'line-color': ['interpolate', ['linear'], ['get', 'v'], 0, '#7c3aed', 15, '#2563eb', 35, '#06b6d4', 55, '#f59e0b', 75, '#ef4444'] } }, underIcons());
       return;
     }
     const now = Date.now(); if (!force && now - trackT < 4000) return; trackT = now;
@@ -2920,6 +2937,7 @@ function addToward(steps, label) {
     if (s.kind !== 'run' || s.name || s.ref) return;
     let j = i + 1; while (steps[j] && (steps[j].kind === 'walk' || (steps[j].kind === 'run' && !steps[j].name && !steps[j].ref))) j++;
     const n = steps[j];
+    s.towardHe = n ? 'לכיוון ' + (n.kind === 'lift' ? (LIFT_THE[n.ltype] || 'המעלית') + (n.name ? ' ' + n.name : '') : n.name || 'מסלול מספר ' + n.ref) : label && label !== 'destination' ? 'לכיוון ' + tr(label) : '';
     s.toward = n ? (n.kind === 'lift' ? (/^(Les?|La) /.test(n.name || '') ? 'to ' : 'to the ') + (n.name ? n.name + ' ' : '') + (LIFT[n.ltype] || { name: 'lift' }).name.toLowerCase() : n.name ? 'towards ' + n.name : 'towards run ' + n.ref)
       : label && label !== 'destination' ? 'towards ' + label : '';
   });
@@ -2928,8 +2946,9 @@ function addToward(steps, label) {
 const DIFF_TEXT = d => (DIFF[d] || DIFF_UNKNOWN);
 // Hebrew needs its own sentences here, not word-by-word replacement
 const LIFT_HE = { cable_car: 'רכבל', gondola: 'גונדולה', mixed_lift: 'רכבל', chair_lift: 'רכבל הכיסאות', drag_lift: 'מעלית הגרירה', 't-bar': 'מעלית הגרירה', 'j-bar': 'מעלית הגרירה', platter: 'מעלית הגרירה', rope_tow: 'חבל הגרירה', magic_carpet: 'מסוע השלג', funicular: 'פוניקולר' };
+const LIFT_THE = { ...LIFT_HE, cable_car: 'הרכבל', gondola: 'הגונדולה', mixed_lift: 'הרכבל', funicular: 'הפוניקולר' };
 const COLOR_HE = d => ({ novice: 'הכחול', easy: 'הכחול', intermediate: 'האדום', advanced: 'השחור', expert: 'השחור', freeride: 'הצהוב', extreme: 'הצהוב' }[d] || '');
-const nameHe = s => s.name || (s.ref ? 'מספר ' + s.ref : s.toward ? s.toward.replace(/^to(wards)?( the)? /, 'לכיוון ').replace('run ', '') : '');
+const nameHe = s => s.name || (s.ref ? 'מספר ' + s.ref : s.towardHe || '');
 function stepHtml(s, i) {
   if (HEB) {
     const d = DIFF_TEXT(s.diff), n = nameHe(s) ? ' ' + esc(nameHe(s)) : '', len = tr(fmtM(s.len));
@@ -2948,8 +2967,8 @@ function drawRoute() {
     const fc = { type: 'FeatureCollection', features: route ? route.steps.map(s => ({ type: 'Feature', properties: { c: s.kind === 'lift' ? '#0b1b2e' : s.kind === 'walk' ? '#7a8796' : DIFF_TEXT(s.diff).color, l: s.kind === 'lift' ? 1 : 0 }, geometry: { type: 'LineString', coordinates: s.coords } })) : [] };
     if (!map.getSource('route')) {
       map.addSource('route', { type: 'geojson', data: fc });
-      map.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 7, 16, 16], 'line-opacity': 0.95 } });
-      map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3.5, 16, 8] } });
+      map.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 7, 16, 16], 'line-opacity': 0.95 } }, underIcons());
+      map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3.5, 16, 8] } }, underIcons());
     } else map.getSource('route').setData(fc);
   });
   $('navBar').hidden = !route; updateNavBar();
@@ -3107,7 +3126,22 @@ function stepSpeech(s) {
 function say(text, force) {
   if (navOn && text) buzz(60);
   if (!text || !('speechSynthesis' in window) || (!voiceOn && !force)) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(tr(text)); u.lang = HEB ? 'he-IL' : 'en-GB'; u.rate = 1; speechSynthesis.speak(u); } catch {}
+  try { speechSynthesis.cancel(); speaking = speechParts(tr(text)).map(([lang, t]) => { const u = new SpeechSynthesisUtterance(t), v = voiceFor(lang); u.lang = v ? v.lang : lang; if (v) u.voice = v; u.rate = lang === 'he-IL' ? 0.95 : 0.9; return u; }); speaking.forEach(u => speechSynthesis.speak(u)); } catch {}
+}
+let speaking = [];   // kept, or some phones forget the rest of the sentence
+// The clearest voice on this phone for a language: a downloaded "enhanced" or "premium" one if there is one, never one of the joke voices.
+function voiceFor(lang) {
+  const L = speechSynthesis.getVoices().filter(v => v.lang.replace('_', '-').slice(0, 2) === lang.slice(0, 2)), sc = v => (/premium|enhanced|natural|neural|siri/i.test(v.name + v.voiceURI) ? 8 : 0) + (v.lang.replace('_', '-') === lang ? 4 : 0) + (/Daniel|Serena|Kate|Samantha|Carmit|Google/.test(v.name) ? 2 : 0) + (v.default ? 1 : 0);
+  return L.sort((a, b) => sc(b) - sc(a))[0] || null;
+}
+// Hebrew sentences with names of lifts, runs and places in Latin letters: the Hebrew voice says the Hebrew, the English voice the names.
+function speechParts(s) {
+  s = String(s || '').replace(/\s*·\s*/g, ', ').replace(/[“”„\u200e\u200f]/g, '');
+  if (!HEB) return [['en-GB', s]];
+  s = s.replace(/ק[״"]מ/g, 'קילומטר').replace(/(\d) ?מ[׳'](?![א-ת])/g, '$1 מטר').replace(/דק[׳']/g, 'דקות').replace(/(^|\s)ל־(?=(?:\d+ )?[A-Za-zÀ-ɏ])/g, '$1אל ').replace(/(\s)כ־(?=\d)/g, '$1בערך ');
+  const out = []; let at = 0; const he = t => { t = t.replace(/^[\s.,:–-]+/, '').trim(); if (/[א-ת\d]/.test(t)) out.push(['he-IL', t]); };
+  for (const m of s.matchAll(/(?:\d+ )?[A-Za-zÀ-ɏ](?:[A-Za-zÀ-ɏ0-9'’&\-–.,\/ ]*[A-Za-zÀ-ɏ0-9])?/g)) { he(s.slice(at, m.index)); out.push(['en-GB', m[0]]); at = m.index + m[0].length; }
+  he(s.slice(at)); return out;
 }
 // close, tilted view that looks ahead, with you in the lower part of the screen
 let backToMe = 0;

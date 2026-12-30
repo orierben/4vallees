@@ -8,7 +8,7 @@ import os, sys, subprocess
 if os.name == 'nt' and not sys.flags.utf8_mode: sys.exit(subprocess.call([sys.executable, '-X', 'utf8'] + sys.argv))   # Windows: read and write UTF-8
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 73      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 74      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -48,7 +48,7 @@ def make_site(cfg, app):
     if cfg['app'] == 'patched':
         one(r"const BBOX = \{.*?\};", f"const BBOX = {j(cfg['bbox'])};"); one(r"const START = \{.*?\};", f"const START = {j(cfg['start'])};")
         one(r"const PLACES = \[.*?\n\];", f"const PLACES = {j(cfg['places'])};"); one(r"const EXCLUDE = \[.*?\]\];", f"const EXCLUDE = {j(cfg.get('exclude', []))};"); one(r"const OFFPISTE_FROM = \d+;", f"const OFFPISTE_FROM = {int(cfg['offpiste_from'])};")
-    one(r"window\.__plan = planRoute;", "window.__plan = planRoute; window.__chk = { elevAt, dist, PLACES, NAV_LIFTS, NAV_LEVELS, buildGraph, startsNear, dijkstraAll, isLink, inVillage, stepSpeech, get stats() { return stats; }, get ST() { return ST; }, setLevel(l) { navLevel = l; } };")
+    one(r"window\.__plan = planRoute;", "window.__plan = planRoute; window.__chk = { elevAt, dist, PLACES, NAV_LIFTS, NAV_LEVELS, buildGraph, startsNear, dijkstraAll, isLink, inVillage, stepSpeech, speechParts: typeof speechParts === 'function' ? speechParts : null, get follow() { return follow; }, get stats() { return stats; }, get ST() { return ST; }, setLevel(l) { navLevel = l; } };")
     open(d + '/app.js', 'w', encoding='utf-8').write(s); json.dump(cfg['_osm'], open(d + '/osm.json', 'w'))
     os.makedirs(d + '/status', exist_ok=True); p = d + '/status/status.json'
     if os.path.exists(p): os.remove(p)
@@ -101,6 +101,23 @@ async def app_checks(cfg, L, site):
               const open=async()=>{$('sheetClose').click();await W(400);$('brand').click();await U(()=>$('stTour'));$('stTour').click()};
               await open();await U(()=>$('tour'));if(!$('tour'))out.push('the tour did not open');sos(1);await still();look('SOS during the tour');
               if($('tour'))$('tourSkip').click();await open();sos(2);await W(1200);await still();look('SOS as the tour starts');return out}"""); await p.context.close(); lst('sos.over-tour', 'A friend’s SOS closes the tour and is never covered', o, 0, None, cfg)
+        # choosing a place while "my location" is on, far away: the map stays there, seen from above, I'm not faded; lines lie under icons; names are spoken by the other voice
+        async def places():
+            p = await page(700, dict(longitude=34.9, latitude=32.0, accuracy=9), 'he'); q = await p.evaluate("""async()=>{const W=t=>new Promise(r=>setTimeout(r,t)),$=i=>document.getElementById(i),m=__fv4.map;for(let i=0;i<60&&!document.querySelector('.fm.me');i++){if(i%8===0&&!__chk.follow)$('btnMe').click();await W(500)}
+              if(!__chk.follow)$('btnMe').click();await W(4000);const on=__chk.follow;$('btnSearch').click();await W(400);document.querySelector('#stabs [data-tab=areas]').click();await W(300);document.querySelector('#sres [data-fly]').click();await W(4000);return on}""")
+            for i in range(3): await p.context.set_geolocation(dict(longitude=34.9 + (i + 1) * .0003, latitude=32.0, accuracy=9)); await p.wait_for_timeout(1500)
+            o = await p.evaluate("""async on=>{const m=__fv4.map,q=__chk.PLACES[0],c=m.getCenter(),e=document.querySelector('.fm.me'),out=[];if(!on)out.push('my location could not be switched on');
+              const d=__chk.dist([c.lng,c.lat],[q[2],q[3]]);if(d>2000)out.push('the map left the chosen place: '+Math.round(d/1000)+' km away');if(m.getPitch()>5)out.push('the place is not seen from above: '+Math.round(m.getPitch())+' degrees');
+              if(!e||+getComputedStyle(e).opacity<.9)out.push('my own marker is faded or missing');if(m.getMinZoom()<7)out.push('the map can be zoomed out to an empty world');
+              if(m.getCanvas().clientHeight<m.getContainer().clientHeight-1)out.push('an empty strip below the map');return out}""", q); lst('view.places', 'A chosen place stays on the screen, seen from above', o, 0, None, cfg)
+            o = await p.evaluate("""async()=>{const W=t=>new Promise(r=>setTimeout(r,t)),out=[],P=__chk.PLACES;__plan({ll:[P[1][2],P[1][3]]},P[1][0],[P[0][2],P[0][3]]);for(let i=0;i<60&&!__fv4.map.getLayer('route');i++)await W(500);__fv4.map.getLayer('route')||out.push('no route was drawn');
+              const L=__fv4.map.getStyle().layers.map(l=>l.id),lines=['mytrack-case','mytrack','hl-case','hl-line','hl-pt','route-glow','route'];for(const i of ['station','resto','clinic','aid'])for(const l of lines)if(L.includes(i)&&L.indexOf(l)>L.indexOf(i))out.push(l+' covers '+i);return out}"""); lst('screen.icons-on-top', 'Routes and tracks never cover icons', o, 0, None, cfg)
+            o = await p.evaluate("""()=>{const out=[],f=__chk.speechParts,r=__nav.route;if(!f||!r)return ['nothing to listen to'];const T=[...r.steps.map(s=>'עכשיו, '+__chk.stepSpeech(s)+'.'),'צריך לצאת חזרה ל־Siviez בעוד 20 דקות.','דפיברילטור · After Bar במרחק 1.2 ק״מ.'];
+              for(const t of T)for(const [l,x] of f(t)){if(l==='he-IL'&&/[A-Za-zÀ-ɏ]/.test(x)||l!=='he-IL'&&/[א-ת]/.test(x))out.push('two languages in one voice: “'+x+'”');if(/[·״׳]|(^|\\s)[לבכמ]־?$/.test(x))out.push('cannot be read aloud: “'+x+'”')}return out}"""); await p.context.close(); lst('voice.languages', 'Hebrew is spoken by a Hebrew voice, names by an English one', o, 0, None, cfg)
+        # the logo is on the screen before any of the big files has arrived
+        async def opening():
+            c = await b.new_context(viewport={'width': 390, 'height': 700}); await c.route('**/*.js*', lambda r: r.abort()); await c.route('**/*.css*', lambda r: r.abort()); p = await c.new_page(); await p.goto(url, wait_until='commit'); await p.wait_for_selector('#splash b', timeout=15000)
+            o = await p.evaluate("()=>{const out=[],s=document.getElementById('splash');for(const e of s.querySelectorAll('.sp-x path,b,small')){const a=e.getAnimations().length||e.parentElement.closest('.sp-x')&&e.closest('.sp-x').getAnimations().length;if(a||!e.getClientRects().length)out.push('not there from the first picture: '+(e.textContent||'the mountain'))}return out}"); await c.close(); lst('screen.opening', 'The logo is there at once when the app opens', o, 0, None, cfg)
         p = await page(300); o = await p.evaluate('(' + open(HERE + '/page.js', encoding='utf-8').read().split('\n', 1)[1].strip() + ')(1)'); await p.context.close(); B = o['bad']; n = o['counts']
         S = o['status']
         if S:
@@ -132,6 +149,7 @@ async def app_checks(cfg, L, site):
         else: rec('view.landing', 'Flying to a place ends without a jump', None, 'same reason'); rec('view.camera', 'Zoomed in, the view never dives into the mountain', None, 'same reason')
         if cfg.get('_only_routes') and os.environ.get('RC_TEST_HEBREW'): await hebrew(o['at'])
         if cfg.get('_only_routes') and os.environ.get('RC_TEST_SOS'): await sos_tour()
+        if cfg.get('_only_routes') and os.environ.get('RC_TEST_PLACES'): await places(); await opening()
         if cfg.get('_only_routes'): await b.close(); srv.shutdown(); return
         p = await page()
         T = await p.evaluate("""(()=>{const o=[];for(const [id,f] of __DB.byId){const n=f.tags['piste:name']||f.tags.name;if(!n)continue;if(f.kind==='resto'&&f.ski)o.push(['resto',n,f.coords[0]]);
@@ -154,7 +172,7 @@ async def app_checks(cfg, L, site):
           for(let i=0;i<30&&document.getElementById('tour');i++){const c=document.getElementById('tourCard').getBoundingClientRect(),h=document.getElementById('tourHole'),b=h.getBoundingClientRect(),n=document.getElementById('tourT').textContent;await W(350);const q=h.getBoundingClientRect();
             if(c.left<0||c.top<0||c.right>innerWidth||c.bottom>innerHeight)out.push(n+': the text leaves the screen');if(!h.className&&(q.width<30||q.top<c.bottom&&q.bottom>c.top&&q.left<c.right&&q.right>c.left))out.push(n+': the text covers the button');document.getElementById('tourNext').click();await W(50)}
           if(document.getElementById('tour'))out.push('the tour does not end');return out}'''); await p.context.close(); lst('screen.tour', 'The tour points at real buttons and fits a small phone', left, 0, None, cfg)
-        await hebrew(T[0][2]); await sos_tour()
+        await hebrew(T[0][2]); await sos_tour(); await places(); await opening()
         p = await page(667); o = await p.evaluate("""async()=>{const $=i=>document.getElementById(i),I=['backBar','meetBar','speedo'];$('backTxt').textContent='A long text that needs several lines in the bar. '.repeat(3);$('meetTxt').textContent='Meet at a place with a rather long name · 14:30';for(const i of I)$(i).hidden=false;document.body.classList.add('two-bars');
           await new Promise(r=>setTimeout(r,500));const b=I.map(i=>$(i).getBoundingClientRect()),out=[];for(let i=0;i<2;i++)if(b[i+1].top<b[i].bottom)out.push(I[i]+' covers '+I[i+1]);return out}"""); await p.context.close(); lst('screen.bars', 'The bars at the top never cover each other or the speed', o, 0, None, cfg)
         # tidy map: stairs and loose nameless bits aren't drawn as runs, joining bits have no direction arrows of their own; names aren't placed anew in every frame

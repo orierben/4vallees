@@ -65,7 +65,7 @@ async function appFile(req, ev) {
   if (!hit || v) return net.catch(err => { if (hit) return hit; throw err; });
   // a saved copy exists: give the network a few seconds, then stop waiting (it still updates the copy when it arrives)
   ev.waitUntil(net.catch(() => {}));
-  const slow = new Promise(r => setTimeout(() => r(null), page ? 900 : SLOW_MS));
+  const slow = new Promise(r => setTimeout(() => r(null), page ? 350 : SLOW_MS));
   try { const res = await Promise.race([net, slow]); return res && (res.ok || res.status === 304) ? res : hit; } catch { return hit; }
 }
 async function tileJson(req, ev) {
