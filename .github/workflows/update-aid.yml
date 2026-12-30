@@ -30,6 +30,10 @@ jobs:
               if t.get('access') in ('private', 'no'): continue
               d = ', '.join(t[k] for k in ('defibrillator:location', 'description', 'opening_hours') if t.get(k))
               P.append(dict(id=e['type'][0] + str(e['id']), k='aed' if t.get('emergency') == 'defibrillator' else 'aid', n='' if t.get('emergency') == 'defibrillator' else t.get('name', ''), d=d, x=round(c['lon'], 6), y=round(c['lat'], 6)))
+          # only what a skier can use: at most 350 m from a ski run or lift
+          ski = lambda t: t.get('piste:type') == 'downhill' or 'aerialway' in t and t['aerialway'] != 'station' or t.get('railway') == 'funicular'
+          G = [(q['lon'], q['lat']) for e in json.load(open('osm.json'))['elements'] if ski(e.get('tags', {})) for q in (e.get('geometry') or []) if isinstance(q, dict)]
+          P = [p for p in P if min(((x - p['x']) * 77200)**2 + ((y - p['y']) * 111320)**2 for x, y in G) < 350**2]
           json.dump(dict(fetched=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), places=P), open('aid.json', 'w'), ensure_ascii=False, separators=(',', ':')); print(len(P), 'places')
           PY
           python3 /tmp/aid.py

@@ -1,4 +1,6 @@
 """python3 fetch_data.py resorts/<name>.json – downloads the runs, lifts and restaurants of a resort (needs internet)."""
+import os, sys, subprocess
+if os.name == 'nt' and not sys.flags.utf8_mode: sys.exit(subprocess.call([sys.executable, '-X', 'utf8'] + sys.argv))   # Windows: read and write UTF-8
 import json, os, sys, time, datetime, urllib.parse, urllib.request
 p = sys.argv[1]; c = json.load(open(p)); b = ','.join(str(c['bbox'][k]) for k in 'swne')
 A = '"amenity"~"^(restaurant|cafe|bar|pub|fast_food)$"'

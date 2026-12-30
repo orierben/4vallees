@@ -1,6 +1,8 @@
 """python3 selftest.py [app folder] – breaks things on purpose and makes sure the check notices. Run it after every change to the checks."""
+import os, sys, subprocess
+if os.name == 'nt' and not sys.flags.utf8_mode: sys.exit(subprocess.call([sys.executable, '-X', 'utf8'] + sys.argv))   # Windows: read and write UTF-8
 import json, os, re, shutil, subprocess, sys, tempfile
-H = os.path.dirname(os.path.abspath(__file__)); R = H + ('/..' if os.path.exists(H + '/../app.js') else '/../4vallees'); APP = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else R); W = tempfile.mkdtemp(); C = json.load(open(H + '/resorts/4vallees.json'))
+H = os.path.dirname(os.path.abspath(__file__)); R = H + ('/..' if os.path.exists(H + '/../app.js') else '/../app'); APP = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else R); W = tempfile.mkdtemp(); C = json.load(open(H + '/resorts/4vallees.json'))
 osm = lambda: json.load(open(R + '/osm.json')); C['status'] = R + '/status/status.json'; bad = 0
 def run(name, expect, data=None, app=None, cfg=None, env=None):
     global bad; d = f'{W}/{re.sub("[^a-z]", "", name)}'; os.makedirs(d + '/r'); c = dict(C, **(cfg or {})); o = osm(); o = data(o) or o if data else o; json.dump(o, open(d + '/osm.json', 'w')); c['data'] = d + '/osm.json'; json.dump(c, open(d + '/r/x.json', 'w')); a = APP

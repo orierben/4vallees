@@ -929,7 +929,11 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "Someone isn’t breathing? Call":"מישהו לא נושם? התקשרו",
 "first, start pressing on the chest, and send someone to fetch the defibrillator.":"קודם, התחילו בעיסויי לב ושלחו מישהו להביא את הדפיברילטור.",
 "Ski patrol and first aid. It may be unstaffed – for a serious accident call":"פטרול המסלולים ועזרה ראשונה. ייתכן שאין שם אף אחד – בתאונה קשה התקשרו",
-"and stay with the injured person.":"והישארו עם הפצוע."};
+"and stay with the injured person.":"והישארו עם הפצוע.",
+"Defibrillator · §":"דפיברילטור · $1",
+"First-aid post · §":"תחנת עזרה ראשונה · $1",
+"Nearest defibrillators":"הדפיברילטורים הקרובים",
+"Defibrillators in the ski area":"דפיברילטורים באזור הסקי"};
 const heRules = [], heSeen = new Map(), heSkip = '[data-raw],#map .maplibregl-ctrl-attrib,script,style';
 if (HEB) for (const k in HE) if (/[§#]/.test(k)) {
   let n = 0; const kinds = [];
@@ -3477,7 +3481,11 @@ const EMERGENCY = [
 const PATROL = [['+41277752506', 'Verbier · La Tzoumaz · Bruson'], ['+41272825713', 'Thyon · Les Collons · Les Masses']];
 // First-aid posts and defibrillators in the ski area: aid.json, made from OpenStreetMap by GitHub. Only places that are really mapped – nothing is guessed.
 let AID = [];
-const aidName = a => a.n || (a.k === 'aed' ? 'Defibrillator (AED)' : 'First-aid post'), aidLL = a => [a.x, a.y];
+// where it is: the known place next to it, otherwise the nearest station or restaurant
+const aidAt = a => { if (a.at !== undefined) return a.at; let n = '', d = 700; const see = (nm, ll, max) => { const q = dist(ll, [a.x, a.y]); if (nm && q < Math.min(d, max)) { d = q; n = nm; } };
+  for (const p of PLACES) see(p[0].split(' · ').pop(), [p[2], p[3]], 700); if (!n) for (const f of DB.byId.values()) if (f.kind === 'station' || f.kind === 'resto') see(f.tags.name, f.coords[0], 200);
+  if (DB.byId.size) a.at = n; return n; };
+const aidName = a => a.n || (a.k === 'aed' ? 'Defibrillator' : 'First-aid post') + (aidAt(a) ? ' · ' + aidAt(a) : ''), aidLL = a => [a.x, a.y];
 function showAid(i) {
   const a = AID[i]; if (!a) return;
   openSheet(aidName(a), `<div class="explain warn">${a.k === 'aed' ? 'Someone isn’t breathing? Call <b>144</b> first, start pressing on the chest, and send someone to fetch the defibrillator.' : 'Ski patrol and first aid. It may be unstaffed – for a serious accident call <b>144</b> and stay with the injured person.'}</div>
@@ -3487,7 +3495,7 @@ function showAid(i) {
 function aidHtml() {
   if (!AID.length) return '';
   const L = AID.map((a, i) => [i, a, myPos ? dist([myPos.lon, myPos.lat], aidLL(a)) : 0]).sort((p, q) => p[2] - q[2]);
-  return `<h3>First aid on the mountain</h3>${[...L.filter(x => x[1].k !== 'aed').slice(0, 5), ...L.filter(x => x[1].k === 'aed').slice(0, 3)].map(([i, a, d]) => `<div class="row"><span class="grow"><b>${a.k === 'aed' ? '⚡️' : '⛑️'} ${esc(aidName(a))}</b>${myPos && d < 50e3 ? `<div class="sub">${fmtM(d)}</div>` : ''}</span><button class="btn alt sm" data-aid="${i}">Map</button></div>`).join('')}`;
+  return `<h3>${L.some(x => x[1].k !== 'aed') ? 'First aid on the mountain' : myPos ? 'Nearest defibrillators' : 'Defibrillators in the ski area'}</h3>${[...L.filter(x => x[1].k !== 'aed').slice(0, 5), ...L.filter(x => x[1].k === 'aed').slice(0, myPos ? 4 : 20)].map(([i, a, d]) => `<div class="row"><span class="grow"><b>${a.k === 'aed' ? '⚡️' : '⛑️'} ${esc(aidName(a))}</b>${myPos && d < 50e3 ? `<div class="sub">${fmtM(d)}</div>` : ''}</span><button class="btn alt sm" data-aid="${i}">Map</button></div>`).join('')}`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-aid]'); if (!b) return; const i = +b.dataset.aid, ll = aidLL(AID[i]); showAid(i); setTimeout(() => fitView(new maplibregl.LngLatBounds(ll, ll), 15.5), 320); setBack(showEmergency); });
 (async () => {
