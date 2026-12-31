@@ -6,7 +6,7 @@ const APP_CACHE = 'fv4-app-2';
 const TILE_CACHE = 'fv4-tiles-1';
 const TILE_HOSTS = ['fonts.gstatic.com', 'fonts.googleapis.com', 's3.amazonaws.com', 'tiles.mapterhorn.com', 'wmts.geo.admin.ch', 'tiles.openfreemap.org', 'tile.opentopomap.org', 'server.arcgisonline.com', 'tiles.opensnowmap.org'];
 const MAX_TILES = 14000, SLOW_MS = 3000;
-const CORE = ['maplibre-gl.js', 'maplibre-gl.css', 'mqtt.min.js', 'maplibre-contour.min.js', 'manifest.webmanifest', 'icon-192.png', 'opening.jpg', 'opening.mp4', 'osm.json', 'status/status.json'];
+const CORE = ['maplibre-gl.js', 'maplibre-gl.css', 'mqtt.min.js', 'maplibre-contour.min.js', 'manifest.webmanifest', 'icon-192.png', 'opening.mp4', 'osm.json', 'status/status.json'];
 
 const scope = () => self.registration.scope;                       // …/4vallees/
 const homeKey = () => scope();
