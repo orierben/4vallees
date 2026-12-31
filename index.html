@@ -486,7 +486,7 @@ if(document.readyState==='complete')film();else addEventListener('load',function
 // the page ends here, the logo is drawn, and only then the big files start.
 { let on = 0; const add = (tag, o) => { const e = Object.assign(document.createElement(tag), o); document.body.append(e); return e; };
   const go = () => { if (on++) return;
-    const F = ['maplibre-gl.js', 'mqtt.min.js', 'maplibre-contour.min.js', 'app.js?v=84'], js = () => { while (F.length) add('script', { src: F.shift(), async: false }); };
+    const F = ['maplibre-gl.js', 'mqtt.min.js', 'maplibre-contour.min.js', 'app.js?v=85'], js = () => { while (F.length) add('script', { src: F.shift(), async: false }); };
     for (const f of F) add('link', { rel: 'preload', as: 'script', href: f });
     const css = add('link', { rel: 'stylesheet', href: 'maplibre-gl.css', onload: js, onerror: js }); setTimeout(js, 2500);
     add('link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap' }); };
