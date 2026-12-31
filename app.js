@@ -1132,17 +1132,23 @@ function bindTrip() { if ($('bShareTrip')) $('bShareTrip').onclick = () => share
 
 // ---------- "blue runs only" view ----------
 let blueOnly = store.get('blueOnly', false);
+// On the way only the route stands out: every other run and lift goes pale (Ori's design, 30.12.2026)
+let paleNow = false; const pale = () => navOn && !!route;
+const HARD = ['all', ['==', ['get', 'kind'], 'piste'], ['!', ['in', ['get', 'diff'], ['literal', ['novice', 'easy', '']]]]], SHUT = ['==', ['get', 'closed'], 1];
+const lowOpacity = () => ['step', ['zoom'], ['case', SHUT, 0, ...(blueOnly ? [HARD, 0] : []), pale() ? 0.12 : 1], 14.2, 0];   // 'u-lines': closed and faded runs only in the exact picture. Close in it is see-through but loaded, ready for zooming out
 function applyBlueOnly() {
   whenStyle(() => {
     if (!map.getLayer('piste')) return;
-    const hard = ['!', ['in', ['get', 'diff'], ['literal', ['novice', 'easy', '']]]];
-    const closed = ['==', ['get', 'closed'], 1];
-    map.setPaintProperty('piste', 'line-opacity', blueOnly ? ['case', closed, 0.2, hard, 0.15, 1] : ['case', closed, 0.28, 1]);
-    map.setPaintProperty('piste-glow', 'line-opacity', blueOnly ? ['case', closed, 0, hard, 0, 0.3] : ['case', closed, 0, 0.3]);
-    map.setPaintProperty('piste-casing', 'line-opacity', blueOnly ? ['case', hard, 0.25, 0.9] : 0.9);
-    map.setPaintProperty('piste-dir', 'icon-opacity', blueOnly ? ['case', closed, 0.2, hard, 0.1, 0.95] : ['case', closed, 0.25, 0.95]);
+    const q = pale(), k = q ? 0.3 : 1, set = (id, prop, v) => map.getLayer(id) && map.setPaintProperty(id, prop, v), by = (shut, hard, all) => ['case', SHUT, shut * k, ...(blueOnly ? [HARD, hard * k] : []), all * k];
+    set('piste', 'line-opacity', by(blueOnly ? 0.2 : 0.28, 0.15, 1)); set('u-lines', 'line-opacity', lowOpacity());
+    set('piste-glow', 'line-opacity', q ? 0 : by(0, 0, 0.3));
+    set('piste-casing', 'line-opacity', q ? 0 : blueOnly ? ['case', HARD, 0.25, 0.9] : 0.9);
+    set('piste-dir', 'icon-opacity', q ? 0 : by(blueOnly ? 0.2 : 0.25, 0.1, 0.95));
+    set('lift', 'line-opacity', ['case', SHUT, 0.28 * k, k]); set('lift-casing', 'line-opacity', q ? 0 : 0.9); set('lift-drag', 'line-opacity', k);
+    for (const id of ['piste-label', 'piste-ref', 'lift-label']) set(id, 'text-opacity', q ? 0.45 : 1);
   });
 }
+function paleCheck() { if (paleNow !== pale()) { paleNow = pale(); applyBlueOnly(); } }
 
 // ---------- links between areas (from the official status list) ----------
 const isLink = x => /connection/i.test(x.diff || '');
@@ -1185,7 +1191,7 @@ if (location.hostname === 'localhost') window.__hours = hoursToday;
 // ---------- elevation model (decoded directly from the terrain tiles, independent of what is on screen) ----------
 const DEM_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 const DEM_Z = 13;                 // ≈13 m per pixel at this latitude
-const demTiles = new Map();
+const demTiles = new Map(), demHave = new Map();   // demHave: the ones that have arrived, to be read at once
 function demTile(x, y) {
   const key = x + '/' + y;
   if (!demTiles.has(key)) { const job = (async () => {
@@ -1200,7 +1206,7 @@ function demTile(x, y) {
       return out;
     } catch { return null; }
   })();
-    demTiles.set(key, job); job.then(v => { if (!v) demTiles.delete(key); });   // no signal just now: try again next time
+    demTiles.set(key, job); job.then(v => { if (v) demHave.set(key, v); else demTiles.delete(key); });   // no signal just now: try again next time
   }
   return demTiles.get(key);
 }
@@ -1303,7 +1309,7 @@ const style = {
     snowmap: { type: 'raster', tiles: ['https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 18, attribution: '© OpenSnowMap.org' },
     dem: { type: 'raster-dem', tiles: ['fine://{z}/{x}/{y}'], tileSize: 512, maxzoom: TOUCH ? 12 : 13, encoding: 'terrarium', attribution: 'Terrain © Mapterhorn, swisstopo · Mapzen' },
     // the whole area, coarse: these few tiles stay loaded at every zoom and lie under everything, so that zooming out fast never uncovers a white map
-    demLow: { type: 'raster-dem', tiles: ['fine://{z}/{x}/{y}'], tileSize: 512, maxzoom: 9, encoding: 'terrarium' },
+    demLow: { type: 'raster-dem', tiles: ['fine://{z}/{x}/{y}'], tileSize: 512, maxzoom: 10, encoding: 'terrarium' },
     demFar: { type: 'raster-dem', tiles: ['fine://{z}/{x}/{y}'], tileSize: 512, maxzoom: 7, encoding: 'terrarium' },   // about 200 km around
     omtLow: { type: 'vector', url: 'https://tiles.openfreemap.org/planet', maxzoom: 9 },
     satLow: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 10 },
@@ -1538,6 +1544,22 @@ function camLack(t, pitch) {   // metres missing between the line of sight and t
   }
   return lack;
 }
+// Seen from straight above: the zoom counts from the height of the pivot, and while fingers are on the map the pivot stays where it was. Moving
+// from the valley to a summit would put the camera inside the mountain. So it never comes closer to the real ground than the closest zoom allows.
+const heightHave = ll => { const n = 2 ** DEM_Z, x = (ll[0] + 180) / 360 * n, y = (1 - Math.log(Math.tan(rad(ll[1])) + 1 / Math.cos(rad(ll[1]))) / Math.PI) / 2 * n, t = demHave.get(Math.floor(x) + '/' + Math.floor(y));
+  return t ? t[Math.floor(y % 1 * 256) * 256 + Math.floor(x % 1 * 256)] * EXAG : null; };
+let heightAsked = '';
+function flatLack(t) {
+  const lat = t.center.lat, near = t.cameraToCenterDistance * 40075016.7 * Math.cos(rad(lat)) / (512 * 2 ** map.getMaxZoom()), cam = t.elevation + near * 2 ** (map.getMaxZoom() - t.zoom), c = [t.center.lng, lat];
+  if (cam > 5200) return 0;   // above every mountain here
+  const key = c.map(v => v.toFixed(2)).join(); if (key !== heightAsked) { heightAsked = key; elevAt(c).then(e => { if (e == null || map.isMoving() || map.getPitch() >= 5) return; const up = flatLack(map.transform); if (up > 1) { map.transform.setElevation(map.transform.elevation + up); map.triggerRepaint(); } }); }
+  const dy = near * 0.5 / 111319.49, dx = near * 0.22 / (111319.49 * Math.cos(rad(lat))); let lack = 0;
+  for (const [i, j, k] of [[0, 0, 1], [1, 0, 0.5], [-1, 0, 0.5], [0, 1, 0.5], [0, -1, 0.5]]) {
+    const q = [c[0] + i * dx, c[1] + j * dy], g = heightHave(q) ?? map.terrain.getElevationForLngLatZoom(new maplibregl.LngLat(q[0], q[1]), t.zoom);
+    lack = Math.max(lack, g + near * k - cam);
+  }
+  return lack;
+}
 // Flying somewhere: the height of the view travels along with it. (The library keeps the height of the starting point until it lands, and then jumps.)
 let flight = null;
 for (const name of ['flyTo', 'easeTo']) {
@@ -1555,7 +1577,7 @@ map._elevateCameraIfInsideTerrain = () => ({});   // the library's own guard sto
 map.transformCameraUpdate = t => {
   if (!map.terrain) return {};
   const out = {}; if (flight && flight.to != null && !byHand && !fingers) { out.elevation = flight.from + (flight.to - flight.from) * flight.ease(Math.min(1, (performance.now() - flight.t0) / flight.dur)); t.setElevation(out.elevation); }
-  if (t.pitch < 5) return out;
+  if (t.pitch < 5) { const up = flatLack(t); return up > 1 ? { elevation: t.elevation + up } : out; }
   const lack = camLack(t, t.pitch); if (!(lack > 0)) return out;
   if (byHand || fingers) return { elevation: t.elevation + lack };
   let lo = 0, hi = t.pitch; if (camLack(t, 0) > 0) return { elevation: t.elevation + lack };
@@ -1790,6 +1812,10 @@ async function loadData(force) {
   layerPrefs.snow = true; applyLayerPrefs();
 }
 
+// The runs and lifts twice: 'osm' is cut into small pieces that are made anew at every zoom, so zooming out left bare snow around the old
+// picture for a moment. 'osmLow' is one coarse piece for the whole area. It is always there and lies under the exact lines.
+const lowRuns = () => ({ type: 'FeatureCollection', features: DB.features.filter(f => f.geometry.type === 'LineString' && !f.properties.area && (f.properties.kind === 'lift' || f.properties.down === 1)) });
+function drawRuns() { const a = map.getSource('osm'), b = map.getSource('osmLow'); if (a) a.setData({ type: 'FeatureCollection', features: DB.features }); if (b) b.setData(lowRuns()); }
 function applyData(els) {
   DB.byId.clear();
   DB.features = toFeatures(els);
@@ -1797,10 +1823,13 @@ function applyData(els) {
   if (typeof applyStatus === 'function' && ST) applyStatus();
   const fc = { type: 'FeatureCollection', features: DB.features };
   whenStyle(() => {
-    if (map.getSource('osm')) { map.getSource('osm').setData(fc); return; }
-    map.addSource('osm', { type: 'geojson', data: fc });
+    if (map.getSource('osm')) { drawRuns(); return; }
+    map.addSource('osm', { type: 'geojson', data: fc }); map.addSource('osmLow', { type: 'geojson', data: lowRuns(), maxzoom: 9, tolerance: 0.05 });
     const F = FONTB, L = o => map.addLayer(o);
     const isRun = ['all', ['==', ['get', 'down'], 1], ['==', ['get', 'area'], 0]];
+    const thin = ['case', ['==', ['get', 'link'], 1], 0.55, 1], lift = ['==', ['get', 'kind'], 'lift'];
+    L({ id: 'u-lines', type: 'line', source: 'osmLow', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-opacity': lowOpacity(),
+      'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['case', lift, ['*', ['get', 'w'], 0.35], ['*', thin, 2.2]], 12, ['case', lift, ['*', ['get', 'w'], 0.6], ['*', thin, 3]], 14, ['case', lift, ['*', ['get', 'w'], 0.9], ['*', thin, 4.6]]] } });
     // invisible: keeps the space of runs and lifts free, so peak and village names never cover them
     L({ id: 'piste-block', type: 'symbol', source: 'osm', filter: ['any', isRun, ['==', ['get', 'kind'], 'lift']], minzoom: 10.5, layout: { 'symbol-placement': 'line', 'symbol-spacing': 18, 'icon-image': 'block', 'icon-allow-overlap': true, 'icon-ignore-placement': false, 'icon-padding': 0 }, paint: { 'icon-opacity': 0 } });
     L({ id: 'piste-area', type: 'fill', source: 'osm', filter: ['all', ['==', ['get', 'kind'], 'piste'], ['==', ['get', 'area'], 1]], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.12 } });
@@ -1845,20 +1874,21 @@ function applyData(els) {
 
 // ---------- tapping the map ----------
 const CLICK_LAYERS = ['resto', 'station', 'lift', 'lift-casing', 'piste', 'piste-casing', 'piste-other', 'piste-area'];
+function tapped(fid) { showFeature(fid); const f = DB.byId.get(fid); if (!f) return; if (f.coords.length > 1) { if (!(navOn && follow)) zoomToFeature(fid); } else centerOn(f.coords[0]); }
 map.on('click', e => {
   const p = e.point, pad = 16;
-  if (map.getLayer('aid')) { const c = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ['aid'] }); if (c.length) { showAid(c[0].properties.i); return; } }
-  if (map.getLayer('clinic')) { const c = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ['clinic'] }); if (c.length) { showClinic(c[0].properties.i); return; } }
-  if (map.getLayer('wc') && map.getLayoutProperty('wc', 'visibility') !== 'none') { const c = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ['wc'] }); if (c.length) { showToilet(c[0].properties.i); return; } }
+  if (map.getLayer('aid')) { const c = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ['aid'] }); if (c.length) { showAid(c[0].properties.i); centerOn(aidLL(AID[c[0].properties.i])); return; } }
+  if (map.getLayer('clinic')) { const c = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ['clinic'] }); if (c.length) { showClinic(c[0].properties.i); centerOn([CLINICS[c[0].properties.i][4], CLINICS[c[0].properties.i][5]]); return; } }
+  if (map.getLayer('wc') && map.getLayoutProperty('wc', 'visibility') !== 'none') { const c = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ['wc'] }); if (c.length) { showToilet(c[0].properties.i); centerOn([TOILETS[c[0].properties.i][1], TOILETS[c[0].properties.i][2]]); return; } }
   if (map.getLayer('resort')) { const c = map.queryRenderedFeatures([[p.x - 4, p.y - 4], [p.x + 4, p.y + 4]], { layers: ['resort'] }); if (c.length) { const q = PLACES[c[0].properties.i]; flyTo([q[2], q[3]], 13.8); return; } }
   // a restaurant icon under the finger always wins over the lines beneath it
   if (map.getLayer('resto') && map.getLayoutProperty('resto', 'visibility') !== 'none') {
     const r = map.queryRenderedFeatures([[p.x - 6, p.y - 6], [p.x + 6, p.y + 6]], { layers: ['resto'] });
-    if (r.length) { showFeature(r[0].properties.fid); return; }
+    if (r.length) { tapped(r[0].properties.fid); return; }
     if (!map.loaded() && map.getZoom() >= 13.2) {   // icons still being drawn: check where they will be
       let hit = null, hd = 14;
       for (const [fid, f] of DB.byId) if (f.kind === 'resto' && (f.ski || layerPrefs.allResto) && Math.abs(f.coords[0][0] - e.lngLat.lng) < 0.01 && Math.abs(f.coords[0][1] - e.lngLat.lat) < 0.01) { const q = map.project(f.coords[0]), d = Math.hypot(q.x - p.x, q.y - p.y); if (d < hd) { hd = d; hit = fid; } }
-      if (hit) { showFeature(hit); return; }
+      if (hit) { tapped(hit); return; }
     }
   }
   const layers = CLICK_LAYERS.filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none');
@@ -1890,7 +1920,7 @@ map.on('click', e => {
     const sc = d + (bonus[f.kind] ?? 0) + (f.host ? 8 : 0);
     if (sc < bestS) { bestS = sc; best = fid; }
   }
-  best = best || fs[0].properties.fid; showFeature((DB.byId.get(best) || {}).host || best);
+  best = best || fs[0].properties.fid; tapped((DB.byId.get(best) || {}).host || best);
 });
 for (const l of CLICK_LAYERS) {
   map.on('mouseenter', l, () => (map.getCanvas().style.cursor = 'pointer'));
@@ -2117,6 +2147,8 @@ document.addEventListener('click', e => {
   }
   const fr = e.target.closest('[data-friend]'); if (fr) { const p = friends.get(fr.dataset.friend); if (p) { flyTo([p.lon, p.lat], 15.5); closeSheet(); } }
 });
+// tapped on the map: it moves to the middle of the free part of the screen, no further away than it was. Not while the map follows me along a route.
+function centerOn(ll) { if (navOn && follow) return; setTimeout(() => fitView(new maplibregl.LngLatBounds(ll, ll), Math.max(14, Math.min(15.8, map.getZoom()))), 320); }
 function zoomToFeature(fid) {
   const f = DB.byId.get(fid); if (!f) return;
   if (f.coords.length > 1) { setTimeout(() => fitFeature(fid), 320); return; }
@@ -2239,6 +2271,8 @@ function tilesFor(z) {
   return out;
 }
 let offlineBusy = false;
+// Once the map is up, fetch the coarse mountains of the whole area (about 25 small pictures, kept on the phone): zooming out then finds them ready.
+map.once('idle', () => setTimeout(async () => { if (!navigator.onLine || (navigator.connection || {}).saveData) return; for (const z of [7, 10, 11]) for (const t of tilesFor(z)) { while (map.isMoving()) await new Promise(r => setTimeout(r, 400)); try { await (await fetch(FINE_URL.replace('{z}', t[0]).replace('{x}', t[1]).replace('{y}', t[2]))).arrayBuffer(); } catch { return; } } }, 4000));
 async function downloadOffline(btn) {
   if (offlineBusy) return;
   if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) { status('Not ready yet – close and reopen the app, then try again.', 4000); return; }
@@ -3045,7 +3079,7 @@ function drawRoute() {
   $('navBar').hidden = !route; updateNavBar();
 }
 function updateNavBar(k, toNext) {
-  document.body.classList.toggle('navigating', !!(route && navOn));
+  document.body.classList.toggle('navigating', !!(route && navOn)); paleCheck();
   $('navTop').hidden = $('navThen').hidden = !(route && navOn);
   if (!route) return;
   if (k == null) {   // not navigating yet: show the first step, or the step nearest to us
@@ -3417,7 +3451,7 @@ if (location.hostname === 'localhost') window.__beam = { fake: h => onCompass({ 
 function showDirections(fids) {
   const set = new Set(fids);
   for (const ft of DB.features) if (set.has(ft.properties.fid) && ft.geometry.type === 'LineString') { const f = DB.byId.get(ft.properties.fid); ft.geometry = { type: 'LineString', coordinates: f.rev ? f.coords.slice().reverse() : f.coords }; }
-  whenStyle(() => { const src = map.getSource('osm'); if (src) src.setData({ type: 'FeatureCollection', features: DB.features }); });
+  whenStyle(drawRuns);
 }
 
 // keep the small "Then…" pill and the side buttons right under the instruction, whatever its height
@@ -3474,7 +3508,7 @@ function applyStatus() {
   }
   const closed = fid => statusFresh() && (stByFid.get(fid) || {}).status === 'closed' ? 1 : 0;
   for (const ft of DB.features) ft.properties.closed = closed(ft.properties.fid);
-  whenStyle(() => { const src = map.getSource('osm'); if (src) src.setData({ type: 'FeatureCollection', features: DB.features }); });
+  whenStyle(drawRuns);
 }
 // the list is read once in the morning, when most lifts are still "in preparation" – so say what it really knows
 const stTime = () => ((ST && ST.changed) || '').match(/(\d{1,2}):(\d{2})\s*$/), stEarly = () => { const m = stTime(); return (!!m && +m[1] * 60 + +m[2] < 540) || (!!ST && ST.lifts.filter(l => /prepar/i.test(l.status)).length > ST.lifts.length * 0.2); };
@@ -3884,7 +3918,7 @@ function currentMeet() {   // the newest meet-up that isn't over
 function paintMeet() {
   const m = currentMeet(), bar = $('meetBar');
   if (!m) { if (meetMarker) { meetMarker.remove(); meetMarker = null; } bar.hidden = true; return; }
-  if (!meetMarker) { const el = document.createElement('div'); el.className = 'meetpin'; meetMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }); el.onclick = ev => { ev.stopPropagation(); showMeet(); }; }
+  if (!meetMarker) { const el = document.createElement('div'); el.className = 'meetpin'; meetMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }); el.onclick = ev => { ev.stopPropagation(); showMeet(); centerOn(meetMarker.getLngLat().toArray()); }; }
   meetMarker.getElement().innerHTML = `<b>👋 ${hm(new Date(m.at))}</b><span></span>`;
   meetMarker.setLngLat(m.ll).addTo(map);
   bar.hidden = navOn || meetBarOff === m.t; $('meetTxt').textContent = `Meet at ${m.name} · ${hm(new Date(m.at))}`;
@@ -4079,7 +4113,7 @@ function paintHaz() {
   for (const [k, mk] of hazPins) if (!keys.has(k)) { mk.remove(); hazPins.delete(k); }
   for (const h of all) if (!hazPins.has(h.key)) {
     const el = document.createElement('div'); el.className = 'hazpin'; el.innerHTML = `<b>${HAZ[h.k][0]}</b><span></span>`; el.setAttribute('role', 'button'); el.setAttribute('aria-label', HAZ[h.k][1]);
-    el.addEventListener('click', ev => { ev.stopPropagation(); showHazard(h.key); });
+    el.addEventListener('click', ev => { ev.stopPropagation(); showHazard(h.key); centerOn(h.ll); });
     hazPins.set(h.key, new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(h.ll).addTo(map));
   }
 }
@@ -4301,17 +4335,39 @@ function showSettings() {
   $('reData').onclick = () => { closeSheet(); loadData(true); };
   $('stCheck').onclick = checkVersion; $('stTour').onclick = startTour;
 }
+// The saved copy opens at once, so right after an upload it is one version behind: put the newest page in its place, then open it
+async function newestPage() {
+  const r = await fetch('index.html?fresh=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0;
+  const html = await r.text(), v = +(html.match(/app\.js\?v=(\d+)/) || [])[1]; if (!v) throw 0;
+  return { v, html };
+}
+async function keepNewest({ v, html }) {
+  if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return;
+  const js = await fetch('app.js?v=' + v); if (!js.ok) throw 0; await js.blob();   // first the app itself, so the two always match
+  const page = new URL('./', location.href).href.split(/[?#]/)[0];
+  for (const k of await caches.keys()) if (k.startsWith('fv4-app-')) await (await caches.open(k)).put(page, new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } }));
+}
+let used = false; for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => (used = true), { once: true, capture: true });
+async function updateAtStart() {   // once per version, and only while nobody has touched anything yet
+  try {
+    if (!navigator.onLine || !navigator.serviceWorker || !navigator.serviceWorker.controller) return;
+    const n = await newestPage(); if (n.v <= APP_VERSION) return;
+    await keepNewest(n);
+    if (used || navOn || mySos || measuring() || location.hash || performance.now() > 9000 || sessionStorage.getItem('fv4_upd') === String(n.v)) return;   // it opens next time
+    sessionStorage.setItem('fv4_upd', n.v); location.reload();
+  } catch {}
+}
 async function checkVersion() {
   const b = $('stCheck'), say = t => { if ($('stUpd')) $('stUpd').textContent = t; };
   b.disabled = true; say('Checking…');
   try {
-    const r = await fetch('index.html?fresh=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0;
-    const v = +((await r.text()).match(/app\.js\?v=(\d+)/) || [])[1]; if (!v) throw 0;
+    const n = await newestPage(), v = n.v;
     if (v <= APP_VERSION) say('You have the latest version ✓');
     else if (navOn) say(`Version ${v} is ready. End navigation first.`);
     else {
       say(`Getting version ${v}…`);
       try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch {}
+      await keepNewest(n);
       return setTimeout(() => location.reload(), 600);
     }
   } catch { say('Couldn’t check. Try again when you have signal.'); }
@@ -4395,7 +4451,7 @@ function drawFriend(f) {
   if (!f.marker) {
     const el = document.createElement('div'); el.className = 'fm';
     el.innerHTML = '<div class="b"></div><div class="n"></div>';
-    el.addEventListener('click', ev => { ev.stopPropagation(); showFriend(f.id); });
+    el.addEventListener('click', ev => { ev.stopPropagation(); showFriend(f.id); const q = friends.get(f.id); if (q) centerOn([q.lon, q.lat]); });
     f.marker = new maplibregl.Marker({ element: el, anchor: 'top' }).setLngLat([f.lon, f.lat]).addTo(map);
   }
   const el = f.marker.getElement(), b = el.querySelector('.b');
@@ -4717,6 +4773,7 @@ function welcome(step) {
     $('wJoin').onclick = setupDialog; $('wLater').onclick = closeSheet;
   }
 }
+updateAtStart();
 setInterval(refreshFriends, 30000);
 tourWatch();
 if (measuring()) setTimeout(() => { trackCut = true; startGeo(); paintMeasure(); }, 1500);   // reopened while measuring

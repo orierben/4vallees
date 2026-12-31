@@ -8,7 +8,7 @@ import os, sys, subprocess
 if os.name == 'nt' and not sys.flags.utf8_mode: sys.exit(subprocess.call([sys.executable, '-X', 'utf8'] + sys.argv))   # Windows: read and write UTF-8
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 77      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 78      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -160,6 +160,49 @@ async def app_checks(cfg, L, site):
             if painted is None: o.append('nothing is drawn until the big files arrive')
             if await p.evaluate("()=>performance.getEntriesByType('navigation')[0].loadEventEnd<=0"): o.append('the page is not finished before the big files: ' + ', '.join(asked[:3]))
             await c.close(); lst('screen.opening', 'The logo is there at once when the app opens', o, 0, None, cfg)
+        # fingers: from the valley over the mountains and close in, seen from above, the camera never enters a mountain; runs stay while zooming out; what is tapped goes to the middle
+        async def moving():
+            p = await page(700)
+            await p.evaluate("""()=>{const cv=__fv4.map.getCanvas(),R=()=>new Promise(r=>requestAnimationFrame(r)),T=P=>P.map(([x,y],i)=>new Touch({identifier:i,target:cv,clientX:x,clientY:y})),ev=(k,L,C)=>cv.dispatchEvent(new TouchEvent(k,{bubbles:true,cancelable:true,touches:L,targetTouches:L,changedTouches:C||L}));
+              window.FINGERS=async(f,n)=>{ev('touchstart',T(f(0)));for(let i=1;i<=n;i++){await R();ev('touchmove',T(f(i/n)))}await R();ev('touchend',[],T(f(1)))}}""")
+            o = await p.evaluate("""async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),out=[],E=1.35;let L=[...__DB.byId.values()].filter(f=>f.kind==='lift'&&f.coords.length>1),best=null;for(const f of L.slice(0,80)){const a=f.coords[0],b=f.coords[f.coords.length-1],x=await __chk.elevAt(a),y=await __chk.elevAt(b);if(x!=null&&y!=null&&(!best||Math.abs(x-y)>best.d))best={d:Math.abs(x-y),lo:x<y?a:b,hi:x<y?b:a}}if(!best)return ['no lift with heights'];
+              m.jumpTo({center:best.lo,zoom:14.2,pitch:0});await W(3000);for(let i=0;i<14;i++){const p=m.project(best.hi),x=p.x-195,y=p.y-350,d=Math.hypot(x,y);if(d<25)break;const k=Math.min(1,260/d);await FINGERS(t=>[[195-x*k*(t-.5),350-y*k*(t-.5)]],5)}for(let i=0;i<4;i++)await FINGERS(t=>{const r=40+160*t;return [[195-r*.5,350-r],[195+r*.5,350+r]]},8);await W(3000);
+              const t=m.transform,c=t.getCameraLngLat(),e=await __chk.elevAt([c.lng,c.lat]),h=Math.round(t.getCameraAltitude()/E-e);if(m.getZoom()<15.5)out.push('zooming in did not work: '+m.getZoom().toFixed(1));if(h<250)out.push('the camera is '+h+' m above the ground at the top of a lift');return out}"""); lst('view.no-dive', 'Zooming in flat never enters the mountain', o, 0, None, cfg)
+            o = await p.evaluate("""async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),q=__chk.PLACES[0],n=()=>new Set(m.queryRenderedFeatures({layers:['u-lines']}).map(f=>f.properties.fid)).size;if(!m.getLayer('u-lines'))return ['no coarse runs under the exact ones'];m.jumpTo({center:[q[2],q[3]],zoom:15,pitch:0});await W(5000);for(let i=1;i<=14;i++){m.jumpTo({zoom:15-i*.25});await new Promise(r=>requestAnimationFrame(r))}const a=n();await W(6000);const b=n();return !b?['no runs at all']:a<b*.9?['only '+a+' of '+b+' runs and lifts are there at once']:[]}"""); lst('view.runs-stay', 'Runs and lifts stay on the map while zooming out', o, 0, None, cfg)
+            o = await p.evaluate("""async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),out=[],H=innerHeight,X=(50+390-90)/2,Y=(110+H-Math.round(H*.42+30))/2,D=[...__DB.byId.entries()];
+              const mid=c=>{let a=[1e9,1e9],b=[-1e9,-1e9];for(const q of c){const p=m.project(q);a=[Math.min(a[0],p.x),Math.min(a[1],p.y)];b=[Math.max(b[0],p.x),Math.max(b[1],p.y)]}return [(a[0]+b[0])/2,(a[1]+b[1])/2]};
+              for(const kind of ['lift','piste','resto']){let ok=null;for(const [id,f] of D.filter(([i,f])=>f.kind===kind&&!f.area&&(kind!=='resto'||f.ski)&&(kind!=='piste'||f.tags['piste:type']==='downhill')&&(kind==='resto'||f.coords.length>2)).filter((x,i)=>i%7===0).slice(0,5)){
+                const at=f.coords[Math.floor(f.coords.length/2)];document.getElementById('sheetClose').click();m.jumpTo({center:at,zoom:15,pitch:0});m.panBy([-110,-190],{duration:0});await W(2500);const p=m.project(at),before=document.getElementById('sheetTitle').textContent;m.fire('click',{point:p,lngLat:m.unproject(p),originalEvent:{}});await W(3500);
+                if(!document.getElementById('sheet').classList.contains('open'))continue;const hl=m.getSource('hl')&&m.getSource('hl')._data,g=((hl&&(hl.geojson||hl))||{features:[]}).features.flatMap(z=>z.geometry.type==='Point'?[z.geometry.coordinates]:z.geometry.coordinates);if(!g.length)continue;const c=mid(g);ok=Math.hypot(c[0]-X,c[1]-Y)<70;if(!ok)out.push(kind+' '+(f.tags.name||id)+' lies '+Math.round(Math.hypot(c[0]-X,c[1]-Y))+' px from the middle');break}
+                if(ok===null)out.push('no '+kind+' could be tapped')}return out}"""); lst('view.tap-centre', 'What is tapped on the map moves to the middle of the screen', o, 0, None, cfg)
+            o = await p.evaluate("""async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),out=[],P=__chk.PLACES,all=()=>['piste','lift'].map(l=>{const v=m.getPaintProperty(l,'line-opacity');return Array.isArray(v)?v[v.length-1]:v}),was=JSON.stringify(all());document.getElementById('sheetClose').click();await __plan({ll:[P[1][2],P[1][3]]},P[1][0],[P[0][2],P[0][3]]);await W(1500);if(!__nav.route||!__nav.route.steps.length)return ['no route to try it on'];
+              __nav.startNav(false);await W(800);if(all().some(v=>!(v<.5)))out.push('other runs and lifts are as strong as the route');if(!m.getLayer('route')||(m.getPaintProperty('route','line-opacity')??1)<1)out.push('the route itself is pale');document.getElementById('navX').click();await W(800);if(JSON.stringify(all())!==was)out.push('runs stay pale after the navigation');return out}"""); await p.context.close(); lst('nav.stands-out', 'While navigating only the route stands out', o, 0, None, cfg)
+        # after an upload the phone shows the new version at the first opening, and the update button brings it at the first press
+        async def updating():
+            now = {'v': 901}
+            class V(Q):
+                def do_GET(s):
+                    f = s.path.split('?')[0].split('#')[0]; f = 'index.html' if f == '/' else f[1:]
+                    if f not in ('index.html', 'app.js'): return super().do_GET()
+                    t = open(os.path.join(site, f), encoding='utf-8').read(); t = re.sub(r'app\.js\?v=\d+', f"app.js?v={now['v']}", t) if f == 'index.html' else t.replace("&& location.protocol === 'https:'", '')   # saved copies are normally kept only on https
+                    d = t.encode(); s.send_response(200); s.send_header('content-type', 'text/html; charset=utf-8' if f == 'index.html' else 'text/javascript'); s.send_header('content-length', str(len(d))); s.end_headers(); s.wfile.write(d)
+            sv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), V); threading.Thread(target=sv.serve_forever, daemon=True).start(); u = f'http://localhost:{sv.server_port}/'; o = []
+            c = await b.new_context(viewport={'width': 390, 'height': 300}); await c.add_init_script("localStorage.setItem('fv4_welcomed2','true');localStorage.setItem('fv4_toured','true')")
+            ver = "+[...document.scripts].map(s=>s.src).find(s=>/app\\.js/.test(s)).split('v=')[1]"
+            async def reach(p, v):   # gives a slow computer time, stops as soon as it is there
+                for _ in range(60):
+                    try:
+                        if await p.evaluate(ver) == v: return True
+                    except Exception: pass   # the page is just opening again
+                    await p.wait_for_timeout(500)
+                return False
+            p = await c.new_page(); await p.goto(u); await p.wait_for_function('navigator.serviceWorker.controller', timeout=60000); await p.wait_for_timeout(1500); await p.close()
+            now['v'] = 902; p = await c.new_page(); await p.goto(u)
+            if not await reach(p, 902): o.append('the first opening after an upload still shows the old version')
+            await p.wait_for_timeout(1500); now['v'] = 903; await p.evaluate("()=>{document.getElementById('btnSet').click();document.getElementById('stCheck').click()}")
+            if not await reach(p, 903): o.append('the update button brings back the old version')
+            await c.close(); sv.shutdown(); lst('screen.update', 'A new version is there at the first opening', o, 0, None, cfg)
+        if os.environ.get('RC_TEST_UPDATE'): await updating() if os.environ['RC_TEST_UPDATE'] == '1' else await moving(); await b.close(); srv.shutdown(); return
         if cfg.get('_only_routes') and os.environ.get('RC_TEST_MARKS'): await marks(); await b.close(); srv.shutdown(); lst('screen.errors', 'No program errors', errs, 0, None, cfg); return   # only for selftest.py
         if part in (0, 1):   # part 1: routes, 3D view, taps, search, tour
             p = await page(300); o = await p.evaluate('(' + open(HERE + '/page.js', encoding='utf-8').read().split('\n', 1)[1].strip() + ')(1)'); await p.context.close(); B = o['bad']; n = o['counts']
@@ -224,7 +267,7 @@ async def app_checks(cfg, L, site):
                 if(c.left<0||c.top<0||c.right>innerWidth||c.bottom>innerHeight)out.push(n+': the text leaves the screen');if(!h.className&&(q.width<30||q.top<c.bottom&&q.bottom>c.top&&q.left<c.right&&q.right>c.left))out.push(n+': the text covers the button');document.getElementById('tourNext').click();await W(50)}
               if(document.getElementById('tour'))out.push('the tour does not end');return out}'''); await p.context.close(); lst('screen.tour', 'The tour points at real buttons and fits a small phone', left, 0, None, cfg)
         else: await p.context.close()
-        if part in (0, 2): await hebrew(T[0][2]); await sos_tour(); await places(); await marks(); await opening()   # part 2: Hebrew, SOS, places, signs, hazards, opening
+        if part in (0, 2): await hebrew(T[0][2]); await sos_tour(); await places(); await marks(); await opening(); await updating(); await moving()   # part 2: Hebrew, SOS, places, signs, hazards, opening, updating, moving
         if part in (0, 3):   # part 3: bars, tidy map, first aid, smoothness, measuring
             p = await page(667); o = await p.evaluate("""async()=>{const $=i=>document.getElementById(i),I=['backBar','meetBar','speedo'];$('backTxt').textContent='A long text that needs several lines in the bar. '.repeat(3);$('meetTxt').textContent='Meet at a place with a rather long name · 14:30';for(const i of I)$(i).hidden=false;document.body.classList.add('two-bars');
               await new Promise(r=>setTimeout(r,500));const b=I.map(i=>$(i).getBoundingClientRect()),out=[];for(let i=0;i<2;i++)if(b[i+1].top<b[i].bottom)out.push(I[i]+' covers '+I[i+1]);return out}"""); await p.context.close(); lst('screen.bars', 'The bars at the top never cover each other or the speed', o, 0, None, cfg)

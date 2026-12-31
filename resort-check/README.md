@@ -42,6 +42,8 @@ Needs internet for the height checks. Needs Python with `playwright` and `pillow
 - **Hazards:** a friend's mark appears, warns nearby, can be hidden and removed; false, old or broken ones are refused
 - **Bars:** a bar is only called a bar
 - **Opening:** the logo is there before the big files arrive
+- **Moving the map:** with real finger movements, zooming in flat never enters a mountain; runs and lifts stay while zooming out; what is tapped moves to the middle; while navigating only the route stands out, the other runs go pale
+- **Updating:** after an upload the new version is there at the first opening, and at the first press of the update button
 - **Tidy map:** no stairs or loose nameless bits drawn as runs; names are not placed anew in every frame
 - **Graphics memory:** the map stays small enough for a phone, and comes back by itself if the phone stops drawing it
 - **Hebrew:** all screens and spoken directions: no sentence left in English, nothing beyond the edge of the screen, minus signs on the right side
