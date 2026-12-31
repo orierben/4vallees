@@ -1047,7 +1047,8 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "Grey run":"מסלול לא מדורג",
 "In":"בעוד",
 "Hi! What would you like to know?":"היי! מה תרצו לדעת?",
-"You’re welcome! Have fun on the mountain.":"בשמחה! תיהנו על ההר."};
+"You’re welcome! Have fun on the mountain.":"בשמחה! תיהנו על ההר.",
+"Send":"שלח"};
 const heRules = [], heSeen = new Map(), heSkip = '[data-raw],#map .maplibregl-ctrl-attrib,script,style';
 if (HEB) for (const k in HE) if (/[§#]/.test(k)) {
   let n = 0; const kinds = [];
@@ -4367,9 +4368,9 @@ function askIntent(q) {   // the question → [which answer, what it needs]
 function askHide() { const e = $('ask'); if (e) e.remove(); }
 function askShow() {
   askHide(); closeSheet(); const el = document.createElement('div'); el.id = 'ask';
-  el.innerHTML = `<div id="askBox" role="dialog" aria-modal="true" aria-labelledby="askT"><div id="askHead">${SNOW.replace(/snG/g, 'snG2')}<b id="askT">Ask me</b><button id="askX">Close</button></div><div id="askLog" aria-live="polite"><div class="a"><p>Hi! How can I help?</p>${askChips(ASK_CHIPS)}</div></div><form id="askForm"><input id="askIn" class="t" type="text" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Write a question…" aria-label="Write a question…"></form></div>`;
+  el.innerHTML = `<div id="askBox" role="dialog" aria-modal="true" aria-labelledby="askT"><div id="askHead">${SNOW.replace(/snG/g, 'snG2')}<b id="askT">Ask me</b><button id="askX">Close</button></div><form id="askForm"><input id="askIn" class="t" type="text" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Write a question…" aria-label="Write a question…"><button class="btn brand">Send</button></form><div id="askLog" aria-live="polite"><div class="a"><p>Hi! How can I help?</p>${askChips(ASK_CHIPS)}</div></div></div>`;
   document.body.appendChild(el); askFit();
-  $('askForm').onsubmit = e => { e.preventDefault(); const q = $('askIn').value.trim(); if (!q) return; $('askIn').value = ''; askSay(q, askIntent(q)); };
+  $('askForm').onsubmit = e => { e.preventDefault(); const q = $('askIn').value.trim(); if (!q) return; $('askIn').value = ''; $('askIn').blur(); askSay(q, askIntent(q)); };   // the keyboard closes, so the whole answer is seen
   el.onclick = e => { if (e.target === el || e.target.closest('#askX')) return askHide();
     const c = e.target.closest('[data-ask]'); if (c) return askSay(c.textContent, [c.dataset.ask, '', null]);
     const l = e.target.closest('[data-locate]'); if (l) { const again = l.closest('.a').again; startGeo(); l.disabled = true; l.textContent = 'Finding you…'; const t0 = Date.now(), iv = setInterval(() => { if (!l.isConnected) return clearInterval(iv); if (myPos) { clearInterval(iv); askFill(l.closest('.a'), again); } else if (Date.now() - t0 > 20000) { clearInterval(iv); l.disabled = false; l.textContent = 'No position yet – try again'; } }, 500); return; }
@@ -4385,16 +4386,15 @@ function askSay(q, it) {
   const log = $('askLog'); if (!log) return; const b = document.createElement('div'); b.className = 'q'; b.dataset.raw = ''; b.textContent = q; const a = document.createElement('div'); a.className = 'a'; log.append(b, a); return askFill(a, it);
 }
 // the keyboard must not cover the line you write in
-// (an iPhone moves the whole page up when the keyboard opens, and its innerHeight shrinks along: so measure against the tallest the window has been, and place the panel inside what is really visible)
+// The line is at the top of the panel, above any keyboard, so an iPhone has no reason to move the page. The panel itself never moves: the numbers an iPhone reports while its keyboard opens can't be trusted.
+// Only its lower end comes up, so that the answers can be read to the last line.
 let askTall = 0, askWide = 0;
 function askFit() {
   const b = $('askBox'), v = window.visualViewport; if (!v) return;
   if (askWide !== innerWidth) { askWide = innerWidth; askTall = 0; } askTall = Math.max(askTall, innerHeight, v.height); if (!b) return;
-  const s = b.style, open = askTall - v.height > 120 && document.activeElement === $('askIn'); if (!open) { s.top = s.bottom = s.height = ''; return; }
-  const gap = Math.max(8, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 0) + 4), want = v.offsetTop + gap;
-  s.bottom = 'auto'; s.height = Math.max(180, v.height - gap - 10) + 'px'; s.top = want + 'px';
-  const off = b.getBoundingClientRect().top - want; if (Math.abs(off) > 1) s.top = want - off + 'px';
-  const log = $('askLog'); log.scrollTop = log.scrollHeight;
+  const open = askTall - v.height > 120 && document.activeElement === $('askIn');
+  if (open && (v.offsetTop > 0 || scrollY > 0)) scrollTo(0, 0);
+  b.style.bottom = open ? 'auto' : ''; b.style.height = open ? Math.max(190, v.height - b.offsetTop - 10) + 'px' : '';
 }
 document.addEventListener('focusin', e => { if (e.target.id === 'askIn') for (const t of [60, 200, 400, 700, 1100]) setTimeout(askFit, t); });
 document.addEventListener('focusout', e => { if (e.target.id === 'askIn') setTimeout(askFit, 60); });

@@ -8,7 +8,7 @@ import os, sys, subprocess
 if os.name == 'nt' and not sys.flags.utf8_mode: sys.exit(subprocess.call([sys.executable, '-X', 'utf8'] + sys.argv))   # Windows: read and write UTF-8
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 82      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 83      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -213,8 +213,9 @@ async def app_checks(cfg, L, site):
               const u=await say('איזה מגפיים כדאי לקנות?');if(!/לא יודע/.test(u.textContent)||!u.querySelector('[data-ask]'))out.push('does not say that he does not know');
               for(const q of ['מתי צריך לחזור?','מה פתוח היום?','איפה אני?','מה סכנת המפולות'])if((await say(q)).textContent.trim().length<8||/השתבש/.test(last().textContent))out.push('no answer to “'+q+'”');
               for(const e of document.querySelectorAll('#askLog *'))if(!e.closest('[data-raw]')&&!e.children.length&&/[a-z]{3,} [a-z]{2,} [a-z]{2,}/.test(e.textContent))out.push('not translated: “'+e.textContent.slice(0,60)+'”');
-              const V=visualViewport,H=innerHeight,ob=$('askIn');ob.focus();for(const [top,ih] of [[0,H],[180,H],[180,H-330]]){Object.defineProperty(V,'height',{value:H-330,configurable:true});Object.defineProperty(V,'offsetTop',{value:top,configurable:true});Object.defineProperty(window,'innerHeight',{value:ih,configurable:true,writable:true});V.dispatchEvent(new Event('resize'));await W(60);
-                const r=$('askBox').getBoundingClientRect(),i=ob.getBoundingClientRect();if(r.top<top-1||i.bottom>top+H-330)out.push('the keyboard hides a part of the panel (page moved by '+top+')')}
+              const sb=document.querySelector('#askForm button');if(!sb||sb.offsetWidth)out.push('the send button is missing, or there before anything is written');$('askIn').value='תודה';if(!sb.offsetWidth)out.push('no send button after writing');$('askIn').focus();sb.click();await W(400);if(document.activeElement===$('askIn')||[...document.querySelectorAll('#askLog .q')].pop()?.textContent!=='תודה')out.push('the send button does not send');
+              const V=visualViewport,H=innerHeight,ob=$('askIn'),t0=$('askBox').getBoundingClientRect().top;ob.focus();for(const [top,ih] of [[0,H],[180,H],[180,H-330]]){Object.defineProperty(V,'height',{value:H-330,configurable:true});Object.defineProperty(V,'offsetTop',{value:top,configurable:true});Object.defineProperty(window,'innerHeight',{value:ih,configurable:true,writable:true});V.dispatchEvent(new Event('resize'));await W(60);
+                const r=$('askBox').getBoundingClientRect(),i=ob.getBoundingClientRect();if(Math.abs(r.top-t0)>1||r.bottom>H-329||i.bottom>H*.4)out.push('the keyboard hides a part of the panel (page moved by '+top+')')}
               delete V.height;delete V.offsetTop;window.innerHeight=H;ob.blur();await W(150);
               if(getComputedStyle($('sheetHead')).userSelect!=='none')out.push('dragging a window marks its words');
               const h=await say('<img src=x onerror=window.HACK=1>');if(document.querySelector('#askLog img')||window.HACK)out.push('a question can run as a program');

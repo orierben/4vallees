@@ -42,7 +42,7 @@ Needs internet for the height checks. Needs Python with `playwright` and `pillow
 - **Hazards:** a friend's mark appears, warns nearby, can be hidden and removed; false, old or broken ones are refused
 - **Bars:** a bar is only called a bar
 - **Moving the map:** with real finger movements, zooming in flat never enters a mountain; runs and lifts stay while zooming out; what is tapped moves to the middle; while navigating only the route stands out, the other runs go pale
-- **The snowman:** understands common questions, the nearest place really is the nearest, says so when he doesn’t know, an injury leads to the emergency page, never covers an alert; he welcomes a new user and leads the tour; the keyboard never hides his panel; he blinks and moves a little now and then, never while the map moves
+- **The snowman:** understands common questions, the nearest place really is the nearest, says so when he doesn’t know, an injury leads to the emergency page, never covers an alert; he welcomes a new user and leads the tour; the keyboard never hides his panel, a question can be sent with a button; he blinks and moves a little now and then, never while the map moves
 - **Opening film:** the first picture is there before the big files arrive; the film can start by itself on a phone; without the film the opening still makes way for the map
 - **Saved map:** thousands of saved map pictures do not delay the start of an iPhone (they are not in Cache Storage); those saved by older versions move over without loss and are there without signal
 - **Map styles:** satellite and topographic maps keep the same colours from afar and from near
