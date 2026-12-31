@@ -4380,10 +4380,10 @@ function askShow() {
 async function askFill(a, it) {
   a.again = it; a.innerHTML = '<p class="note">One moment…</p>';
   let h; try { h = await ASK[it[0]](...(it.length > 1 ? it.slice(1) : [''])); } catch (e) { console.warn('ask', e); h = askP('Something went wrong and I couldn’t check. Try again.'); }
-  if (!a.isConnected) return; a.innerHTML = h; if (!['sos', 'clinic', 'none'].includes(it[0])) snowDo('nod'); (a.previousElementSibling || a).scrollIntoView({ block: 'start', behavior: 'smooth' });
+  if (!a.isConnected) return; a.innerHTML = h; if (!['sos', 'clinic', 'none'].includes(it[0])) snowDo('nod'); a.parentElement.scrollTop = 0;
 }
 function askSay(q, it) {
-  const log = $('askLog'); if (!log) return; const b = document.createElement('div'); b.className = 'q'; b.dataset.raw = ''; b.textContent = q; const a = document.createElement('div'); a.className = 'a'; log.append(b, a); return askFill(a, it);
+  const log = $('askLog'); if (!log) return; const b = document.createElement('div'); b.className = 'q'; b.dataset.raw = ''; b.textContent = q; const a = document.createElement('div'); a.className = 'a'; log.replaceChildren(b, a); return askFill(a, it);   // one question at a time: a new one takes the place of the last
 }
 // the keyboard must not cover the line you write in
 // The line is at the top of the panel, above any keyboard, so an iPhone has no reason to move the page. The panel itself never moves: the numbers an iPhone reports while its keyboard opens can't be trusted.
