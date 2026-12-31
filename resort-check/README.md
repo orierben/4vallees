@@ -16,7 +16,7 @@ If step 3 is forgotten, the check `rule.up-to-date` fails for every resort.
 4. Look at every finding. Fix it, or write it under `accepted` with the reason.
 5. Phone numbers, avalanche region, webcams, weather point and data permission are confirmed by hand against the official source (`confirmed_by_hand`).
 
-The full check takes more than half an hour on a slow computer. `--part 1`, `2` and `3` each do a third of the screen checks; the GitHub workflow runs all three at the same time. **The verdict is PASS only when all three parts pass.** Without `--part` everything runs in one go.
+The full check takes more than half an hour on a slow computer. `--part 1`, `2`, `3` and `4` each do a quarter of the screen checks; the GitHub workflow runs all four at the same time. **The verdict is PASS only when all four parts pass.** Without `--part` everything runs in one go.
 
 `python3 selftest.py` breaks things on purpose and shows that the check notices.
 Needs internet for the height checks. Needs Python with `playwright` and `pillow`, and Chrome.
@@ -41,8 +41,9 @@ Needs internet for the height checks. Needs Python with `playwright` and `pillow
 - **Toilets:** each has a source (OpenStreetMap id) and lies at most 350 m from a run or lift; the list (`TOILETS` in the app) is made by hand for each resort
 - **Hazards:** a friend's mark appears, warns nearby, can be hidden and removed; false, old or broken ones are refused
 - **Bars:** a bar is only called a bar
-- **Opening:** the logo is there before the big files arrive
 - **Moving the map:** with real finger movements, zooming in flat never enters a mountain; runs and lifts stay while zooming out; what is tapped moves to the middle; while navigating only the route stands out, the other runs go pale
+- **The snowman:** understands common questions, the nearest place really is the nearest, says so when he doesn’t know, an injury leads to the emergency page, never covers an alert; he welcomes a new user and leads the tour
+- **Opening film:** the first picture is there before the big files arrive; the film can start by itself on a phone; without the film the opening still makes way for the map
 - **Updating:** after an upload the new version is there at the first opening, and at the first press of the update button
 - **Tidy map:** no stairs or loose nameless bits drawn as runs; names are not placed anew in every frame
 - **Graphics memory:** the map stays small enough for a phone, and comes back by itself if the phone stops drawing it

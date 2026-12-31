@@ -486,8 +486,8 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "Loading map…":"טוען את המפה…",
 "Step # of #":"שלב $1 מתוך $2",
 "who you are":"מי אתם",
-"Welcome to the 4 Vallées":"ברוכים הבאים ל־4 העמקים",
-"Every run, lift and mountain restaurant in 2D and 3D, your friends live on the map, and turn-by-turn directions.":"כל המסלולים, המעליות והמסעדות בדו־ממד ובתלת־ממד, החברים בזמן אמת על המפה, וניווט צעד אחר צעד.",
+"Hi! I’m the snowman":"היי! אני איש השלג",
+"I’ll show you the app: runs, lifts and restaurants, your friends live on the map, and directions. First, tell me who you are.":"אני אסביר לכם על האפליקציה: מסלולים, מעליות ומסעדות, החברים שלכם על המפה וניווט. קודם כול, ספרו לי מי אתם.",
 "Your nickname":"הכינוי שלכם",
 "Next":"הבא",
 "Skip":"דילוג",
@@ -575,20 +575,20 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "Home base":"הבסיס שלי",
 "Where you sleep. The app tells you when to head back before the lifts close.":"איפה אתם ישנים. האפליקציה תגיד לכם מתי לחזור לפני שהמעליות נסגרות.",
 "The map":"המפה",
-"Tap any run, lift or restaurant to see its details, and “Take me there” for directions. Drag to move, pinch to zoom. Two fingers up or down tilt the view, twisting turns it.":"לחצו על מסלול, מעלית או מסעדה כדי לראות פרטים, ועל ״קחו אותי לשם״ לניווט. גוררים כדי לזוז, צובטים כדי לעשות זום. שתי אצבעות למעלה או למטה מטות את המפה, וסיבוב שלהן מסובב אותה.",
-"Click any run, lift or restaurant to see its details, and “Take me there” for directions. Drag to move, scroll to zoom. Hold the right mouse button and drag to turn and tilt.":"לחצו על מסלול, מעלית או מסעדה כדי לראות פרטים, ועל ״קחו אותי לשם״ לניווט. גוררים כדי לזוז, גוללים כדי לעשות זום, וגוררים עם הכפתור הימני כדי לסובב ולהטות.",
-"Find any run, lift, restaurant or area by name, and see what’s open today.":"חיפוש מסלול, מעלית, מסעדה או אזור לפי שם, ומה פתוח היום.",
+"Let me show you around. Tap any run, lift or restaurant to see its details, and “Take me there” for directions. Drag to move, pinch to zoom. Two fingers up or down tilt the view, twisting turns it.":"בואו, אראה לכם מה יש פה. לחצו על מסלול, מעלית או מסעדה כדי לראות פרטים, ועל ״קחו אותי לשם״ לניווט. גוררים כדי לזוז, צובטים כדי לעשות זום. שתי אצבעות למעלה או למטה מטות את המפה, וסיבוב שלהן מסובב אותה.",
+"Let me show you around. Click any run, lift or restaurant to see its details, and “Take me there” for directions. Drag to move, scroll to zoom. Hold the right mouse button and drag to turn and tilt.":"בואו, אראה לכם מה יש פה. לחצו על מסלול, מעלית או מסעדה כדי לראות פרטים, ועל ״קחו אותי לשם״ לניווט. גוררים כדי לזוז, גוללים כדי לעשות זום, וגוררים עם הכפתור הימני כדי לסובב ולהטות.",
+"Here you find any run, lift, restaurant or area by name, and see what’s open today.":"כאן מחפשים מסלול, מעלית, מסעדה או אזור לפי שם, ורואים מה פתוח היום.",
 "Weather":"מזג אוויר",
 "Snow, sun and wind on the mountain, with the avalanche bulletin and webcams.":"שלג, שמש ורוח על ההר, יחד עם דוח המפולות והמצלמות.",
 "What the run colours and lift types mean, and how to use the map.":"מה אומרים צבעי המסלולים וסוגי המעליות, ואיך משתמשים במפה.",
 "Press Start to measure speed, vertical and distance and to draw your route. Press Stop when you’re done. Keep the app open on the screen while measuring.":"לחצו על התחלה כדי למדוד מהירות, ירידה ומרחק ולצייר את הדרך שעשיתם. בסיום לחצו על עצירה. בזמן המדידה השאירו את האפליקציה פתוחה על המסך.",
 "Start a group or join one. Friends you approve appear live on the map, and you choose when to share your own position.":"פתחו קבוצה או הצטרפו לאחת. חברים שאישרתם מופיעים על המפה בזמן אמת, ואתם מחליטים מתי לשתף את המיקום שלכם.",
 "Where am I?":"איפה אני?",
-"Jumps to your position on the map.":"מעביר אתכם למיקום שלכם על המפה.",
+"Lost? This button shows you where you are on the map.":"הלכתם לאיבוד? הכפתור הזה מראה לכם איפה אתם על המפה.",
 "Map view":"תצוגת המפה",
 "Switch between 3D and flat, and pick the winter, satellite or other map style.":"מעבר בין תלת־ממד למפה שטוחה, ובחירת סגנון: חורף, לוויין ועוד.",
 "Emergency":"חירום",
-"Your exact position, rescue phone numbers to call, and a button that alerts your group.":"המיקום המדויק שלכם, מספרי טלפון של חילוץ, וכפתור שמתריע לקבוצה.",
+"Your exact position, rescue phone numbers to call, and a button that alerts your group. I hope you’ll never need it.":"המיקום המדויק שלכם, מספרי טלפון של חילוץ, וכפתור שמתריע לקבוצה. אני מקווה שלא תצטרכו אותם.",
 "Settings":"הגדרות",
 "Your profile, voice directions and saving the map for use without signal. You can watch this tour again from there.":"הפרופיל שלכם, הנחיות קוליות ושמירת המפה לשימוש בלי קליטה. משם אפשר לראות את הסיור הזה שוב.",
 "Skip tour":"דילוג על הסיור",
@@ -972,7 +972,79 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "Remove for everyone":"הסרה אצל כולם",
 "Hide on my map":"הסתרה במפה שלי",
 "Menu":"תפריט",
-"Map style, 3D, the guide to run colours, and your settings. You can watch this tour again from there.":"סגנון המפה, תלת־ממד, מדריך לצבעי המסלולים וההגדרות. משם אפשר גם לראות שוב את הסיור."};
+"Map style, 3D, the guide to run colours, and your settings. You can watch this tour again from there.":"סגנון המפה, תלת־ממד, מדריך לצבעי המסלולים וההגדרות. משם אפשר גם לראות שוב את הסיור.",
+"Ask me":"שאלו אותי",
+"Hi! How can I help?":"היי! במה לעזור?",
+"Write a question…":"כתבו שאלה…",
+"Where are the nearest toilets?":"איפה השירותים הקרובים?",
+"What’s open today?":"מה פתוח היום?",
+"When should I head back?":"מתי צריך לחזור?",
+"Where are my friends?":"איפה החברים שלי?",
+"Find a place to eat":"למצוא מקום לאכול",
+"What’s open":"מה פתוח",
+"One moment…":"רגע אחד…",
+"That I don’t know. This is what I can help with:":"את זה אני לא יודע. בזה אני יכול לעזור:",
+"Something went wrong and I couldn’t check. Try again.":"משהו השתבש ולא הצלחתי לבדוק. נסו שוב.",
+"Use my location":"להשתמש במיקום שלי",
+"No position yet – try again":"עדיין אין מיקום – נסו שוב",
+"Nearest to you, in a straight line:":"הכי קרוב אליכם, בקו ישר:",
+"Nearest to §, in a straight line:":"הכי קרוב אל $1, בקו ישר:",
+"I don’t have your position on the mountain. Nearest to the middle of the map, in a straight line:":"אין לי מיקום שלכם על ההר. הכי קרוב לאמצע המפה, בקו ישר:",
+"I didn’t find one on the map.":"לא מצאתי כזה על המפה.",
+"I can’t tell if they’re open right now – call first or look at the sign.":"אני לא יודע אם הם פתוחים ברגע זה. התקשרו קודם או בדקו בשלט.",
+"Without the ones the resort says are closed.":"בלי אלה שהאתר מדווח שהם סגורים.",
+"I don’t have today’s list, so some may be closed.":"אין לי את הרשימה של היום, אז ייתכן שחלקם סגורים.",
+"I don’t have today’s list, so I don’t know if it’s open.":"אין לי את הרשימה של היום, אז אני לא יודע אם זה פתוח.",
+"It isn’t in the resort’s list, so I don’t know if it’s open.":"זה לא מופיע ברשימה של האתר, אז אני לא יודע אם זה פתוח.",
+"I don’t have today’s list, so I don’t know what’s open. It needs a moment of signal.":"אין לי את הרשימה של היום, אז אני לא יודע מה פתוח. צריך לזה רגע של קליטה.",
+"Open today: # of # lifts and # of # runs.":"פתוחים היום: $1 מתוך $2 מעליות ו־$3 מתוך $4 מסלולים.",
+"Open or due to open today: # of # lifts and # of # runs.":"פתוחים או אמורים להיפתח היום: $1 מתוך $2 מעליות ו־$3 מתוך $4 מסלולים.",
+"See what’s closed":"לראות מה סגור",
+"In an emergency don’t wait for me.":"במקרה חירום אל תחכו לי.",
+"Here are your exact position, the rescue numbers and the alert to your group:":"כאן נמצאים המיקום המדויק שלכם, מספרי החילוץ וההתראה לקבוצה:",
+"Emergency help":"עזרה בחירום",
+"Call before you go. Is it serious? Use Emergency:":"התקשרו לפני שאתם באים. זה רציני? לחצו על עזרה בחירום:",
+"Take me back":"קחו אותי חזרה",
+"I’m counting on you sleeping in §. You can change it in Settings.":"אני מניח שאתם ישנים ב־$1. אפשר לשנות את זה בהגדרות.",
+"You’re not on the mountain right now, so I can’t work it out.":"אתם לא על ההר עכשיו, אז אני לא יכול לחשב את זה.",
+"To work it out I need to know where you are.":"כדי לחשב את זה אני צריך לדעת איפה אתם.",
+"You’re already in §.":"אתם כבר ב־$1.",
+"I don’t have today’s closing times, so I can’t say when. Look at the signs at the lifts.":"אין לי את שעות הסגירה של היום, אז אני לא יכול לומר מתי. בדקו בשלטים שליד המעליות.",
+"I didn’t find a way to § on the runs and lifts that are open.":"לא מצאתי דרך אל $1 במסלולים ובמעליות הפתוחים.",
+"With a quarter of an hour to spare. The sign at the lift always comes first.":"עם רבע שעה ביטחון. השלט שליד המעלית תמיד קובע.",
+"You can ski to § without a lift.":"אפשר לגלוש עד $1 בלי מעלית.",
+"I don’t know when the lifts on the way close. Look at the signs.":"אני לא יודע מתי המעליות שבדרך נסגרות. בדקו בשלטים.",
+"The § on the way closed at §. Ask the lift staff how to get back.":"בדרך, $1 כבר סגורה מ־$2. שאלו את צוות המעליות איך חוזרים.",
+"You’re not in a group yet. Start one or join one, and I can tell you where everybody is.":"אתם עוד לא בקבוצה. פתחו קבוצה או הצטרפו לאחת, ואוכל לומר לכם איפה כולם.",
+"None of your friends has shared a location yet.":"אף אחד מהחברים עוד לא שיתף מיקום.",
+"This is where they were last seen:":"כאן ראו אותם לאחרונה:",
+"I don’t have a forecast right now. It needs a moment of signal.":"אין לי תחזית כרגע. צריך לזה רגע של קליטה.",
+"§ at 2,200 m: §, §° to §°.":"$1 בגובה 2,200 מ׳: $2, בין $3° ל־$4°.",
+"New snow: §. Wind up to # km/h.":"שלג חדש: $1. רוח עד $2 קמ״ש.",
+"none":"אין",
+"Forecast updated §":"התחזית עודכנה $1",
+"Avalanche danger off the runs: # of 5, §.":"סכנת המפולות מחוץ למסלולים: $1 מתוך 5, $2.",
+"From the official bulletin. Never leave the open runs without a guide and equipment.":"מהדוח הרשמי. לא יוצאים מהמסלולים הפתוחים בלי מדריך וציוד.",
+"I don’t have a valid avalanche bulletin. Don’t leave the open runs.":"אין לי דוח מפולות בתוקף. אל תצאו מהמסלולים הפתוחים.",
+"The full bulletin":"הדוח המלא",
+"Today: # km, # m down, top speed # km/h.":"היום: $1 ק״מ, ירידה של $2 מ׳, מהירות שיא $3 קמ״ש.",
+"Nothing was measured today. Press Start in My day.":"היום לא נמדד כלום. לחצו על התחלה ב״היום שלי״.",
+"You’re not in the ski area right now.":"אתם לא באתר הסקי עכשיו.",
+"I don’t know where you are yet.":"אני עוד לא יודע איפה אתם.",
+"You’re § from §.":"אתם במרחק $1 מ־$2.",
+"Height: §":"גובה: $1",
+"Press and hold the map where the hazard is. Your group sees it for the rest of the day.":"לחצו לחיצה ארוכה על המפה במקום הסכנה. הקבוצה שלכם תראה את זה עד סוף היום.",
+"The runs, lifts and navigation are kept on the phone. In Settings you can also save the whole map, best on Wi-Fi.":"המסלולים, המעליות והניווט שמורים בטלפון. בהגדרות אפשר לשמור גם את כל המפה, עדיף ב־Wi-Fi.",
+"Blue is easy, red is intermediate and black is difficult. Yellow routes are not groomed.":"כחול הוא קל, אדום בינוני ושחור קשה. מסלולים צהובים לא מהודקים.",
+"Tap one to see it on the map and get directions.":"לחצו על אחד מהם כדי לראות אותו במפה ולקבל הוראות הגעה.",
+"§ is on the map. Shall we go?":"מצאתי את $1. יוצאים?",
+"This is me! Tap me and ask where things are, what’s open or when to head back. I work without signal too.":"זה אני! לחצו עליי ושאלו איפה דברים נמצאים, מה פתוח ומתי לחזור. אני עובד גם בלי קליטה.",
+"Blue run":"מסלול כחול",
+"Red run":"מסלול אדום",
+"Black run":"מסלול שחור",
+"Yellow run":"מסלול צהוב",
+"Green run":"מסלול ירוק",
+"Grey run":"מסלול לא מדורג"};
 const heRules = [], heSeen = new Map(), heSkip = '[data-raw],#map .maplibregl-ctrl-attrib,script,style';
 if (HEB) for (const k in HE) if (/[§#]/.test(k)) {
   let n = 0; const kinds = [];
@@ -1132,19 +1204,22 @@ function bindTrip() { if ($('bShareTrip')) $('bShareTrip').onclick = () => share
 
 // ---------- "blue runs only" view ----------
 let blueOnly = store.get('blueOnly', false);
-// On the way only the route stands out: every other run and lift goes pale (Ori's design, 30.12.2026)
+// On the way only the route stands out: every other run and lift goes pale
 let paleNow = false; const pale = () => navOn && !!route;
 const HARD = ['all', ['==', ['get', 'kind'], 'piste'], ['!', ['in', ['get', 'diff'], ['literal', ['novice', 'easy', '']]]]], SHUT = ['==', ['get', 'closed'], 1];
-const lowOpacity = () => ['step', ['zoom'], ['case', SHUT, 0, ...(blueOnly ? [HARD, 0] : []), pale() ? 0.12 : 1], 14.2, 0];   // 'u-lines': closed and faded runs only in the exact picture. Close in it is see-through but loaded, ready for zooming out
+// Closed and faded runs are see-through in their colour. The strength of a whole layer is one plain number, so going pale happens in the very next picture and never waits for the map to be cut anew.
+const RGBA = ['to-rgba', ['to-color', ['get', 'color']]], faded = (shut, hard, all = 1) => ['let', 'c', RGBA, ['rgba', ['at', 0, ['var', 'c']], ['at', 1, ['var', 'c']], ['at', 2, ['var', 'c']], ['case', SHUT, shut, ...(blueOnly ? [HARD, hard] : []), all]]];
+const lowOpacity = () => ['step', ['zoom'], pale() ? 0.12 : 1, 14.2, 0];   // 'u-lines': close in it is see-through but loaded, ready for zooming out
+const isRun = ['all', ['==', ['get', 'down'], 1], ['==', ['get', 'area'], 0]];
+const dirFilter = () => ['all', isRun, ['!=', ['get', 'link'], 1], ['!', SHUT], ...(blueOnly ? [['!', HARD]] : [])];
 function applyBlueOnly() {
   whenStyle(() => {
     if (!map.getLayer('piste')) return;
-    const q = pale(), k = q ? 0.3 : 1, set = (id, prop, v) => map.getLayer(id) && map.setPaintProperty(id, prop, v), by = (shut, hard, all) => ['case', SHUT, shut * k, ...(blueOnly ? [HARD, hard * k] : []), all * k];
-    set('piste', 'line-opacity', by(blueOnly ? 0.2 : 0.28, 0.15, 1)); set('u-lines', 'line-opacity', lowOpacity());
-    set('piste-glow', 'line-opacity', q ? 0 : by(0, 0, 0.3));
-    set('piste-casing', 'line-opacity', q ? 0 : blueOnly ? ['case', HARD, 0.25, 0.9] : 0.9);
-    set('piste-dir', 'icon-opacity', q ? 0 : by(blueOnly ? 0.2 : 0.25, 0.1, 0.95));
-    set('lift', 'line-opacity', ['case', SHUT, 0.28 * k, k]); set('lift-casing', 'line-opacity', q ? 0 : 0.9); set('lift-drag', 'line-opacity', k);
+    const q = pale(), k = q ? 0.3 : 1, set = (id, prop, v) => map.getLayer(id) && map.setPaintProperty(id, prop, v);
+    set('piste', 'line-color', faded(blueOnly ? 0.2 : 0.28, 0.15)); set('u-lines', 'line-color', faded(0, 0)); set('piste-glow', 'line-color', faded(0, 0)); set('lift', 'line-color', faded(0.28, 1));
+    set('piste-casing', 'line-color', blueOnly ? ['case', HARD, 'rgba(255,255,255,0.28)', '#fff'] : '#fff'); if (map.getLayer('piste-dir')) map.setFilter('piste-dir', dirFilter());
+    set('piste', 'line-opacity', k); set('lift', 'line-opacity', k); set('lift-drag', 'line-opacity', k); set('u-lines', 'line-opacity', lowOpacity());
+    set('piste-glow', 'line-opacity', q ? 0 : 0.3); set('piste-casing', 'line-opacity', q ? 0 : 0.9); set('lift-casing', 'line-opacity', q ? 0 : 0.9); set('piste-dir', 'icon-opacity', q ? 0 : 0.95);
     for (const id of ['piste-label', 'piste-ref', 'lift-label']) set(id, 'text-opacity', q ? 0.45 : 1);
   });
 }
@@ -1826,9 +1901,8 @@ function applyData(els) {
     if (map.getSource('osm')) { drawRuns(); return; }
     map.addSource('osm', { type: 'geojson', data: fc }); map.addSource('osmLow', { type: 'geojson', data: lowRuns(), maxzoom: 9, tolerance: 0.05 });
     const F = FONTB, L = o => map.addLayer(o);
-    const isRun = ['all', ['==', ['get', 'down'], 1], ['==', ['get', 'area'], 0]];
     const thin = ['case', ['==', ['get', 'link'], 1], 0.55, 1], lift = ['==', ['get', 'kind'], 'lift'];
-    L({ id: 'u-lines', type: 'line', source: 'osmLow', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-opacity': lowOpacity(),
+    L({ id: 'u-lines', type: 'line', source: 'osmLow', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': faded(0, 0), 'line-opacity': lowOpacity(),
       'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['case', lift, ['*', ['get', 'w'], 0.35], ['*', thin, 2.2]], 12, ['case', lift, ['*', ['get', 'w'], 0.6], ['*', thin, 3]], 14, ['case', lift, ['*', ['get', 'w'], 0.9], ['*', thin, 4.6]]] } });
     // invisible: keeps the space of runs and lifts free, so peak and village names never cover them
     L({ id: 'piste-block', type: 'symbol', source: 'osm', filter: ['any', isRun, ['==', ['get', 'kind'], 'lift']], minzoom: 10.5, layout: { 'symbol-placement': 'line', 'symbol-spacing': 18, 'icon-image': 'block', 'icon-allow-overlap': true, 'icon-ignore-placement': false, 'icon-padding': 0 }, paint: { 'icon-opacity': 0 } });
@@ -1836,16 +1910,16 @@ function applyData(els) {
     L({ id: 'piste-other', type: 'line', source: 'osm', filter: ['all', ['==', ['get', 'kind'], 'piste'], ['==', ['get', 'down'], 0], ['==', ['get', 'area'], 0]],
       layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' }, paint: { 'line-color': '#7b4bb3', 'line-width': 2, 'line-dasharray': [2, 2] } });
     L({ id: 'piste-glow', type: 'line', source: 'osm', filter: isRun, layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': ['get', 'color'], 'line-blur': ['interpolate', ['linear'], ['zoom'], 10, 3, 15, 8], 'line-opacity': ['case', ['==', ['get', 'closed'], 1], 0, 0.3], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 6], 14, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 12], 16, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 20]] } });
+      paint: { 'line-color': faded(0, 0), 'line-blur': ['interpolate', ['linear'], ['zoom'], 10, 3, 15, 8], 'line-opacity': 0.3, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 6], 14, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 12], 16, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 20]] } });
     L({ id: 'piste-casing', type: 'line', source: 'osm', filter: isRun, layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 3.6], 12, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 4.8], 14, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 7], 16, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 12]], 'line-opacity': 0.9 } });
     L({ id: 'piste', type: 'line', source: 'osm', filter: isRun, layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-opacity': ['case', ['==', ['get', 'closed'], 1], 0.28, 1], 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 2.2], 12, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 3], 14, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 4.6], 16, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 8.5]] } });
-    L({ id: 'piste-dir', type: 'symbol', source: 'osm', filter: ['all', isRun, ['!=', ['get', 'link'], 1]], minzoom: 13.8, layout: { 'symbol-placement': 'line', 'symbol-spacing': 120, 'icon-image': 'down', 'icon-size': ['interpolate', ['linear'], ['zoom'], 13.8, 0.62, 16, 1], 'icon-allow-overlap': false, 'icon-ignore-placement': false, 'icon-padding': 1 }, paint: { 'icon-opacity': ['case', ['==', ['get', 'closed'], 1], 0.25, 0.95] } });
+      paint: { 'line-opacity': 1, 'line-color': faded(0.28, 1), 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 2.2], 12, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 3], 14, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 4.6], 16, ['*', ['case', ['==', ['get', 'link'], 1], 0.55, 1], 8.5]] } });
+    L({ id: 'piste-dir', type: 'symbol', source: 'osm', filter: dirFilter(), minzoom: 13.8, layout: { 'symbol-placement': 'line', 'symbol-spacing': 120, 'icon-image': 'down', 'icon-size': ['interpolate', ['linear'], ['zoom'], 13.8, 0.62, 16, 1], 'icon-allow-overlap': false, 'icon-ignore-placement': false, 'icon-padding': 1 }, paint: { 'icon-opacity': 0.95 } });
     L({ id: 'lift-casing', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'lift'],
       paint: { 'line-color': '#fff', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['+', ['*', ['get', 'w'], 0.35], 1.4], 14, ['+', ['get', 'w'], 3], 16, ['+', ['*', ['get', 'w'], 1.5], 4]] } });
     L({ id: 'lift', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'lift'],
-      paint: { 'line-opacity': ['case', ['==', ['get', 'closed'], 1], 0.28, 1], 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['*', ['get', 'w'], 0.35], 14, ['*', ['get', 'w'], 0.9], 16, ['*', ['get', 'w'], 1.5]] } });
+      paint: { 'line-opacity': 1, 'line-color': faded(0.28, 1), 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['*', ['get', 'w'], 0.35], 14, ['*', ['get', 'w'], 0.9], 16, ['*', ['get', 'w'], 1.5]] } });
     L({ id: 'lift-drag', type: 'line', source: 'osm', filter: ['all', ['==', ['get', 'kind'], 'lift'], ['==', ['get', 'drag'], 1]], paint: { 'line-color': '#fff', 'line-width': 1, 'line-dasharray': [1, 2] } });
     L({ id: 'station', type: 'circle', source: 'osm', filter: ['==', ['get', 'kind'], 'station'], minzoom: 12,
       paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 3.5, 16, 7], 'circle-color': '#fff', 'circle-stroke-color': '#0b1b2e', 'circle-stroke-width': 2.2 } });
@@ -1931,8 +2005,9 @@ for (const l of CLICK_LAYERS) {
 const sheet = $('sheet');
 let sheetTag = '';
 function openSheet(title, html, sub = '', tag = '') {
+  askHide();   // an alert or any other sheet is never covered by the snowman's answers
   $('sheetTitle').textContent = title; $('sheetSub').textContent = sub; $('sheetSub').hidden = !sub;
-  $('sheetBody').innerHTML = html; sheet.classList.add('open'); $('sheetBody').scrollTop = 0; sheetTag = tag;
+  $('sheetBody').innerHTML = html; sheet.classList.add('open'); $('sheetBody').scrollTop = 0; sheetTag = tag; peekSheet(tag === 'welcome');
   for (const b of $('dock').children) b.classList.toggle('on', b.dataset.tag === tag && !!tag);
   setBack(null); setPeek(tag === 'feature' || tag === 'route');   // runs, lifts, restaurants open small so the map stays visible
 }
@@ -4127,6 +4202,162 @@ function hazardNear() {   // on every real GPS fix: one warning for each hazard,
 function forgetHaz() { hazIn.clear(); myHaz = []; store.set('myHaz', myHaz); paintHaz(); }   // left the group
 setInterval(() => { if (hazPins.size) paintHaz(); }, 60000);
 if (location.hostname === 'localhost') window.__haz = { onHazard, hazAll, pickHazard, TOILETS, near: hazardNear, forget: forgetHaz, seat: id => { roster = roster || { members: {} }; roster.members[id] = { name: id }; } };
+// ---------- the snowman: answers common questions from what the app already knows. No AI, no server, works without signal, says so when it doesn't know ----------
+const SNOW = '<svg viewBox="0 0 64 70" aria-hidden="true"><defs><radialGradient id="snG" cx=".38" cy=".28" r=".85"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#c3dcec"/></radialGradient></defs><ellipse cx="32" cy="55" rx="23" ry="14" fill="url(#snG)"/><circle cx="32" cy="26" r="21" fill="url(#snG)"/><path d="M14 42c10 6.500 26 6.500 36 0 2.500 2 2.500 5.500 0 7.500-11 6-25 6-36 0-2.500-2-2.500-5.500 0-7.500z" fill="#0b7285"/><path d="M42 48c5 3 7 8 6 15l-8 1c.5-6-.5-10-4-13z" fill="#0a5c6c"/><circle cx="25" cy="23" r="2.700" fill="#17323a"/><circle cx="40" cy="23" r="2.700" fill="#17323a"/><path d="M31.500 26.500c4-.6 9 .4 13.500 3.200-4.500 1.800-9.500 2.200-13 1.300-2.200-.8-2.200-4-.5-4.500z" fill="#f58a2e"/><path d="M25 33.500c3 3.600 8 4.200 11.500 1.800" fill="none" stroke="#17323a" stroke-width="2.200" stroke-linecap="round"/></svg>';
+// a whole Hebrew word, with or without ו/ה/ב/ל/כ/מ/ש in front (\b knows only Latin letters)
+const heb = w => `(?:^|[^\\u05d0-\\u05ea])[והבלכמש]{0,3}(?:${w})(?![\\u05d0-\\u05ea])`;
+const ASK_RE = Object.fromEntries(Object.entries({
+  sos: `פצוע|נפצע|פציע|תאונה|חילוץ|דחוף|הצילו|שבור לי|${heb('שבר|שברה|שברתי|נשבר|נשברה')}|מדמם|מחוסר הכרה|לא נושם|${heb('דם|אמבולנס|חירום')}|נקבר|\\bsos\\b|emergency|\\bhurt\\b|injur|accident|ambulance|rescue|unconscious|bleeding`,
+  clinic: `רופא|מרפאה|בית מרקחת|תרופ|כואב|כאבים|doctor|clinic|pharmac|medicine|\\bpain`,
+  ava: `מפול|מחוץ למסלול|אוף פיסט|avalanche|off.?piste`,
+  wc: `שירותים|שרותים|בית שימוש|toilet|restroom|bathroom|\\bwc\\b`,
+  food: `מסעד|לאכול|אוכל|רעב|צהריים|(?:^|[^\\u05d0-\\u05ea])[הלב]?בר(?:ים)?(?![\\u05d0-\\u05ea])|${heb('קפה|פאב|בירה|שוקו|לשתות')}|restaurant|\\beat\\b|food|hungry|lunch|coffee|\\bcaf|\\bbar\\b|\\bpub\\b|drink`,
+  back: `לחזור|חזרה|חוזרים|הביתה|מעלית ה?אחרונה|רכבל ה?אחרון|last lift|(?:go|get|head) (?:back|home)|way back|back home`,
+  open: `פתוח|פתוחים|פתוחות|סגור|נסגר|נפתח|נפתחת|\\bopen|\\bclose`,
+  friends: `חבר(?:ים|יי|ות|ה)?(?![\\u05d0-\\u05ea])|חבריי|הקבוצה|friend|my group`,
+  wx: `מזג|טמפרט|תחזית|מעלות|${heb('שלג|שמש|רוח|גשם|ערפל')}|(?:^|[^\\u05d0-\\u05ea])(?:קר|חם)(?![\\u05d0-\\u05ea])|weather|forecast|\\bsnow(?!man)|\\bwind|\\bcold\\b|temperature|\\bsun`,
+  stats: `גלשתי|מהירות|כמה קילומטר|סטטיסטיקה|how (?:far|fast)|my speed|top speed|skied`,
+  where: `איפה אני(?! יכול)|איפה אנחנו(?! יכול)|המיקום שלי|where am i|where are we|my location`,
+  hazard: `סכנה|לסמן|סימון|hazard|\\bmark`,
+  offline: `בלי קליטה|אין קליטה|אינטרנט|לשמור את המפה|להוריד את המפה|offline|no signal|save the map`,
+  colors: `צבע|colou?r|legend|מקרא`,
+  lift: `רכבל|מעלית|מעליות|gondola|chairlift|cable car|\\blifts?\\b`,
+  run: `מסלול|\\bruns?\\b|\\bslopes?\\b|piste`
+}).map(([k, v]) => [k, new RegExp(v, 'i')]));
+const ASK_COLOR = [[/כחול|(?:^|\s)[הל]?קל(?:ים|ה)?(?![\u05d0-\u05ea])|מתחיל|\bblue\b|\beasy\b|beginner/i, ['novice', 'easy'], 'blue'], [/אדומ|אדום|\bred\b/i, ['intermediate'], 'red'], [/שחור|\bblack\b/i, ['advanced', 'expert'], 'black']];
+// how people write the places in Hebrew
+const ASK_PLACE = [[/ורבייה|ורביה|וורביי?ה/, 'Verbier · Médran'], [/נא?נדא?[הז]?(?![\u05d0-\u05ea])/, 'Haute-Nendaz'], [/סיביי?[זה]/, 'Siviez'], [/ו?ויסונ[אה]?ז?(?![\u05d0-\u05ea])/, 'Veysonnaz'], [/טיון|תיון/, 'Thyon 2000'], [/מון[ -]?פורט?/, 'Mont-Fort'], [/מון[ -]?[זג]['׳]?לה/, 'Mont Gelé'], [/צומא?ז/, 'La Tzoumaz'], [/ברוסון/, 'Bruson'], [/טרא?קוא?ה/, 'Tracouet'], [/פלאן? דו פו/, 'Plan du Fou'], [/[זג]['׳]?נטיאן/, 'Col des Gentianes']];
+const ASK_STOP = /\b(where|what|when|which|how|who|why|is|are|am|was|the|a|an|to|of|in|on|at|from|for|near|nearest|closest|next|i|we|me|my|you|your|can|could|do|does|get|go|going|take|show|find|there|here|it|this|that|and|or|please|today|now|open|opened|opens|closed|close|closes|run|runs|lift|lifts|slope|piste|restaurant|restaurants|cafe|bar|gondola|chairlift|have|need|should|time|long|far|way|best|good|any|some|with|will|be|tell|about|know|toilet|toilets|eat|blue|red|black|easy|number)\b/gi;
+const latinIn = q => q.replace(ASK_STOP, ' ').replace(/[^A-Za-z\u00c0-\u024f0-9'’\- ]/g, ' ').replace(/(^| )[^ ]{1,2}(?= |$)/g, ' ').replace(/\s+/g, ' ').trim();
+function askPlace(q) {
+  const h = ASK_PLACE.find(([re]) => re.test(q)); if (h) return PLACES.find(p => p[0] === h[1]);
+  const l = latinIn(q); return l.length > 3 && PLACES.find(p => fuzzy(p[0], l)) || null;
+}
+function askNamed(q) {   // runs, lifts and restaurants named in the question, each once
+  const said = latinIn(q), l = said.replace(/^(?:les?|la|du|des) /i, ''), n = (q.match(/(?:מסלול|\brun)\s*(?:מספר|number|no\.?)?\s*(\d{1,3})(?!\d)/i) || [])[1], ln = norm(l), seen = new Set(), out = [];
+  if (l.length < 4 && !n) return out;
+  for (const [fid, f] of DB.byId) {
+    const t = f.tags, name = t['piste:name'] || t.name || '', ref = t['piste:ref'] || t.ref || '';
+    if (!['lift', 'piste', 'resto', 'station'].includes(f.kind) || f.kind === 'piste' && t['piste:type'] !== 'downhill') continue;
+    if (!(l.length >= 4 && name && fuzzy(name, l)) && !(n && f.kind === 'piste' && ref === n)) continue;
+    const k = f.kind + norm(name) + ref + (t['piste:difficulty'] || ''); if (seen.has(k)) continue; seen.add(k);
+    out.push({ fid, f, name: name || 'Run ' + ref, hit: norm(name) === ln || norm(name) === norm(said) ? 0 : norm(name).includes(ln) ? 1 : 2 });
+  }
+  out.sort((a, b) => a.hit - b.hit); return out.filter(x => x.hit === out[0].hit).slice(0, 4);
+}
+// ---- pieces of an answer ----
+const askP = t => `<p>${t}</p>`, askN = t => `<p class="note">${t}</p>`, askGo = (id, t, cls = 'alt') => `<button class="btn ${cls}" data-go="${id}">${t}</button>`;
+const askNav = (ll, name) => `<button class="btn brand" data-nav="${ll[0]},${ll[1]}" data-label="${esc(name)}">Take me there</button>`;
+const askRow = (attr, name, sub, right) => `<button class="row" ${attr}><span class="grow"><b data-raw>${esc(name)}</b>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</span>${right ? `<span class="sub">${right}</span>` : ''}</button>`;
+const askHere = () => myPos && inArea([myPos.lon, myPos.lat]) ? [myPos.lon, myPos.lat] : null;
+const askLocate = () => myPos ? '' : '<button class="btn alt" data-locate>Use my location</button>';
+function askNear(list, place, none) {   // [{ll, attr, name, sub}] → the three nearest and a way to the first
+  const me = place ? null : askHere(), c = map.getCenter(), from = place ? [place[2], place[3]] : me || [c.lng, c.lat];
+  const L = list.map(x => ({ ...x, d: dist(from, x.ll) })).sort((a, b) => a.d - b.d).slice(0, 3); if (!L.length) return askP(none);
+  return askP(place ? `Nearest to ${esc(place[0])}, in a straight line:` : me ? 'Nearest to you, in a straight line:' : 'I don’t have your position on the mountain. Nearest to the middle of the map, in a straight line:') + L.map(x => askRow(x.attr, x.name, x.sub, fmtM(x.d))).join('') + askNav(L[0].ll, L[0].label || L[0].name) + (place || me ? '' : askLocate());
+}
+const nearestOn = (f, from) => f.coords.reduce((b, p) => dist(p, from) < dist(b, from) ? p : b, f.coords[0]);
+const askOnce = L => { const seen = new Set(); return L.filter(x => !seen.has(x.name) && seen.add(x.name)); };   // one run is many pieces on the map
+const inTime = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+const askHours = f => { const o = f.tags.opening_hours, h = o && hoursToday(o); return h && (h !== o || /^24/.test(o)) ? h : AMEN[f.tags.amenity] || ''; };   // hours that can't be read simply are left out
+const askKind = f => f.kind === 'lift' ? (LIFT[f.ltype] || {}).name || 'Lift' : (DIFF[f.tags['piste:difficulty']] || DIFF_UNKNOWN).ch + ' run';
+const askStatus = fid => { const s = stByFid.get(fid); if (!statusFresh()) return 'I don’t have today’s list, so I don’t know if it’s open.'; if (!s) return 'It isn’t in the resort’s list, so I don’t know if it’s open.';
+  return s.status === 'closed' ? closedTxt() : (s.status === 'open' ? 'Open today' : 'Due to open today') + (s.hours ? ' · ' + s.hours.replace('-', '–') : ''); };
+const ASK_CHIPS = [['wc', 'Where are the nearest toilets?'], ['open', 'What’s open today?'], ['back', 'When should I head back?'], ['friends', 'Where are my friends?']];
+const ASK_MORE = [['food', 'Find a place to eat'], ['open', 'What’s open'], ['wx', 'Weather'], ['friends', 'Where are my friends?'], ['back', 'When should I head back?']];
+const askChips = L => `<div class="askchips">${L.map(([k, t]) => `<button data-ask="${k}">${t}</button>`).join('')}</div>`;
+
+const ASK = {
+  sos: () => askP('<b>In an emergency don’t wait for me.</b> Here are your exact position, the rescue numbers and the alert to your group:') + askGo('btnSos', 'Emergency help', 'red'),
+  clinic: (q, pl) => askNear(CLINICS.map((c, i) => ({ ll: [c[4], c[5]], attr: `data-clinic="${i}"`, name: c[0], sub: c[3] === 'doctor' ? 'Medical centre' : 'Pharmacy' })), pl, '') + askN('Call before you go. Is it serious? Use Emergency:') + askGo('btnSos', 'Emergency help', 'red'),
+  wc: (q, pl) => askNear(TOILETS.map((w, i) => ({ ll: [w[1], w[2]], attr: `data-wc="${i}"`, name: w[3], sub: w[4], label: wcName(w) })), pl, ''),
+  food: (q, pl) => { const want = /(?:^|\s)[והבל]{0,2}(?:בר|פאב|בירה)(?![\u05d0-\u05ea])|\bbar\b|\bpub\b|beer/i.test(q) ? /^(bar|pub)$/ : /קפה|שוקו|coffee|\bcaf/i.test(q) ? /^cafe$/ : /^(restaurant|cafe|fast_food)$/, L = [];
+    for (const [fid, f] of DB.byId) if (f.kind === 'resto' && (f.ski || pl) && f.tags.name && want.test(f.tags.amenity)) L.push({ ll: f.coords[0], attr: `data-fid="${esc(fid)}"`, name: f.tags.name, sub: askHours(f) });
+    return askNear(L, pl, 'I didn’t find one on the map.') + askN('I can’t tell if they’re open right now – call first or look at the sign.'); },
+  run: (q, pl) => { const c = ASK_COLOR.find(([re]) => re.test(q)), me = pl ? [pl[2], pl[3]] : askHere() || map.getCenter().toArray(), L = [];
+    for (const [fid, f] of DB.byId) { const t = f.tags; if (f.kind !== 'piste' || f.area || t['piste:type'] !== 'downhill' || !(t['piste:name'] || t.name) || isClosed(fid) || c && !c[1].includes(t['piste:difficulty'])) continue;
+      const d = DIFF[t['piste:difficulty']] || DIFF_UNKNOWN; L.push({ ll: nearestOn(f, me), attr: `data-fid="${esc(fid)}"`, name: t['piste:name'] || t.name, sub: d.ch + ' · ' + d.name }); }
+    return askNear(askOnce(L.sort((a, b) => dist(me, a.ll) - dist(me, b.ll))), pl, 'I didn’t find one on the map.') + askN(statusFresh() ? 'Without the ones the resort says are closed.' : 'I don’t have today’s list, so some may be closed.'); },
+  lift: (q, pl) => { const me = pl ? [pl[2], pl[3]] : askHere() || map.getCenter().toArray(), L = [];
+    for (const [fid, f] of DB.byId) if (f.kind === 'lift' && NAV_LIFTS.has(f.ltype) && f.tags.name && !isClosed(fid)) L.push({ ll: f.coords[0], attr: `data-fid="${esc(fid)}"`, name: f.tags.name, sub: (LIFT[f.ltype] || {}).name || 'Lift' });
+    return askNear(askOnce(L.sort((a, b) => dist(me, a.ll) - dist(me, b.ll))), pl, 'I didn’t find one on the map.') + askN(statusFresh() ? 'Without the ones the resort says are closed.' : 'I don’t have today’s list, so some may be closed.'); },
+  open: () => { if (!ST || !statusFresh()) return askP('I don’t have today’s list, so I don’t know what’s open. It needs a moment of signal.');
+    const l = ST.lifts.filter(runningToday).length, rs = (ST.slopes || []).filter(x => !isLink(x)), r = rs.filter(runningToday).length;
+    return askP(stEarly() ? `Open or due to open today: ${l} of ${ST.lifts.length} lifts and ${r} of ${rs.length} runs.` : `Open today: ${l} of ${ST.lifts.length} lifts and ${r} of ${rs.length} runs.`) + '<button class="btn brand" id="openToday">See what’s closed</button>'; },
+  back: async () => { const h = homePlace(), me = askHere(), set = store.get('home', null) ? '' : askN(`I’m counting on you sleeping in ${esc(h[0])}. You can change it in Settings.`), go = `<button class="btn brand" data-nav="${h[2]},${h[3]}" data-label="${esc(h[0])}">Take me back</button>`;
+    if (!me) return askP(myPos ? 'You’re not on the mountain right now, so I can’t work it out.' : 'To work it out I need to know where you are.') + askLocate();
+    if (dist(me, [h[2], h[3]]) < 400) return askP(`You’re already in ${esc(h[0])}.`) + set;
+    if (!statusFresh()) return askP('I don’t have today’s closing times, so I can’t say when. Look at the signs at the lifts.') + go + set;
+    const steps = await quietRoute({ ll: [h[2], h[3]] }, me); if (!steps) return askP(`I didn’t find a way to ${esc(h[0])} on the runs and lifts that are open.`) + set;
+    const w = deadlineOf(steps), sign = askN('With a quarter of an hour to spare. The sign at the lift always comes first.');
+    if (!steps.some(s => s.kind === 'lift')) return askP(`You can ski to ${esc(h[0])} without a lift.`) + go + set;
+    if (!w) return askP('I don’t know when the lifts on the way close. Look at the signs.') + go + set;
+    if (w.close < Date.now()) return askP(`The ${esc(w.lift)} on the way closed at ${hm(w.close)}. Ask the lift staff how to get back.`) + set;
+    return askP(w.slack <= 0 ? `Leave now for ${esc(h[0])} – you may miss the ${esc(w.lift)} (closes ${hm(w.close)})` : `Head back to ${esc(h[0])} by ${hm(new Date(Date.now() + w.slack * 1000))} – ${esc(w.lift)} closes ${hm(w.close)}`) + go + sign + set; },
+  friends: q => { if (!grp) return askP('You’re not in a group yet. Start one or join one, and I can tell you where everybody is.') + askGo('friendsBtn', 'Friends', 'brand');
+    let L = visibleFriends().sort((a, b) => b.t - a.t); const one = L.filter(f => f.name && String(f.name).length > 1 && q.toLowerCase().includes(String(f.name).toLowerCase())); if (one.length) L = one;
+    if (!L.length) return askP('None of your friends has shared a location yet.') + askGo('friendsBtn', 'Friends'); const me = askHere();
+    return askP('This is where they were last seen:') + L.slice(0, 6).map(f => askRow(`data-friend="${esc(f.id)}"`, f.name, ago(f.t), me ? fmtM(dist(me, [f.lon, f.lat])) : '')).join(''); },
+  wx: async q => { await inTime(loadWx(), 6000); const day = /מחר(?!תיים)|tomorrow/i.test(q) ? 1 : 0, D = wx && wx.lv[1].daily, i = D ? D.time.indexOf(new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Zurich' })) + day : -1;
+    if (!D || D.time.indexOf(new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Zurich' })) < 0 || !D.time[i]) return askP('I don’t have a forecast right now. It needs a moment of signal.');
+    const sn = D.snowfall_sum[i]; return askP(`${day ? 'Tomorrow' : 'Today'} at 2,200 m: ${WX_CODE(D.weather_code[i])[1]}, ${Math.round(D.temperature_2m_min[i])}° to ${Math.round(D.temperature_2m_max[i])}°.`) + askP(`New snow: ${sn < 0.5 ? 'none' : Math.round(sn) + ' cm'}. Wind up to ${Math.round(D.wind_speed_10m_max[i])} km/h.`) + askN(`Forecast updated ${ago(wx.t)}`) + askGo('btnWx', 'Weather', 'brand'); },
+  ava: async () => { await inTime(loadAva(), 6000); const w = avaValid(ava) && avaWorst(ava);
+    return (w ? askP(`Avalanche danger off the runs: ${AVA_LEVEL[w.v][0]} of 5, ${AVA_LEVEL[w.v][1]}.`) + askN('From the official bulletin. Never leave the open runs without a guide and equipment.') : askP('I don’t have a valid avalanche bulletin. Don’t leave the open runs.')) + askGo('btnWx', 'The full bulletin', 'brand'); },
+  stats: () => measuring() || stats.dist ? askP(`Today: ${((stats.dist || 0) / 1000).toFixed(1)} km, ${nf(stats.desc || 0)} m down, top speed ${stats.max || 0} km/h.`) + askGo('btnStats', 'My day', 'brand') : askP('Nothing was measured today. Press Start in My day.') + askGo('btnStats', 'My day', 'brand'),
+  where: async () => { const me = askHere(); if (!me) return askP(myPos ? 'You’re not in the ski area right now.' : 'I don’t know where you are yet.') + askLocate();
+    const all = PLACES.map(p => [p[0], p[2], p[3]]).concat([...DB.byId.values()].filter(f => f.kind === 'station' && f.tags.name).map(f => [f.tags.name, ...f.coords[0]])), p = all.reduce((a, b) => dist(me, b.slice(1)) < dist(me, a.slice(1)) ? b : a), e = await inTime(elevAt(me), 4000);
+    return askP(`You’re ${fmtM(dist(me, [p[1], p[2]]))} from ${esc(p[0])}.`) + (e ? askP(`Height: ${nf(e)} m`) : '') + askGo('btnMe', 'Show on map', 'brand'); },
+  hazard: () => askP('Press and hold the map where the hazard is. Your group sees it for the rest of the day.'),
+  offline: () => askP('The runs, lifts and navigation are kept on the phone. In Settings you can also save the whole map, best on Wi-Fi.') + askGo('btnSet', 'Settings', 'brand'),
+  colors: () => askP('Blue is easy, red is intermediate and black is difficult. Yellow routes are not groomed.') + askGo('btnLegend', 'Guide', 'brand'),
+  named: L => L.map(x => askRow(`data-fid="${esc(x.fid)}"`, x.name, x.f.kind === 'resto' ? askHours(x.f) : x.f.kind === 'station' ? 'Lift station' : askKind(x.f) + ' · ' + askStatus(x.fid))).join('') + (L.length === 1 ? askNav(L[0].f.coords[0], L[0].name) : askN('Tap one to see it on the map and get directions.')),
+  place: p => askP(`${esc(p[0])} is on the map. Shall we go?`) + askNav([p[2], p[3]], p[0]) + `<button class="btn alt" data-fly="${p[2]},${p[3]},${p[4]}">Show on map</button>`,
+  none: () => askP('That I don’t know. This is what I can help with:') + askChips(ASK_MORE)
+};
+const askHas = (k, q) => ASK_RE[k].test(q);
+function askIntent(q) {   // the question → [which answer, what it needs]
+  if (askHas('sos', q)) return ['sos'];
+  const pl = askPlace(q);
+  for (const k of ['clinic', 'ava', 'wc', 'food']) if (askHas(k, q)) return [k, q, pl];
+  const fr = grp && visibleFriends().some(f => f.name && String(f.name).length > 1 && q.toLowerCase().includes(String(f.name).toLowerCase()));
+  if (fr || askHas('friends', q)) return ['friends', q];
+  const named = pl && !askHas('open', q) ? [] : askNamed(q); if (named.length) return ['named', named];
+  if (askHas('back', q)) return pl ? ['place', pl] : ['back', q];
+  if (ASK_COLOR.some(([re]) => re.test(q)) && askHas('run', q)) return ['run', q, pl];
+  for (const k of ['open', 'hazard', 'offline', 'colors', 'wx', 'stats', 'where']) if (askHas(k, q)) return [k, q, pl];
+  if (askHas('lift', q)) return ['lift', q, pl]; if (askHas('run', q)) return ['run', q, pl];
+  return pl ? ['place', pl] : ['none'];
+}
+// ---- the panel at the side ----
+function askHide() { const e = $('ask'); if (e) e.remove(); }
+function askShow() {
+  askHide(); closeSheet(); const el = document.createElement('div'); el.id = 'ask';
+  el.innerHTML = `<div id="askBox" role="dialog" aria-modal="true" aria-labelledby="askT"><div id="askHead">${SNOW.replace(/snG/g, 'snG2')}<b id="askT">Ask me</b><button id="askX">Close</button></div><div id="askLog" aria-live="polite"><div class="a"><p>Hi! How can I help?</p>${askChips(ASK_CHIPS)}</div></div><form id="askForm"><input id="askIn" class="t" type="text" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Write a question…" aria-label="Write a question…"></form></div>`;
+  document.body.appendChild(el); askFit();
+  $('askForm').onsubmit = e => { e.preventDefault(); const q = $('askIn').value.trim(); if (!q) return; $('askIn').value = ''; askSay(q, askIntent(q)); };
+  el.onclick = e => { if (e.target === el || e.target.closest('#askX')) return askHide();
+    const c = e.target.closest('[data-ask]'); if (c) return askSay(c.textContent, [c.dataset.ask, '', null]);
+    const l = e.target.closest('[data-locate]'); if (l) { const again = l.closest('.a').again; startGeo(); l.disabled = true; l.textContent = 'Finding you…'; const t0 = Date.now(), iv = setInterval(() => { if (!l.isConnected) return clearInterval(iv); if (myPos) { clearInterval(iv); askFill(l.closest('.a'), again); } else if (Date.now() - t0 > 20000) { clearInterval(iv); l.disabled = false; l.textContent = 'No position yet – try again'; } }, 500); return; }
+    const g = e.target.closest('[data-go]'); if (g) { askHide(); $(g.dataset.go).click(); return; }
+    if (e.target.closest('[data-nav],[data-fid],[data-wc],[data-clinic],[data-friend],[data-fly],#openToday')) setTimeout(askHide, 0); };   // the map or a sheet takes over
+}
+async function askFill(a, it) {
+  a.again = it; a.innerHTML = '<p class="note">One moment…</p>';
+  let h; try { h = await ASK[it[0]](...(it.length > 1 ? it.slice(1) : [''])); } catch (e) { console.warn('ask', e); h = askP('Something went wrong and I couldn’t check. Try again.'); }
+  if (!a.isConnected) return; a.innerHTML = h; (a.previousElementSibling || a).scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+function askSay(q, it) {
+  const log = $('askLog'); if (!log) return; const b = document.createElement('div'); b.className = 'q'; b.dataset.raw = ''; b.textContent = q; const a = document.createElement('div'); a.className = 'a'; log.append(b, a); return askFill(a, it);
+}
+// the keyboard must not cover the line you write in
+function askFit() { const b = $('askBox'), v = window.visualViewport; if (!b || !v) return; const k = innerHeight - v.height - v.offsetTop; b.style.bottom = k > 80 ? k + 8 + 'px' : ''; b.style.top = k > 80 ? v.offsetTop + 12 + 'px' : ''; }
+if (window.visualViewport) { visualViewport.addEventListener('resize', askFit); visualViewport.addEventListener('scroll', askFit); }
+// the same snowman looks over the edge of a window and explains the app to a new user (first steps and tour)
+let pkN = 0; const peeker = () => { const n = ++pkN; return `<svg class="peeker" viewBox="0 0 84 62" aria-hidden="true"><defs><clipPath id="pkC${n}"><path d="M-10-20h110v70H-10z"/></clipPath></defs><g clip-path="url(#pkC${n})"><g class="pk-up"><svg x="10" y="3" width="64" height="70" viewBox="0 0 64 70">${SNOW.replace(/^<svg[^>]*>|<\/svg>$/g, '').replace(/snG/g, 'pkG' + n)}</svg></g></g><g fill="#0b7285" stroke="#fff" stroke-width="2"><ellipse cx="14" cy="51" rx="8" ry="6.5"/><ellipse cx="70" cy="51" rx="8" ry="6.5"/></g></svg>`; };   // own names for each copy: a hidden one would blank the others
+function peekSheet(on) { const o = sheet.querySelector('.peeker'); if (!on) { if (o) o.remove(); } else if (!o) sheet.insertAdjacentHTML('afterbegin', peeker()); }
+$('snow').innerHTML = SNOW; $('snow').onclick = askShow;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') askHide(); });
+if (location.hostname === 'localhost') window.__ask = { intent: askIntent, show: askShow, say: q => askSay(q, askIntent(q)) };
 // ---------- shareable day card (an image made on the phone – nothing is uploaded) ----------
 async function dayCard(trip) {
   const day = viewDay; let P, st;
@@ -4380,15 +4611,16 @@ $('brand').onclick = () => { const on = $('menu').hidden; closeSheet(); showMenu
 document.addEventListener('click', e => { if (!$('menu').hidden && !e.target.closest('#brand,#btn3dRow')) showMenu(false); }, true);
 // ---------- a short tour of the buttons, once for a new user (again any time from Settings) ----------
 const TOUR = [
-  [null, 'The map', TOUCH ? 'Tap any run, lift or restaurant to see its details, and “Take me there” for directions. Drag to move, pinch to zoom. Two fingers up or down tilt the view, twisting turns it.'
-    : 'Click any run, lift or restaurant to see its details, and “Take me there” for directions. Drag to move, scroll to zoom. Hold the right mouse button and drag to turn and tilt.'],
-  ['#btnSearch', 'Navigation', 'Find any run, lift, restaurant or area by name, and see what’s open today.'],
+  [null, 'The map', TOUCH ? 'Let me show you around. Tap any run, lift or restaurant to see its details, and “Take me there” for directions. Drag to move, pinch to zoom. Two fingers up or down tilt the view, twisting turns it.'
+    : 'Let me show you around. Click any run, lift or restaurant to see its details, and “Take me there” for directions. Drag to move, scroll to zoom. Hold the right mouse button and drag to turn and tilt.'],
+  ['#btnSearch', 'Navigation', 'Here you find any run, lift, restaurant or area by name, and see what’s open today.'],
   ['#btnWx', 'Weather', 'Snow, sun and wind on the mountain, with the avalanche bulletin and webcams.'],
   ['#btnStats', 'My day', 'Press Start to measure speed, vertical and distance and to draw your route. Press Stop when you’re done. Keep the app open on the screen while measuring.'],
   ['#friendsBtn', 'Friends', 'Start a group or join one. Friends you approve appear live on the map, and you choose when to share your own position.'],
-  ['#btnMe', 'Where am I?', 'Jumps to your position on the map.'],
+  ['#btnMe', 'Where am I?', 'Lost? This button shows you where you are on the map.'],
+  ['#snow', 'Ask me', 'This is me! Tap me and ask where things are, what’s open or when to head back. I work without signal too.'],
   ['#brand', 'Menu', 'Map style, 3D, the guide to run colours, and your settings. You can watch this tour again from there.'],
-  ['#btnSos', 'Emergency', 'Your exact position, rescue phone numbers to call, and a button that alerts your group.']
+  ['#btnSos', 'Emergency', 'Your exact position, rescue phone numbers to call, and a button that alerts your group. I hope you’ll never need it.']
 ];
 if (!store.get('welcomed2', false)) store.set('newUser', true);
 const tourDue = () => store.get('newUser', false) && !store.get('toured', false);
@@ -4399,7 +4631,7 @@ function tourStep(i) {
   tourAt = i; const [sel, title, text] = TOUR[i], last = i === TOUR.length - 1;
   let t = $('tour');
   if (!t) { t = document.createElement('div'); t.id = 'tour'; t.setAttribute('role', 'dialog'); t.setAttribute('aria-modal', 'true'); t.setAttribute('aria-labelledby', 'tourT'); document.body.appendChild(t); t.innerHTML = '<i id="tourHole"></i><div id="tourCard"></div>'; }
-  $('tourCard').innerHTML = `<div class="tr-top"><small>${i + 1} of ${TOUR.length}</small>${last ? '' : '<button id="tourSkip">Skip tour</button>'}</div><b id="tourT">${title}</b><p>${text}</p>
+  $('tourCard').innerHTML = (sel === '#snow' ? '' : peeker()) + `<div class="tr-top"><small>${i + 1} of ${TOUR.length}</small>${last ? '' : '<button id="tourSkip">Skip tour</button>'}</div><b id="tourT">${title}</b><p>${text}</p>
     <div class="btns">${i ? '<button class="btn alt" id="tourBack">Back</button>' : ''}<button class="btn brand" id="tourNext">${last ? 'Done' : 'Next'}</button></div>`;
   if (!last) $('tourSkip').onclick = tourEnd;
   if (i) $('tourBack').onclick = () => tourStep(i - 1);
@@ -4413,9 +4645,10 @@ function tourPlace() {
   const rs = [...document.querySelectorAll(sel)].map(e => e.getBoundingClientRect()), p = 6;
   const L = Math.min(...rs.map(r => r.left)) - p, T = Math.min(...rs.map(r => r.top)) - p, R = Math.max(...rs.map(r => r.right)) + p, B = Math.max(...rs.map(r => r.bottom)) + p;
   Object.assign(hole.style, { left: L + 'px', top: T + 'px', width: R - L + 'px', height: B - T + 'px' });
-  const h = card.offsetHeight, w = card.offsetWidth; let y = B + 14;
+  const pk = card.querySelector('.peeker'), up = pk ? 66 : 0, h = card.offsetHeight, w = card.offsetWidth; let y = B + 14 + up;   // room for the snowman looking over the edge
   if (y + h > H - 12) y = T - h - 14;   // no room below: above it
   if (y < 12) { y = Math.max(12, Math.min(H - h - 12, T)); }
+  if (pk) pk.style.display = y < up + 4 ? 'none' : '';
   card.style.transform = 'none'; card.style.top = y + 'px'; card.style.left = Math.max(12, Math.min(Wd - w - 12, (L + R) / 2 - w / 2)) + 'px';
 }
 window.addEventListener('resize', tourPlace);
@@ -4704,7 +4937,7 @@ function handleJoinHash() {
 
 // ---------- start ----------
 // ---------- opening animation ----------
-// The length is fixed in the CSS and doesn't wait for the network; here we only notice when it ends (or was tapped away).
+// The film and its length are in index.html and never wait for the network; here we only notice when it ends (or was tapped away).
 let splashDone = null; const splashGone = new Promise(r => (splashDone = r));
 {
   const s = $('splash'), gone = () => { if (s) s.remove(); splashDone(); };
@@ -4712,7 +4945,7 @@ let splashDone = null; const splashGone = new Promise(r => (splashDone = r));
   else {
     s.addEventListener('animationend', e => { if (e.target === s) gone(); });
     s.onclick = () => s.classList.add('out');
-    if (getComputedStyle(s).visibility === 'hidden') gone(); else setTimeout(gone, 5000);
+    if (getComputedStyle(s).visibility === 'hidden') gone(); else setTimeout(gone, 7000);
   }
 }
 const mapReady = new Promise(r => map.once('load', r));
@@ -4745,7 +4978,7 @@ function welcome(step) {
   if (step === 'mail') return signIn({ head: dots, sub: of, done: known => welcome(known ? 'gps' : 'who'), skip: next });
   if (step === 'who') {
     let emo = me.emoji || EMOJIS[1];
-    openSheet('Welcome to the 4 Vallées', `${dots}<div class="explain">Every run, lift and mountain restaurant in 2D and 3D, your friends live on the map, and turn-by-turn directions.</div>
+    openSheet('Hi! I’m the snowman', `${dots}<div class="explain">I’ll show you the app: runs, lifts and restaurants, your friends live on the map, and directions. First, tell me who you are.</div>
       <label class="f" for="obName">Your nickname</label><input class="t" id="obName" maxlength="20" value="${esc(me.name)}" placeholder="e.g. Ori" autocomplete="nickname">
       <label class="f">Your emoji on the map</label><div class="emojis" id="obEmo">${EMOJIS.map(e => `<button type="button" data-e="${e}" class="${e === emo ? 'sel' : ''}">${e}</button>`).join('')}</div>
       <div class="btns"><button class="btn brand" id="obNext">Next</button></div><button class="linkbtn" id="obSkip">Skip</button>`, of + ' · who you are', 'welcome');

@@ -8,7 +8,7 @@ import os, sys, subprocess
 if os.name == 'nt' and not sys.flags.utf8_mode: sys.exit(subprocess.call([sys.executable, '-X', 'utf8'] + sys.argv))   # Windows: read and write UTF-8
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 78      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 79      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -151,15 +151,18 @@ async def app_checks(cfg, L, site):
             await p.evaluate("()=>__haz.onHazard('a',null)")
             if await p.evaluate("()=>document.querySelectorAll('.hazpin').length"): o.append('a removed hazard stays on the map')
             await p.context.close(); lst('group.hazards', 'Hazards of the group: shown, warned about, removed; false ones refused', o, 0, None, cfg)
-        # the logo is on the screen before any of the big files has arrived
+        # the first picture is on the screen before any of the big files has arrived
         async def opening():
             c = await b.new_context(viewport={'width': 390, 'height': 700}); asked = []; hold = lambda r: asked.append(r.request.url.split('/')[-1][:40])   # never answered, like a very slow line
-            await c.route('**/*.js*', hold); await c.route('**/*css*', hold); p = await c.new_page(); await p.goto(url, wait_until='commit'); await p.wait_for_selector('#splash b', timeout=15000)
+            await c.route('**/*.js*', hold); await c.route('**/*css*', hold); p = await c.new_page(); await p.goto(url, wait_until='commit'); await p.wait_for_selector('#splash', timeout=15000)
             painted = await p.evaluate("()=>new Promise(r=>{const f=()=>{const e=performance.getEntriesByName('first-contentful-paint')[0];e?r(e.startTime):setTimeout(f,20)};f();setTimeout(()=>r(null),6000)})")
-            o = await p.evaluate("()=>{const out=[],s=document.getElementById('splash');for(const e of s.querySelectorAll('.sp-x path,b,small')){const a=e.getAnimations().length||e.parentElement.closest('.sp-x')&&e.closest('.sp-x').getAnimations().length;if(a||!e.getClientRects().length)out.push('not there from the first picture: '+(e.textContent||'the mountain'))}return out}")
+            o = await p.evaluate("()=>{const out=[],s=document.getElementById('splash'),v=s.querySelector('video');if(!getComputedStyle(s).backgroundImage.includes('data:image'))out.push('no picture until the film arrives');if(!v||!v.muted||!v.playsInline)out.push('the film would not start by itself on a phone');return out}")
             if painted is None: o.append('nothing is drawn until the big files arrive')
             if await p.evaluate("()=>performance.getEntriesByType('navigation')[0].loadEventEnd<=0"): o.append('the page is not finished before the big files: ' + ', '.join(asked[:3]))
-            await c.close(); lst('screen.opening', 'The logo is there at once when the app opens', o, 0, None, cfg)
+            await c.close(); c = await b.new_context(viewport={'width': 390, 'height': 700}); await c.route('**/opening.*', lambda r: r.abort()); p = await c.new_page(); await p.goto(url, wait_until='commit')
+            try: await p.wait_for_function("()=>window.maplibregl&&!document.getElementById('splash')", timeout=25000)
+            except Exception: o.append('without the film the opening never leaves')
+            await c.close(); lst('screen.opening', 'The first picture is there at once when the app opens', o, 0, None, cfg)
         # fingers: from the valley over the mountains and close in, seen from above, the camera never enters a mountain; runs stay while zooming out; what is tapped goes to the middle
         async def moving():
             p = await page(700)
@@ -176,7 +179,28 @@ async def app_checks(cfg, L, site):
                 if(!document.getElementById('sheet').classList.contains('open'))continue;const hl=m.getSource('hl')&&m.getSource('hl')._data,g=((hl&&(hl.geojson||hl))||{features:[]}).features.flatMap(z=>z.geometry.type==='Point'?[z.geometry.coordinates]:z.geometry.coordinates);if(!g.length)continue;const c=mid(g);ok=Math.hypot(c[0]-X,c[1]-Y)<70;if(!ok)out.push(kind+' '+(f.tags.name||id)+' lies '+Math.round(Math.hypot(c[0]-X,c[1]-Y))+' px from the middle');break}
                 if(ok===null)out.push('no '+kind+' could be tapped')}return out}"""); lst('view.tap-centre', 'What is tapped on the map moves to the middle of the screen', o, 0, None, cfg)
             o = await p.evaluate("""async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),out=[],P=__chk.PLACES,all=()=>['piste','lift'].map(l=>{const v=m.getPaintProperty(l,'line-opacity');return Array.isArray(v)?v[v.length-1]:v}),was=JSON.stringify(all());document.getElementById('sheetClose').click();await __plan({ll:[P[1][2],P[1][3]]},P[1][0],[P[0][2],P[0][3]]);await W(1500);if(!__nav.route||!__nav.route.steps.length)return ['no route to try it on'];
-              __nav.startNav(false);await W(800);if(all().some(v=>!(v<.5)))out.push('other runs and lifts are as strong as the route');if(!m.getLayer('route')||(m.getPaintProperty('route','line-opacity')??1)<1)out.push('the route itself is pale');document.getElementById('navX').click();await W(800);if(JSON.stringify(all())!==was)out.push('runs stay pale after the navigation');return out}"""); await p.context.close(); lst('nav.stands-out', 'While navigating only the route stands out', o, 0, None, cfg)
+              __nav.startNav(false);await W(800);if(all().some(v=>!(v<.5)))out.push('other runs and lifts are as strong as the route');for(const l of ['piste','lift','piste-casing','piste-glow'])if(typeof m.getPaintProperty(l,'line-opacity')!=='number')out.push(l+' goes pale only after the map is cut anew');if(!m.getLayer('route')||(m.getPaintProperty('route','line-opacity')??1)<1)out.push('the route itself is pale');document.getElementById('navX').click();await W(800);if(JSON.stringify(all())!==was)out.push('runs stay pale after the navigation');return out}"""); await p.context.close(); lst('nav.stands-out', 'While navigating only the route stands out', o, 0, None, cfg)
+        # the snowman: understands the questions, tells the truth about what is near, says when he doesn't know, an emergency goes straight to the help page, an alert is never under him
+        async def asking():
+            p = await page(700); at = await p.evaluate("()=>[__chk.PLACES[0][2],__chk.PLACES[0][3]]"); await p.context.close()
+            p = await page(700, dict(longitude=at[0], latitude=at[1], accuracy=6), 'he')
+            o = await p.evaluate("""async()=>{const W=t=>new Promise(r=>setTimeout(r,t)),$=i=>document.getElementById(i),out=[];if(!$('snow')||!window.__ask)return ['there is no snowman'];
+              const Q={wc:['איפה השירותים הקרובים?','יש פה שירותים','where is the nearest toilet'],food:['איפה אפשר לאכול?','אני רעב','הבר הכי קרוב'],open:['מה פתוח היום?','האם המסלול כבר סגור'],back:['מתי צריך לחזור?','מתי המעלית האחרונה'],friends:['איפה החברים שלי?'],wx:['מה מזג האוויר מחר?','כמה קר למעלה'],ava:['מה סכנת המפולות'],sos:['נפצעתי','חבר שלי שבר את הרגל','I am hurt'],clinic:['אני צריך רופא','כואבת לי הברך'],where:['איפה אני?'],run:['מסלול כחול קרוב'],lift:['איפה המעלית הכי קרובה'],none:['איזה מגפיים כדאי לקנות?','כמה עולה סקי פס','כבר מאוחר','who won the world cup']};
+              for(const k in Q)for(const q of Q[k]){const g=__ask.intent(q)[0];if(g!==k)out.push('“'+q+'” was understood as '+g+', not '+k)}
+              const last=()=>[...document.querySelectorAll('#askLog .a')].pop(),say=async q=>{await __ask.say(q);await W(300);return last()};
+              $('btnMe').click();for(let i=0;i<40&&!document.querySelector('.fm.me');i++)await W(300);$('snow').click();await W(400);if(!$('askBox'))return [...out,'a tap on the snowman opens nothing'];
+              const b=$('askBox').getBoundingClientRect();if(b.left<0||b.right>innerWidth||b.top<0||b.bottom>innerHeight)out.push('the panel leaves the screen');
+              const a=await say('איפה השירותים הקרובים?'),r=a.querySelector('[data-wc]'),P=__chk.PLACES[0],D=__haz.TOILETS.map(w=>__chk.dist([P[2],P[3]],[w[1],w[2]]));if(!r)out.push('no toilets in the answer');else if(D[+r.dataset.wc]>Math.min(...D)+60)out.push('the first toilet is not the nearest');if(!a.querySelector('[data-nav]'))out.push('no way to the toilets is offered');
+              const u=await say('איזה מגפיים כדאי לקנות?');if(!/לא יודע/.test(u.textContent)||!u.querySelector('[data-ask]'))out.push('does not say that he does not know');
+              for(const q of ['מתי צריך לחזור?','מה פתוח היום?','איפה אני?','מה סכנת המפולות'])if((await say(q)).textContent.trim().length<8||/השתבש/.test(last().textContent))out.push('no answer to “'+q+'”');
+              for(const e of document.querySelectorAll('#askLog *'))if(!e.closest('[data-raw]')&&!e.children.length&&/[a-z]{3,} [a-z]{2,} [a-z]{2,}/.test(e.textContent))out.push('not translated: “'+e.textContent.slice(0,60)+'”');
+              const h=await say('<img src=x onerror=window.HACK=1>');if(document.querySelector('#askLog img')||window.HACK)out.push('a question can run as a program');
+              const s=await say('נפצעתי'),g=s.querySelector('[data-go=btnSos]');if(!g)out.push('an injury does not lead to the emergency page');else{g.click();await W(700);if($('ask')||!$('sheet').classList.contains('open')||!document.querySelector('#sheetBody a[href="tel:144"]'))out.push('the emergency page did not open')}
+              $('sheetClose').click();$('snow').click();await W(300);$('btnWx').onclick();await W(600);if($('ask'))out.push('the panel stays above a sheet that opens');return out}"""); await p.context.close()
+            c = await b.new_context(viewport={'width': 375, 'height': 667}); p = await c.new_page(); await p.goto(url)
+            try: await p.wait_for_function("()=>{const k=document.querySelector('#sheet.open>.peeker');if(!k)return false;const r=k.getBoundingClientRect();return r.top>=0&&r.width>50&&r.bottom<innerHeight}", timeout=30000)
+            except Exception: o.append('a new user is not welcomed by the snowman')
+            await c.close(); lst('ask.snowman', 'The snowman answers correctly, and says when he doesn’t know', o, 0, None, cfg)
         # after an upload the phone shows the new version at the first opening, and the update button brings it at the first press
         async def updating():
             now = {'v': 901}
@@ -202,7 +226,7 @@ async def app_checks(cfg, L, site):
             await p.wait_for_timeout(1500); now['v'] = 903; await p.evaluate("()=>{document.getElementById('btnSet').click();document.getElementById('stCheck').click()}")
             if not await reach(p, 903): o.append('the update button brings back the old version')
             await c.close(); sv.shutdown(); lst('screen.update', 'A new version is there at the first opening', o, 0, None, cfg)
-        if os.environ.get('RC_TEST_UPDATE'): await updating() if os.environ['RC_TEST_UPDATE'] == '1' else await moving(); await b.close(); srv.shutdown(); return
+        if os.environ.get('RC_TEST_UPDATE'): await {'1': updating, '3': asking}.get(os.environ['RC_TEST_UPDATE'], moving)(); await b.close(); srv.shutdown(); return
         if cfg.get('_only_routes') and os.environ.get('RC_TEST_MARKS'): await marks(); await b.close(); srv.shutdown(); lst('screen.errors', 'No program errors', errs, 0, None, cfg); return   # only for selftest.py
         if part in (0, 1):   # part 1: routes, 3D view, taps, search, tour
             p = await page(300); o = await p.evaluate('(' + open(HERE + '/page.js', encoding='utf-8').read().split('\n', 1)[1].strip() + ')(1)'); await p.context.close(); B = o['bad']; n = o['counts']
@@ -264,10 +288,11 @@ async def app_checks(cfg, L, site):
               document.body.classList.remove('navigating');$('navBar').classList.remove('sim');N.forEach((i,k)=>$(i).hidden=was[k]);return out}''', pick[0][1]); lst('screen.home', 'Search opens on Areas; SOS always within reach', o, 0, None, cfg); await p.context.close()
             p = await page(h=667); left = await p.evaluate('''async()=>{const W=t=>new Promise(r=>setTimeout(r,t)),out=[];document.getElementById('btnSet').click();await W(400);document.getElementById('stTour').click();await W(600);
               for(let i=0;i<30&&document.getElementById('tour');i++){const c=document.getElementById('tourCard').getBoundingClientRect(),h=document.getElementById('tourHole'),b=h.getBoundingClientRect(),n=document.getElementById('tourT').textContent;await W(350);const q=h.getBoundingClientRect();
-                if(c.left<0||c.top<0||c.right>innerWidth||c.bottom>innerHeight)out.push(n+': the text leaves the screen');if(!h.className&&(q.width<30||q.top<c.bottom&&q.bottom>c.top&&q.left<c.right&&q.right>c.left))out.push(n+': the text covers the button');document.getElementById('tourNext').click();await W(50)}
+                if(c.left<0||c.top<0||c.right>innerWidth||c.bottom>innerHeight)out.push(n+': the text leaves the screen');if(!h.className&&(q.width<30||q.top<c.bottom&&q.bottom>c.top&&q.left<c.right&&q.right>c.left))out.push(n+': the text covers the button');const s=document.querySelector('#tourCard .peeker'),k=s&&s.getBoundingClientRect();if(!s&&n!=='Ask me'||s&&(document.querySelectorAll('#'+s.querySelector('clipPath').id).length!==1))out.push(n+': the snowman is missing');if(k&&(k.width<50||k.top<0||!h.className&&q.top<k.bottom&&q.bottom>k.top&&q.left<k.right&&q.right>k.left))out.push(n+': the snowman leaves the screen or covers the button');document.getElementById('tourNext').click();await W(50)}
               if(document.getElementById('tour'))out.push('the tour does not end');return out}'''); await p.context.close(); lst('screen.tour', 'The tour points at real buttons and fits a small phone', left, 0, None, cfg)
         else: await p.context.close()
-        if part in (0, 2): await hebrew(T[0][2]); await sos_tour(); await places(); await marks(); await opening(); await updating(); await moving()   # part 2: Hebrew, SOS, places, signs, hazards, opening, updating, moving
+        if part in (0, 2): await hebrew(T[0][2]); await sos_tour(); await places(); await marks()   # part 2: Hebrew, SOS, places, signs, hazards
+        if part in (0, 4): await opening(); await updating(); await moving(); await asking()   # part 4: opening, updating, moving, the snowman
         if part in (0, 3):   # part 3: bars, tidy map, first aid, smoothness, measuring
             p = await page(667); o = await p.evaluate("""async()=>{const $=i=>document.getElementById(i),I=['backBar','meetBar','speedo'];$('backTxt').textContent='A long text that needs several lines in the bar. '.repeat(3);$('meetTxt').textContent='Meet at a place with a rather long name · 14:30';for(const i of I)$(i).hidden=false;document.body.classList.add('two-bars');
               await new Promise(r=>setTimeout(r,500));const b=I.map(i=>$(i).getBoundingClientRect()),out=[];for(let i=0;i<2;i++)if(b[i+1].top<b[i].bottom)out.push(I[i]+' covers '+I[i+1]);return out}"""); await p.context.close(); lst('screen.bars', 'The bars at the top never cover each other or the speed', o, 0, None, cfg)
@@ -331,7 +356,7 @@ def resort_checks(cfg, app):
         c = cfg.get('confirmed_by_hand', {}).get(k); rec('hand.'+k, t + ' checked against the official source', True if c else None, c or 'needs a look by hand')
 
 def main():
-    a = argparse.ArgumentParser(); a.add_argument('resort'); a.add_argument('--app', default=os.path.join(HERE, '..') if os.path.exists(os.path.join(HERE, '..', 'app.js')) else os.path.join(HERE, '..', '4vallees')); a.add_argument('--part', type=int, default=0, choices=[0, 1, 2, 3], help='only a third of the screen checks, so that three computers can share them'); a.add_argument('--only-routes', action='store_true', help='skip the slower screen checks (never enough for a verdict)'); a.add_argument('--report', default=os.path.join(HERE, 'reports')); a = a.parse_args()
+    a = argparse.ArgumentParser(); a.add_argument('resort'); a.add_argument('--app', default=os.path.join(HERE, '..') if os.path.exists(os.path.join(HERE, '..', 'app.js')) else os.path.join(HERE, '..', '4vallees')); a.add_argument('--part', type=int, default=0, choices=[0, 1, 2, 3, 4], help='only a quarter of the screen checks, so that three computers can share them'); a.add_argument('--only-routes', action='store_true', help='skip the slower screen checks (never enough for a verdict)'); a.add_argument('--report', default=os.path.join(HERE, 'reports')); a = a.parse_args()
     cfg = json.load(open(a.resort, encoding='utf-8')); base = os.path.dirname(os.path.dirname(os.path.abspath(a.resort))); here = os.path.dirname(os.path.abspath(a.resort)); L = dict(DEFAULT, **cfg.get('limits', {}))
     rd = lambda p: json.load(open(p if os.path.isabs(p) else next(q for q in (os.path.join(here, p), os.path.join(base, p), os.path.join(a.app, p)) if os.path.exists(q)), encoding='utf-8'))
     cfg['_osm'] = rd(cfg['data']); cfg['_status'] = rd(cfg['status']) if cfg.get('status') else None
@@ -344,5 +369,5 @@ def main():
     if a.only_routes: rec('screen.skipped', 'Screen checks', None, 'skipped')
     f = [r for r in RES if r['ok'] is False]; u = [r for r in RES if r['ok'] is None]; verdict = 'FAIL' if f else 'NOT COMPLETE' if u else 'PASS'
     os.makedirs(a.report, exist_ok=True); json.dump(dict(resort=cfg['name'], when=datetime.datetime.now().isoformat(timespec='minutes'), verdict=verdict, results=RES), open(os.path.join(a.report, cfg['id'] + '.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-    print(f"\n{cfg['name']}{', part ' + str(a.part) + ' of 3' if a.part else ''}: {verdict} – {len(RES)-len(f)-len(u)} passed, {len(f)} failed, {len(u)} not checked"); sys.exit(0 if verdict == 'PASS' else 1 if f else 2)
+    print(f"\n{cfg['name']}{', part ' + str(a.part) + ' of 4' if a.part else ''}: {verdict} – {len(RES)-len(f)-len(u)} passed, {len(f)} failed, {len(u)} not checked"); sys.exit(0 if verdict == 'PASS' else 1 if f else 2)
 if __name__ == '__main__': main()

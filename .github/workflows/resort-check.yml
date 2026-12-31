@@ -10,7 +10,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { part: [1, 2, 3] } }   # three computers share the check
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }   # four computers share the check
     env: { RESORT: '${{ inputs.resort }}' }
     steps:
       - uses: actions/checkout@v4

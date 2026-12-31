@@ -6,7 +6,7 @@ const APP_CACHE = 'fv4-app-2';
 const TILE_CACHE = 'fv4-tiles-1';
 const TILE_HOSTS = ['fonts.gstatic.com', 'fonts.googleapis.com', 's3.amazonaws.com', 'tiles.mapterhorn.com', 'wmts.geo.admin.ch', 'tiles.openfreemap.org', 'tile.opentopomap.org', 'server.arcgisonline.com', 'tiles.opensnowmap.org'];
 const MAX_TILES = 14000, SLOW_MS = 3000;
-const CORE = ['maplibre-gl.js', 'maplibre-gl.css', 'mqtt.min.js', 'maplibre-contour.min.js', 'manifest.webmanifest', 'icon-192.png', 'osm.json', 'status/status.json'];
+const CORE = ['maplibre-gl.js', 'maplibre-gl.css', 'mqtt.min.js', 'maplibre-contour.min.js', 'manifest.webmanifest', 'icon-192.png', 'opening.jpg', 'opening.mp4', 'osm.json', 'status/status.json'];
 
 const scope = () => self.registration.scope;                       // …/4vallees/
 const homeKey = () => scope();
@@ -55,8 +55,15 @@ async function stamp(res, v) {   // remember which version a saved script is
 async function appFile(req, ev) {
   const cache = await caches.open(APP_CACHE), key = keyOf(req.url), v = verOf(req.url);
   const hit = await cache.match(key);
+  if (/\.mp4$/.test(key)) {   // iPhones ask for a film in pieces and refuse a whole file
+    if (!hit) return fetch(req);
+    ev.waitUntil(fetch(key, { cache: 'no-cache' }).then(r => r.status === 200 ? cache.put(key, r) : 0).catch(() => {}));
+    const m = /bytes=(\d+)-(\d*)/.exec(req.headers.get('range') || ''); if (!m) return hit;
+    const all = await hit.blob(), a = +m[1], z = Math.min(m[2] ? +m[2] : all.size - 1, all.size - 1);
+    return a > z ? new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + all.size } }) : new Response(all.slice(a, z + 1), { status: 206, headers: { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Content-Length': String(z - a + 1), 'Content-Range': `bytes ${a}-${z}/${all.size}` } });
+  }
   if (v && hit && hit.headers.get('x-v') === v) return hit;         // this exact version is already saved
-  if (hit && /\.(png|css|webmanifest)$|\/(maplibre|mqtt)[^/]*\.js$/.test(key)) { ev.waitUntil(fetch(req).then(r => r.ok ? cache.put(key, r) : 0).catch(() => {})); return hit; }   // libraries hardly ever change
+  if (hit && /\.(png|jpg|css|webmanifest)$|\/(maplibre|mqtt)[^/]*\.js$/.test(key)) { ev.waitUntil(fetch(req).then(r => r.ok ? cache.put(key, r) : 0).catch(() => {})); return hit; }   // libraries hardly ever change
   const page = req.mode === 'navigate';   // the page itself: the saved copy opens at once, the newest is fetched meanwhile and opens next time
   const net = (page ? fetch(req.url, { cache: 'no-cache' }) : fetch(req)).then(async res => {
     if (res.ok) { const copy = res.clone(); ev.waitUntil(stamp(copy, v).then(r => cache.put(key, r)).catch(() => {})); }
