@@ -980,6 +980,35 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "What’s open today?":"מה פתוח היום?",
 "When should I head back?":"מתי צריך לחזור?",
 "Where are my friends?":"איפה החברים שלי?",
+"Coffee nearby":"קפה קרוב",
+"A bar nearby":"בר קרוב",
+"The nearest lift":"המעלית הקרובה",
+"A blue run nearby":"מסלול כחול קרוב",
+"A red run nearby":"מסלול אדום קרוב",
+"A black run nearby":"מסלול שחור קרוב",
+"When do the lifts close?":"מתי המעליות נסגרות?",
+"Today’s weather":"מזג האוויר היום",
+"Tomorrow’s weather":"מזג האוויר מחר",
+"See the mountain live":"לראות את ההר בשידור חי",
+"How much did I ski today?":"כמה גלשתי היום?",
+"How do we set a meeting point?":"איך קובעים נקודת מפגש?",
+"How do I mark a hazard?":"איך מסמנים סכנה?",
+"How do I get directions?":"איך מנווטים למקום?",
+"What do the colours mean?":"מה אומרים הצבעים?",
+"What works without signal?":"מה עובד בלי קליטה?",
+"I need a doctor":"אני צריך רופא",
+"Someone is hurt":"מישהו נפצע",
+"Around me":"סביבי",
+"With friends":"עם חברים",
+"Help":"עזרה",
+"More questions":"עוד שאלות",
+"Closes at §":"נסגרת ב־$1",
+"Closed at §":"נסגרה ב־$1",
+"The sign at the lift always comes first.":"השלט במעלית תמיד קובע.",
+"Press and hold the map where you want to meet, then tap “👋 Let’s meet”. Your friends see the place, the way there and when each one arrives.":"לחצו לחיצה ארוכה על המפה במקום שבו תרצו להיפגש, ואז על ״👋 בואו ניפגש״. החברים יראו את המקום, איך להגיע ומתי כל אחד מגיע.",
+"You need a group for that. After you start or join one, press and hold the map where you want to meet.":"בשביל זה צריך קבוצה. אחרי שתפתחו קבוצה או תצטרפו לאחת, לחצו לחיצה ארוכה על המפה במקום שבו תרצו להיפגש.",
+"Tap a run, a lift or a restaurant on the map, or search for it, and then “Take me there”.":"לחצו על מסלול, מעלית או מסעדה במפה, או חפשו אותם, ואז על ״קחו אותי לשם״.",
+"The resorts’ live cameras are at the bottom of the weather window. They need signal.":"המצלמות החיות של האתרים נמצאות בתחתית החלון של מזג האוויר. צריך בשבילן קליטה.",
 "Find a place to eat":"למצוא מקום לאכול",
 "What’s open":"מה פתוח",
 "One moment…":"רגע אחד…",
@@ -4246,6 +4275,10 @@ const ASK_RE = Object.fromEntries(Object.entries({
   open: `פתוח|פתוחים|פתוחות|סגור|נסגר|נפתח|נפתחת|\\bopen|\\bclose`,
   friends: `חבר(?:ים|יי|ות|ה)?(?![\\u05d0-\\u05ea])|חבריי|הקבוצה|friend|my group`,
   wx: `מזג|טמפרט|תחזית|מעלות|${heb('שלג|שמש|רוח|גשם|ערפל')}|(?:^|[^\\u05d0-\\u05ea])(?:קר|חם)(?![\\u05d0-\\u05ea])|weather|forecast|\\bsnow(?!man)|\\bwind|\\bcold\\b|temperature|\\bsun`,
+  close: `(?:מתי|עד מתי|באיזו שעה|שעות).*(?:רכבל|מעלית|מעליות).*(?:נסגר|סוגר|פתוח|עובד)|(?:מתי|עד מתי|באיזו שעה).*(?:נסגר|סוגר|פתוח|עובד).*(?:רכבל|מעלית|מעליות)|(?:when|what time|until when).*(?:lift|gondola).*(?:clos|open)|(?:when|what time).*clos.*(?:lift|gondola)`,
+  meet: `להיפגש|להפגש|ניפגש|נפגש|נפגשים|מפגש|\\bmeet`,
+  nav: `לנווט|מנווט|ניווט|navigat|directions`,
+  cams: `מצלמ|שידור חי|webcam|\\bcameras?\\b`,
   stats: `גלשתי|מהירות|כמה קילומטר|סטטיסטיקה|how (?:far|fast)|my speed|top speed|skied`,
   where: `איפה אני(?! יכול)|איפה אנחנו(?! יכול)|המיקום שלי|where am i|where are we|my location`,
   hazard: `סכנה|לסמן|סימון|hazard|\\bmark`,
@@ -4286,7 +4319,7 @@ const askLocate = () => myPos ? '' : '<button class="btn alt" data-locate>Use my
 function askNear(list, place, none) {   // [{ll, attr, name, sub}] → the three nearest and a way to the first
   const me = place ? null : askHere(), c = map.getCenter(), from = place ? [place[2], place[3]] : me || [c.lng, c.lat];
   const L = list.map(x => ({ ...x, d: dist(from, x.ll) })).sort((a, b) => a.d - b.d).slice(0, 3); if (!L.length) return askP(none);
-  return askP(place ? `Nearest to ${esc(place[0])}, in a straight line:` : me ? 'Nearest to you, in a straight line:' : 'I don’t have your position on the mountain. Nearest to the middle of the map, in a straight line:') + L.map(x => askRow(x.attr, x.name, x.sub, fmtM(x.d))).join('') + askNav(L[0].ll, L[0].label || L[0].name) + (place || me ? '' : askLocate());
+  return askP(place ? `Nearest to ${esc(place[0])}, in a straight line:` : me ? 'Nearest to you, in a straight line:' : 'I don’t have your position on the mountain. Nearest to the middle of the map, in a straight line:') + L.map(x => askRow(x.attr, x.name, x.sub, fmtM(x.d))).join('') + (L[0].shut ? '' : askNav(L[0].ll, L[0].label || L[0].name)) + (place || me ? '' : askLocate());
 }
 const nearestOn = (f, from) => f.coords.reduce((b, p) => dist(p, from) < dist(b, from) ? p : b, f.coords[0]);
 const askOnce = L => { const seen = new Set(); return L.filter(x => !seen.has(x.name) && seen.add(x.name)); };   // one run is many pieces on the map
@@ -4295,9 +4328,23 @@ const askHours = f => { const o = f.tags.opening_hours, h = o && hoursToday(o); 
 const askKind = f => f.kind === 'lift' ? (LIFT[f.ltype] || {}).name || 'Lift' : (DIFF[f.tags['piste:difficulty']] || DIFF_UNKNOWN).ch + ' run';
 const askStatus = fid => { const s = stByFid.get(fid); if (!statusFresh()) return 'I don’t have today’s list, so I don’t know if it’s open.'; if (!s) return 'It isn’t in the resort’s list, so I don’t know if it’s open.';
   return s.status === 'closed' ? closedTxt() : (s.status === 'open' ? 'Open today' : 'Due to open today') + (s.hours ? ' · ' + s.hours.replace('-', '–') : ''); };
-const ASK_CHIPS = [['wc', 'Where are the nearest toilets?'], ['open', 'What’s open today?'], ['back', 'When should I head back?'], ['friends', 'Where are my friends?']];
-const ASK_MORE = [['food', 'Find a place to eat'], ['open', 'What’s open'], ['wx', 'Weather'], ['friends', 'Where are my friends?'], ['back', 'When should I head back?']];
-const askChips = L => `<div class="askchips">${L.map(([k, t]) => `<button data-ask="${k}">${t}</button>`).join('')}</div>`;
+// every question that can be tapped: [which answer, what it needs, the words]
+const ASK_Q = {
+  wc: ['wc', '', 'Where are the nearest toilets?'], food: ['food', '', 'Find a place to eat'], cafe: ['food', 'coffee', 'Coffee nearby'], bar: ['food', 'bar', 'A bar nearby'],
+  lift: ['lift', '', 'The nearest lift'], blue: ['run', 'blue', 'A blue run nearby'], red: ['run', 'red', 'A red run nearby'], black: ['run', 'black', 'A black run nearby'], where: ['where', '', 'Where am I?'],
+  open: ['open', '', 'What’s open today?'], close: ['close', '', 'When do the lifts close?'], back: ['back', '', 'When should I head back?'], wx: ['wx', '', 'Today’s weather'], wx1: ['wx', 'tomorrow', 'Tomorrow’s weather'], cams: ['cams', '', 'See the mountain live'], ava: ['ava', '', 'Avalanche danger'], stats: ['stats', '', 'How much did I ski today?'],
+  friends: ['friends', '', 'Where are my friends?'], meet: ['meet', '', 'How do we set a meeting point?'], hazard: ['hazard', '', 'How do I mark a hazard?'],
+  nav: ['nav', '', 'How do I get directions?'], colors: ['colors', '', 'What do the colours mean?'], offline: ['offline', '', 'What works without signal?'], clinic: ['clinic', '', 'I need a doctor'], sos: ['sos', '', 'Someone is hurt']
+};
+const ASK_ALL = [['Around me', ['wc', 'food', 'cafe', 'bar', 'lift', 'blue', 'red', 'black', 'where']], ['Today', ['open', 'close', 'back', 'wx', 'wx1', 'cams', 'ava', 'stats']], ['With friends', ['friends', 'meet', 'hazard']], ['Help', ['nav', 'colors', 'offline', 'clinic', 'sos']]];
+// what people usually want to know after each answer
+const ASK_NEXT = { wc: ['food', 'lift'], food: ['wc', 'cafe', 'bar'], run: ['open', 'lift'], lift: ['close', 'back'], open: ['close', 'wx'], close: ['back', 'open'], back: ['close', 'wx1'], friends: ['meet', 'back'], meet: ['friends', 'food'], wx: ['wx1', 'cams', 'wx'], cams: ['wx', 'ava'], ava: ['wx', 'open'], stats: ['friends', 'back'], where: ['lift', 'wc'], hazard: ['friends', 'ava'], nav: ['colors', 'offline'], offline: ['nav', 'colors'], colors: ['blue', 'nav'], named: ['open', 'close'], place: ['open', 'back'], thanks: ['open', 'food'] };
+const askChips = (L, more = true) => `<div class="askchips">${L.map(k => `<button data-ask="${k}">${ASK_Q[k][2]}</button>`).join('')}${more ? '<button data-ask="all" class="more">More questions</button>' : ''}</div>`;
+function askStart() {   // the first four fit the time of day at the resort
+  const h = +new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Europe/Zurich' }), who = grp ? 'friends' : 'lift';
+  return h >= 17 || h < 5 ? ['wx1', 'food', 'stats', grp ? 'friends' : 'open'] : h >= 14 ? ['back', 'wc', 'close', who] : h >= 11 ? ['food', 'wc', 'back', who] : ['open', 'wx', 'wc', who];
+}
+const askNext = it => { const tm = it[0] === 'wx' && /מחר(?!תיים)|tomorrow/i.test(it[1]), L = (ASK_NEXT[it[0]] || []).filter(k => ASK_Q[k][0] !== it[0] || (it[0] === 'wx' ? tm === (k === 'wx') : ASK_Q[k][1] !== it[1])).slice(0, 2); return L.length ? `<div class="asknext">${askChips(L)}</div>` : ''; };
 
 const ASK = {
   sos: () => askP('<b>In an emergency don’t wait for me.</b> Here are your exact position, the rescue numbers and the alert to your group:') + askGo('btnSos', 'Emergency help', 'red'),
@@ -4313,6 +4360,13 @@ const ASK = {
   lift: (q, pl) => { const me = pl ? [pl[2], pl[3]] : askHere() || map.getCenter().toArray(), L = [];
     for (const [fid, f] of DB.byId) if (f.kind === 'lift' && NAV_LIFTS.has(f.ltype) && f.tags.name && !isClosed(fid)) L.push({ ll: f.coords[0], attr: `data-fid="${esc(fid)}"`, name: f.tags.name, sub: (LIFT[f.ltype] || {}).name || 'Lift' });
     return askNear(askOnce(L.sort((a, b) => dist(me, a.ll) - dist(me, b.ll))), pl, 'I didn’t find one on the map.') + askN(statusFresh() ? 'Without the ones the resort says are closed.' : 'I don’t have today’s list, so some may be closed.'); },
+  close: (q, pl) => { if (!statusFresh()) return askP('I don’t have today’s closing times, so I can’t say when. Look at the signs at the lifts.');
+    const me = pl ? [pl[2], pl[3]] : askHere() || map.getCenter().toArray(), L = [];
+    for (const [fid, f] of DB.byId) { const c = f.kind === 'lift' && NAV_LIFTS.has(f.ltype) && f.tags.name && !isClosed(fid) && closeTime(fid); if (c) L.push({ shut: c < Date.now(), ll: f.coords[0], attr: `data-fid="${esc(fid)}"`, name: f.tags.name, sub: c < Date.now() ? `Closed at ${hm(c)}` : `Closes at ${hm(c)}` }); }
+    return askNear(askOnce(L.sort((a, b) => dist(me, a.ll) - dist(me, b.ll))), pl, 'I don’t have today’s closing times, so I can’t say when. Look at the signs at the lifts.') + (L.length ? askN('The sign at the lift always comes first.') : ''); },
+  meet: () => askP(grp ? 'Press and hold the map where you want to meet, then tap “👋 Let’s meet”. Your friends see the place, the way there and when each one arrives.' : 'You need a group for that. After you start or join one, press and hold the map where you want to meet.') + askGo('friendsBtn', 'Friends', 'brand'),
+  nav: () => askP('Tap a run, a lift or a restaurant on the map, or search for it, and then “Take me there”.') + askGo('btnSearch', 'Search', 'brand'),
+  cams: () => askP('The resorts’ live cameras are at the bottom of the weather window. They need signal.') + askGo('btnWx', 'Weather', 'brand'),
   open: () => { if (!ST || !statusFresh()) return askP('I don’t have today’s list, so I don’t know what’s open. It needs a moment of signal.');
     const l = ST.lifts.filter(runningToday).length, rs = (ST.slopes || []).filter(x => !isLink(x)), r = rs.filter(runningToday).length;
     return askP(stEarly() ? `Open or due to open today: ${l} of ${ST.lifts.length} lifts and ${r} of ${rs.length} runs.` : `Open today: ${l} of ${ST.lifts.length} lifts and ${r} of ${rs.length} runs.`) + '<button class="btn brand" id="openToday">See what’s closed</button>'; },
@@ -4344,20 +4398,23 @@ const ASK = {
   colors: () => askP('Blue is easy, red is intermediate and black is difficult. Yellow routes are not groomed.') + askGo('btnLegend', 'Guide', 'brand'),
   named: L => L.map(x => askRow(`data-fid="${esc(x.fid)}"`, x.name, x.f.kind === 'resto' ? askHours(x.f) : x.f.kind === 'station' ? 'Lift station' : askKind(x.f) + ' · ' + askStatus(x.fid))).join('') + (L.length === 1 ? askNav(L[0].f.coords[0], L[0].name) : askN('Tap one to see it on the map and get directions.')),
   place: p => askP(`${esc(p[0])} is on the map. Shall we go?`) + askNav([p[2], p[3]], p[0]) + `<button class="btn alt" data-fly="${p[2]},${p[3]},${p[4]}">Show on map</button>`,
-  hello: () => askP('Hi! What would you like to know?') + askChips(ASK_CHIPS),
+  hello: () => askP('Hi! What would you like to know?') + askChips(askStart()),
   thanks: () => askP('You’re welcome! Have fun on the mountain.'),
-  none: () => askP('That I don’t know. This is what I can help with:') + askChips(ASK_MORE)
+  none: () => askP('That I don’t know. This is what I can help with:') + askChips(['food', 'open', 'wx', 'friends', 'back'])
 };
 const askHas = (k, q) => ASK_RE[k].test(q);
 function askIntent(q) {   // the question → [which answer, what it needs]
   if (askHas('sos', q)) return ['sos'];
   const pl = askPlace(q);
   for (const k of ['clinic', 'ava', 'wc', 'food']) if (askHas(k, q)) return [k, q, pl];
+  if (askHas('meet', q)) return ['meet'];
   const fr = grp && visibleFriends().some(f => f.name && String(f.name).length > 1 && q.toLowerCase().includes(String(f.name).toLowerCase()));
   if (fr || askHas('friends', q)) return ['friends', q];
   const named = pl && !askHas('open', q) ? [] : askNamed(q); if (named.length) return ['named', named];
+  if (askHas('close', q)) return ['close', q, pl];
   if (askHas('back', q)) return pl ? ['place', pl] : ['back', q];
   if (ASK_COLOR.some(([re]) => re.test(q)) && askHas('run', q)) return ['run', q, pl];
+  if (askHas('nav', q) && !pl) return ['nav']; if (askHas('cams', q)) return ['cams'];
   for (const k of ['open', 'hazard', 'offline', 'colors', 'wx', 'stats', 'where']) if (askHas(k, q)) return [k, q, pl];
   if (askHas('lift', q)) return ['lift', q, pl]; if (askHas('run', q)) return ['run', q, pl];
   if (pl) return ['place', pl];
@@ -4368,11 +4425,11 @@ function askIntent(q) {   // the question → [which answer, what it needs]
 function askHide() { const e = $('ask'); if (e) e.remove(); }
 function askShow() {
   askHide(); closeSheet(); const el = document.createElement('div'); el.id = 'ask';
-  el.innerHTML = `<div id="askBox" role="dialog" aria-modal="true" aria-labelledby="askT"><div id="askHead">${SNOW.replace(/snG/g, 'snG2')}<b id="askT">Ask me</b><button id="askX">Close</button></div><form id="askForm"><input id="askIn" class="t" type="text" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Write a question…" aria-label="Write a question…"><button class="btn brand">Send</button></form><div id="askLog" aria-live="polite"><div class="a"><p>Hi! How can I help?</p>${askChips(ASK_CHIPS)}</div></div></div>`;
+  el.innerHTML = `<div id="askBox" role="dialog" aria-modal="true" aria-labelledby="askT"><div id="askHead">${SNOW.replace(/snG/g, 'snG2')}<b id="askT">Ask me</b><button id="askX">Close</button></div><form id="askForm"><input id="askIn" class="t" type="text" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Write a question…" aria-label="Write a question…"><button class="btn brand">Send</button></form><div id="askLog" aria-live="polite"><div class="a"><p>Hi! How can I help?</p>${askChips(askStart())}</div></div></div>`;
   document.body.appendChild(el); askFit();
   $('askForm').onsubmit = e => { e.preventDefault(); const q = $('askIn').value.trim(); if (!q) return; $('askIn').value = ''; $('askIn').blur(); askSay(q, askIntent(q)); };   // the keyboard closes, so the whole answer is seen
   el.onclick = e => { if (e.target === el || e.target.closest('#askX')) return askHide();
-    const c = e.target.closest('[data-ask]'); if (c) return askSay(c.textContent, [c.dataset.ask, '', null]);
+    const c = e.target.closest('[data-ask]'); if (c) { const k = ASK_Q[c.dataset.ask]; return k ? askSay(c.textContent, [k[0], k[1], null]) : askEvery(); }
     const l = e.target.closest('[data-locate]'); if (l) { const again = l.closest('.a').again; startGeo(); l.disabled = true; l.textContent = 'Finding you…'; const t0 = Date.now(), iv = setInterval(() => { if (!l.isConnected) return clearInterval(iv); if (myPos) { clearInterval(iv); askFill(l.closest('.a'), again); } else if (Date.now() - t0 > 20000) { clearInterval(iv); l.disabled = false; l.textContent = 'No position yet – try again'; } }, 500); return; }
     const g = e.target.closest('[data-go]'); if (g) { askHide(); $(g.dataset.go).click(); return; }
     if (e.target.closest('[data-nav],[data-fid],[data-wc],[data-clinic],[data-friend],[data-fly],#openToday')) setTimeout(askHide, 0); };   // the map or a sheet takes over
@@ -4380,11 +4437,12 @@ function askShow() {
 async function askFill(a, it) {
   a.again = it; a.innerHTML = '<p class="note">One moment…</p>';
   let h; try { h = await ASK[it[0]](...(it.length > 1 ? it.slice(1) : [''])); } catch (e) { console.warn('ask', e); h = askP('Something went wrong and I couldn’t check. Try again.'); }
-  if (!a.isConnected) return; a.innerHTML = h; if (!['sos', 'clinic', 'none'].includes(it[0])) snowDo('nod'); a.parentElement.scrollTop = 0;
+  if (!a.isConnected) return; a.innerHTML = h + askNext(it); if (!['sos', 'clinic', 'none'].includes(it[0])) snowDo('nod'); a.parentElement.scrollTop = 0;
 }
 function askSay(q, it) {
   const log = $('askLog'); if (!log) return; const b = document.createElement('div'); b.className = 'q'; b.dataset.raw = ''; b.textContent = q; const a = document.createElement('div'); a.className = 'a'; log.replaceChildren(b, a); return askFill(a, it);   // one question at a time: a new one takes the place of the last
 }
+function askEvery() { const log = $('askLog'), a = document.createElement('div'); a.className = 'a every'; a.innerHTML = ASK_ALL.map(([t, L]) => `<h4>${t}</h4>${askChips(L, false)}`).join(''); log.replaceChildren(a); log.scrollTop = 0; }   // everything he can answer, by subject
 // the keyboard must not cover the line you write in
 // The line is at the top of the panel, above any keyboard, so an iPhone has no reason to move the page. The panel itself never moves: the numbers an iPhone reports while its keyboard opens can't be trusted.
 // Only its lower end comes up, so that the answers can be read to the last line.
@@ -4417,7 +4475,7 @@ map.on('movestart', () => { if (document.querySelector('[data-do]')) snowStop();
 snowNext = setTimeout(snowLive, 5000);
 if (location.hostname === 'localhost') window.__snow = { do: snowDo, all: Object.keys(SNOW_DO) };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') askHide(); });
-if (location.hostname === 'localhost') window.__ask = { intent: askIntent, show: askShow, say: q => askSay(q, askIntent(q)) };
+if (location.hostname === 'localhost') window.__ask = { q: ASK_Q, all: ASK_ALL, start: askStart, answer: ASK, intent: askIntent, show: askShow, say: q => askSay(q, askIntent(q)) };
 // ---------- shareable day card (an image made on the phone – nothing is uploaded) ----------
 async function dayCard(trip) {
   const day = viewDay; let P, st;
