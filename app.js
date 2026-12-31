@@ -1044,7 +1044,10 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "Black run":"מסלול שחור",
 "Yellow run":"מסלול צהוב",
 "Green run":"מסלול ירוק",
-"Grey run":"מסלול לא מדורג"};
+"Grey run":"מסלול לא מדורג",
+"In":"בעוד",
+"Hi! What would you like to know?":"היי! מה תרצו לדעת?",
+"You’re welcome! Have fun on the mountain.":"בשמחה! תיהנו על ההר."};
 const heRules = [], heSeen = new Map(), heSkip = '[data-raw],#map .maplibregl-ctrl-attrib,script,style';
 if (HEB) for (const k in HE) if (/[§#]/.test(k)) {
   let n = 0; const kinds = [];
@@ -1377,8 +1380,8 @@ const style = {
   glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
   sources: Object.assign({
     omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet', attribution: '© OpenStreetMap contributors · OpenFreeMap' },
-    topo: { type: 'raster', tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png', 'https://b.tile.opentopomap.org/{z}/{x}/{y}.png', 'https://c.tile.opentopomap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 17, attribution: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)' },
-    sat: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 18, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' },
+    topo: { type: 'raster', tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png', 'https://b.tile.opentopomap.org/{z}/{x}/{y}.png', 'https://c.tile.opentopomap.org/{z}/{x}/{y}.png'], tileSize: 256, minzoom: 11, maxzoom: 17, attribution: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)' },
+    sat: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, minzoom: 12, maxzoom: 18, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' },
     // the official Swiss aerial photos, for the ski area itself
     satCh: { type: 'raster', tiles: ['https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg'], tileSize: 192, minzoom: 10, maxzoom: 19, bounds: [6.98, 46.0, 7.56, 46.32], attribution: 'Aerial photos © swisstopo' },
     snowmap: { type: 'raster', tiles: ['https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 18, attribution: '© OpenSnowMap.org' },
@@ -1387,8 +1390,9 @@ const style = {
     demLow: { type: 'raster-dem', tiles: ['fine://{z}/{x}/{y}'], tileSize: 512, maxzoom: 10, encoding: 'terrarium' },
     demFar: { type: 'raster-dem', tiles: ['fine://{z}/{x}/{y}'], tileSize: 512, maxzoom: 7, encoding: 'terrarium' },   // about 200 km around
     omtLow: { type: 'vector', url: 'https://tiles.openfreemap.org/planet', maxzoom: 9 },
-    satLow: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 10 },
-    topoLow: { type: 'raster', tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 10 },
+    // seen from afar both providers change their colours: Esri is nearly black, OpenTopoMap (below 11) dark red. So from afar the Swiss photos, and always the green topo tiles
+    satLow: { type: 'raster', tiles: ['https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg'], tileSize: 256, maxzoom: 10 },
+    topoLow: { type: 'raster', tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png'], tileSize: 128, minzoom: 11, maxzoom: 11 },
     demShade: { type: 'raster-dem', tiles: ['fine://{z}/{x}/{y}'], tileSize: 384, maxzoom: 14, encoding: 'terrarium' }
   }, contourUrl ? { contours: { type: 'vector', tiles: [contourUrl], maxzoom: 14 } } : {}),
   layers: [
@@ -1432,9 +1436,9 @@ const style = {
     wl({ id: 'w-bldg', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: TOUCH ? 15 : 14,
       paint: { 'fill-extrusion-color': '#e2e6ed', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': 0.92 } }),
     { id: 'u-topo', type: 'raster', source: 'topoLow', metadata: { base: 'topo' }, layout: { visibility: 'none' }, paint: { 'raster-saturation': -0.25 } },
-    { id: 'u-sat', type: 'raster', source: 'satLow', metadata: { base: 'sat' }, layout: { visibility: 'none' }, paint: { 'raster-contrast': 0.08, 'raster-saturation': -0.05 } },
+    { id: 'u-sat', type: 'raster', source: 'satLow', metadata: { base: 'sat' }, layout: { visibility: 'none' }, paint: { 'raster-contrast': 0.05, 'raster-brightness-min': 0.04 } },
     { id: 'topo', type: 'raster', source: 'topo', metadata: { base: 'topo' }, layout: { visibility: 'none' }, paint: { 'raster-saturation': -0.25 } },
-    { id: 'sat', type: 'raster', source: 'sat', metadata: { base: 'sat' }, layout: { visibility: 'none' }, paint: { 'raster-contrast': 0.08, 'raster-saturation': -0.05 } },
+    { id: 'sat', type: 'raster', source: 'sat', metadata: { base: 'sat' }, layout: { visibility: 'none' }, paint: { 'raster-brightness-max': 0.86, 'raster-saturation': -0.1 } },
     { id: 'sat-ch', type: 'raster', source: 'satCh', metadata: { base: 'sat' }, layout: { visibility: 'none' }, paint: { 'raster-contrast': 0.05, 'raster-brightness-min': 0.04 } },
     { id: 'sat-shade', type: 'hillshade', source: 'demShade', metadata: { base: 'sat' }, layout: { visibility: 'none' }, paint: { 'hillshade-exaggeration': 0.25, 'hillshade-shadow-color': '#1d2c44' } },
     { id: 'snowmap', type: 'raster', source: 'snowmap', layout: { visibility: 'none' } },
@@ -3192,11 +3196,13 @@ function updateNavBar(k, toNext) {
   if (navOn) {   // Waze-style: big instruction on top, arrival time below
     $('navIco').style.background = !s || s.kind === 'lift' ? '' : s.kind === 'walk' ? '#7a8796' : DIFF_TEXT(s.diff).color;
     $('navIco').innerHTML = s ? (s.kind === 'lift' ? liftGlyph(s.ltype) : s.kind === 'walk' ? '⛷' : '<svg class="i" viewBox="0 0 24 24"><path d="M6 4c0 5 10 5 10 10v5M11 15l5 5 5-5"/></svg>') : '🏁';
-    $('navDist').textContent = s ? (toNext != null && toNext > 30 ? fmtM(Math.round(toNext / 10) * 10) : 'Now') : 'Arriving';
+    const far = toNext != null && toNext > 30; $('navDist').innerHTML = s ? (far ? `<small>In</small> <span>${fmtM(Math.round(toNext / 10) * 10)}</span>` : 'Now') : 'Arriving';
     $('navInstr').innerHTML = s ? title(s) : esc(route.label);
-    $('navThen').hidden = !then; $('navThen').innerHTML = then ? `<span style="color:var(--muted)">Then</span> ${title(then)}` : '';
+    // on a lift the line says which lift this is, otherwise what comes after the next step. The name is a piece of its own, so a long one is cut at its end
+    const cur = route.steps[k], onLift = far && cur && cur.kind === 'lift', st = onLift ? cur : then;
+    $('navThen').hidden = !st; $('navThen').innerHTML = st ? `<span style="color:var(--muted)">${onLift ? 'Now' : 'Then'}</span><span>${title({ ...st, name: '', ref: st.name ? '' : st.ref, toward: '' })}</span>${st.name ? `<bdi class="nm" data-raw>${esc(st.name)}</bdi>` : ''}` : '';
     const [dur, at] = etaText(navHere).replace('≈ ', '').split(' · arrive ≈ ');
-$('navTxt').innerHTML = `<span class="ln"><span class="eta">${at || ''}</span>${simOn ? '' : ' <small>arrival</small>'}</span><span class="ln sub2">≈ ${dur} · ${simOn ? 'Simulation' : esc(route.label)}</span>`;
+$('navTxt').innerHTML = `<span class="ln"><span class="eta">${at || ''}</span>${simOn ? ' <small>Simulation</small>' : ' <small>arrival</small>'}</span><span class="ln sub2">≈ ${dur}${simOn ? '' : ' · ' + esc(route.label)}</span>`;
   } else {
     $('navTxt').innerHTML = s ? `<small>Route ready · tap for steps</small><br><b>${title(s)}</b>` : `<b>${esc(route.label)}</b>`;
   }
@@ -4226,7 +4232,7 @@ function forgetHaz() { hazIn.clear(); myHaz = []; store.set('myHaz', myHaz); pai
 setInterval(() => { if (hazPins.size) paintHaz(); }, 60000);
 if (location.hostname === 'localhost') window.__haz = { onHazard, hazAll, pickHazard, TOILETS, near: hazardNear, forget: forgetHaz, seat: id => { roster = roster || { members: {} }; roster.members[id] = { name: id }; } };
 // ---------- the snowman: answers common questions from what the app already knows. No AI, no server, works without signal, says so when it doesn't know ----------
-const SNOW = '<svg viewBox="0 0 64 70" aria-hidden="true"><defs><radialGradient id="snG" cx=".38" cy=".28" r=".85"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#c3dcec"/></radialGradient></defs><ellipse cx="32" cy="55" rx="23" ry="14" fill="url(#snG)"/><circle cx="32" cy="26" r="21" fill="url(#snG)"/><path d="M14 42c10 6.500 26 6.500 36 0 2.500 2 2.500 5.500 0 7.500-11 6-25 6-36 0-2.500-2-2.500-5.500 0-7.500z" fill="#0b7285"/><path d="M42 48c5 3 7 8 6 15l-8 1c.5-6-.5-10-4-13z" fill="#0a5c6c"/><circle cx="25" cy="23" r="2.700" fill="#17323a"/><circle cx="40" cy="23" r="2.700" fill="#17323a"/><path d="M31.500 26.500c4-.6 9 .4 13.500 3.200-4.500 1.800-9.500 2.200-13 1.300-2.200-.8-2.200-4-.5-4.500z" fill="#f58a2e"/><path d="M25 33.500c3 3.600 8 4.200 11.500 1.800" fill="none" stroke="#17323a" stroke-width="2.200" stroke-linecap="round"/></svg>';
+const SNOW = '<svg viewBox="0 0 64 70" aria-hidden="true"><defs><radialGradient id="snG" cx=".38" cy=".28" r=".85"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#c3dcec"/></radialGradient></defs><ellipse cx="32" cy="55" rx="23" ry="14" fill="url(#snG)"/><g class="sn-h"><circle cx="32" cy="26" r="21" fill="url(#snG)"/><g class="sn-e"><circle cx="25" cy="23" r="2.700" fill="#17323a"/><circle cx="40" cy="23" r="2.700" fill="#17323a"/></g><path d="M31.500 26.500c4-.6 9 .4 13.500 3.200-4.500 1.800-9.500 2.200-13 1.300-2.200-.8-2.200-4-.5-4.500z" fill="#f58a2e"/><path d="M25 33.500c3 3.600 8 4.200 11.500 1.800" fill="none" stroke="#17323a" stroke-width="2.200" stroke-linecap="round"/></g><path class="sn-t" d="M42 48c5 3 7 8 6 15l-8 1c.5-6-.5-10-4-13z" fill="#0a5c6c"/><path d="M14 42c10 6.500 26 6.500 36 0 2.500 2 2.500 5.500 0 7.500-11 6-25 6-36 0-2.500-2-2.500-5.500 0-7.500z" fill="#0b7285"/></svg>';
 // a whole Hebrew word, with or without ו/ה/ב/ל/כ/מ/ש in front (\b knows only Latin letters)
 const heb = w => `(?:^|[^\\u05d0-\\u05ea])[והבלכמש]{0,3}(?:${w})(?![\\u05d0-\\u05ea])`;
 const ASK_RE = Object.fromEntries(Object.entries({
@@ -4245,7 +4251,9 @@ const ASK_RE = Object.fromEntries(Object.entries({
   offline: `בלי קליטה|אין קליטה|אינטרנט|לשמור את המפה|להוריד את המפה|offline|no signal|save the map`,
   colors: `צבע|colou?r|legend|מקרא`,
   lift: `רכבל|מעלית|מעליות|gondola|chairlift|cable car|\\blifts?\\b`,
-  run: `מסלול|\\bruns?\\b|\\bslopes?\\b|piste`
+  run: `מסלול|\\bruns?\\b|\\bslopes?\\b|piste`,
+  thanks: `תודה|אלוף|\\bthanks?\\b|thank you`,
+  hello: `${heb('שלום|היי|הי|אהלן|הלו')}|מה (?:נשמע|קורה|שלומך)|(?:בוקר|ערב|צהריים|לילה) טוב|\\b(?:hello|hi|hey)\\b|good (?:morning|evening)`
 }).map(([k, v]) => [k, new RegExp(v, 'i')]));
 const ASK_COLOR = [[/כחול|(?:^|\s)[הל]?קל(?:ים|ה)?(?![\u05d0-\u05ea])|מתחיל|\bblue\b|\beasy\b|beginner/i, ['novice', 'easy'], 'blue'], [/אדומ|אדום|\bred\b/i, ['intermediate'], 'red'], [/שחור|\bblack\b/i, ['advanced', 'expert'], 'black']];
 // how people write the places in Hebrew
@@ -4335,6 +4343,8 @@ const ASK = {
   colors: () => askP('Blue is easy, red is intermediate and black is difficult. Yellow routes are not groomed.') + askGo('btnLegend', 'Guide', 'brand'),
   named: L => L.map(x => askRow(`data-fid="${esc(x.fid)}"`, x.name, x.f.kind === 'resto' ? askHours(x.f) : x.f.kind === 'station' ? 'Lift station' : askKind(x.f) + ' · ' + askStatus(x.fid))).join('') + (L.length === 1 ? askNav(L[0].f.coords[0], L[0].name) : askN('Tap one to see it on the map and get directions.')),
   place: p => askP(`${esc(p[0])} is on the map. Shall we go?`) + askNav([p[2], p[3]], p[0]) + `<button class="btn alt" data-fly="${p[2]},${p[3]},${p[4]}">Show on map</button>`,
+  hello: () => askP('Hi! What would you like to know?') + askChips(ASK_CHIPS),
+  thanks: () => askP('You’re welcome! Have fun on the mountain.'),
   none: () => askP('That I don’t know. This is what I can help with:') + askChips(ASK_MORE)
 };
 const askHas = (k, q) => ASK_RE[k].test(q);
@@ -4349,7 +4359,9 @@ function askIntent(q) {   // the question → [which answer, what it needs]
   if (ASK_COLOR.some(([re]) => re.test(q)) && askHas('run', q)) return ['run', q, pl];
   for (const k of ['open', 'hazard', 'offline', 'colors', 'wx', 'stats', 'where']) if (askHas(k, q)) return [k, q, pl];
   if (askHas('lift', q)) return ['lift', q, pl]; if (askHas('run', q)) return ['run', q, pl];
-  return pl ? ['place', pl] : ['none'];
+  if (pl) return ['place', pl];
+  const w = q.trim().split(/\s+/).length; for (const k of ['thanks', 'hello']) if (w < 5 && askHas(k, q)) return [k];   // only a short greeting: a real question after “hi” is still a question
+  return ['none'];
 }
 // ---- the panel at the side ----
 function askHide() { const e = $('ask'); if (e) e.remove(); }
@@ -4367,18 +4379,43 @@ function askShow() {
 async function askFill(a, it) {
   a.again = it; a.innerHTML = '<p class="note">One moment…</p>';
   let h; try { h = await ASK[it[0]](...(it.length > 1 ? it.slice(1) : [''])); } catch (e) { console.warn('ask', e); h = askP('Something went wrong and I couldn’t check. Try again.'); }
-  if (!a.isConnected) return; a.innerHTML = h; (a.previousElementSibling || a).scrollIntoView({ block: 'start', behavior: 'smooth' });
+  if (!a.isConnected) return; a.innerHTML = h; if (!['sos', 'clinic', 'none'].includes(it[0])) snowDo('nod'); (a.previousElementSibling || a).scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 function askSay(q, it) {
   const log = $('askLog'); if (!log) return; const b = document.createElement('div'); b.className = 'q'; b.dataset.raw = ''; b.textContent = q; const a = document.createElement('div'); a.className = 'a'; log.append(b, a); return askFill(a, it);
 }
 // the keyboard must not cover the line you write in
-function askFit() { const b = $('askBox'), v = window.visualViewport; if (!b || !v) return; const k = innerHeight - v.height - v.offsetTop; b.style.bottom = k > 80 ? k + 8 + 'px' : ''; b.style.top = k > 80 ? v.offsetTop + 12 + 'px' : ''; }
+// (an iPhone moves the whole page up when the keyboard opens, and its innerHeight shrinks along: so measure against the tallest the window has been, and place the panel inside what is really visible)
+let askTall = 0, askWide = 0;
+function askFit() {
+  const b = $('askBox'), v = window.visualViewport; if (!v) return;
+  if (askWide !== innerWidth) { askWide = innerWidth; askTall = 0; } askTall = Math.max(askTall, innerHeight, v.height); if (!b) return;
+  const s = b.style, open = askTall - v.height > 120 && document.activeElement === $('askIn'); if (!open) { s.top = s.bottom = s.height = ''; return; }
+  const gap = Math.max(8, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 0) + 4), want = v.offsetTop + gap;
+  s.bottom = 'auto'; s.height = Math.max(180, v.height - gap - 10) + 'px'; s.top = want + 'px';
+  const off = b.getBoundingClientRect().top - want; if (Math.abs(off) > 1) s.top = want - off + 'px';
+  const log = $('askLog'); log.scrollTop = log.scrollHeight;
+}
+document.addEventListener('focusin', e => { if (e.target.id === 'askIn') for (const t of [60, 200, 400, 700, 1100]) setTimeout(askFit, t); });
+document.addEventListener('focusout', e => { if (e.target.id === 'askIn') setTimeout(askFit, 60); });
 if (window.visualViewport) { visualViewport.addEventListener('resize', askFit); visualViewport.addEventListener('scroll', askFit); }
 // the same snowman looks over the edge of a window and explains the app to a new user (first steps and tour)
 let pkN = 0; const peeker = () => { const n = ++pkN; return `<svg class="peeker" viewBox="0 0 84 62" aria-hidden="true"><defs><clipPath id="pkC${n}"><path d="M-10-20h110v70H-10z"/></clipPath></defs><g clip-path="url(#pkC${n})"><g class="pk-up"><svg x="10" y="3" width="64" height="70" viewBox="0 0 64 70">${SNOW.replace(/^<svg[^>]*>|<\/svg>$/g, '').replace(/snG/g, 'pkG' + n)}</svg></g></g><g fill="#0b7285" stroke="#fff" stroke-width="2"><ellipse cx="14" cy="51" rx="8" ry="6.5"/><ellipse cx="70" cy="51" rx="8" ry="6.5"/></g></svg>`; };   // own names for each copy: a hidden one would blank the others
 function peekSheet(on) { const o = sheet.querySelector('.peeker'); if (!on) { if (o) o.remove(); } else if (!o) sheet.insertAdjacentHTML('afterbegin', peeker()); }
 $('snow').innerHTML = SNOW; $('snow').onclick = askShow;
+// signs of life: now and then he blinks, looks around, his scarf flutters or he hops. Short movements with rests between them, and never while the map moves or guides you: the map gets the whole phone then
+const SNOW_DO = { blink: 260, look: 1900, flutter: 1100, hop: 750, nod: 700 };
+let snowOff = 0, snowNext = 0;
+function snowStop() { clearTimeout(snowOff); for (const e of document.querySelectorAll('[data-do]')) delete e.dataset.do; }
+function snowDo(what) {
+  snowStop(); if (document.hidden || navOn || map.isMoving()) return false;
+  for (const e of document.querySelectorAll($('ask') ? '#askHead svg' : '.peeker,#snow')) e.dataset.do = what;
+  snowOff = setTimeout(snowStop, SNOW_DO[what] + 60); return true;
+}
+function snowLive() { clearTimeout(snowNext); const r = Math.random(); snowDo(r < 0.45 ? 'blink' : r < 0.7 ? 'look' : r < 0.88 ? 'flutter' : 'hop'); snowNext = setTimeout(snowLive, 2600 + Math.random() * 3400); }
+map.on('movestart', () => { if (document.querySelector('[data-do]')) snowStop(); });
+snowNext = setTimeout(snowLive, 5000);
+if (location.hostname === 'localhost') window.__snow = { do: snowDo, all: Object.keys(SNOW_DO) };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') askHide(); });
 if (location.hostname === 'localhost') window.__ask = { intent: askIntent, show: askShow, say: q => askSay(q, askIntent(q)) };
 // ---------- shareable day card (an image made on the phone – nothing is uploaded) ----------

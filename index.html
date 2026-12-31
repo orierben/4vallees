@@ -365,7 +365,7 @@ body:has(#tourCard .peeker) #snow{visibility:hidden}.peeker{position:absolute;bo
 .he .search svg{left:auto;right:13px}.he .search input{padding-left:14px;padding-right:42px}.he #map,.he #tour #tourHole{direction:ltr}.he #sosPos,.he #sosTheir,.he a[href^="tel:"] .num,.he .num{direction:ltr;unicode-bidi:isolate}
 .he small,.he .sub,.he b,.he .chip,.he .lbl{unicode-bidi:isolate}.he #sheetBack svg{transform:scaleX(-1)}.he a[target="_blank"]:not(.btn):not(.chip){direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}.he #sheetBack{margin-right:0;margin-left:8px}.he #brand .bt>*{direction:ltr;text-align:right}
 /* ===== the new look (77): white, round, quiet; one colour ===== */
-html,body{font-family:Fredoka,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:16.5px}
+html,body{font-family:Rubik,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:16.5px}
 b,h2,h3,.btn,.pill,.num{font-weight:600}
 .glass,#navTop,#navThen,#navBar,#sheet{background:#fff;border:0;box-shadow:0 3px 14px rgba(18,43,51,.16)}
 .round{height:50px;min-width:50px;border:0;border-radius:25px;background:#fff;color:var(--ink);display:grid;place-items:center;box-shadow:0 2px 10px rgba(18,43,51,.2);padding:0}
@@ -407,10 +407,18 @@ body.navigating #navBar #navX,#navBar #navX{background:var(--soft);color:var(--d
 body.navigating #navBar{z-index:7}body.navigating #navTop{z-index:7}
 body:not(.navigating):has(#navBar:not([hidden])) #rail{bottom:calc(var(--sb) + 210px)}   /* a planned route: its bar must not cover the location button */
 body.navigating #dock{display:flex;background:none;box-shadow:none;pointer-events:none;justify-content:flex-end;z-index:8;padding:0 24px calc(var(--sb) + 14px)}body.navigating #dock>:not(#btnSos){display:none}body.navigating #dock #btnSos{pointer-events:auto}
+#navDist small{font-size:.58em;font-weight:500}
+/* dragging a window must not mark its words */
+body{-webkit-user-select:none;user-select:none}input,textarea{-webkit-user-select:text;user-select:text}
+#navThen:not([hidden]){display:flex;gap:6px}#navThen>*{flex:none}#navThen .nm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;direction:ltr}
 body.navigating #navThen{top:auto;left:12px;bottom:calc(var(--nb,86px) + var(--nt,100px) + 12px);font-size:16px;font-weight:500}
 body.navigating #rail{top:auto;bottom:calc(var(--nb,86px) + var(--nt,100px) + 14px);background:none;border:0}body.navigating #speedo{bottom:calc(var(--nb,86px) + var(--nt,100px) + 64px)}
 .me .b:not(.emo){background:#1668ff}#speedo b{font-weight:600}.fm .n{font-weight:500;font-size:13px}.meetpin b{font-family:inherit;font-weight:600}
 /* the snowman and his answers */
+.sn-h{transform-origin:32px 45px}.sn-e{transform-origin:32px 23px}.sn-t{transform-origin:44px 49px}
+[data-do=blink] .sn-e{animation:snB .26s ease-in-out}[data-do=look] .sn-h{animation:snL 1.9s ease-in-out}[data-do=look] .sn-e{animation:snB .26s .85s ease-in-out}[data-do=flutter] .sn-t{animation:snT 1.1s ease-in-out}[data-do=nod] .sn-h{animation:snN .7s ease-in-out}
+#snow[data-do=hop] svg{transform-origin:50% 100%;animation:snJ .75s ease-in-out}[data-do=hop] .sn-t{animation:snT .75s ease-in-out}
+@keyframes snB{50%{transform:scaleY(.08)}}@keyframes snL{22%,45%{transform:translateX(-1.5px) rotate(-9deg)}65%,85%{transform:translateX(1.5px) rotate(8deg)}}@keyframes snT{20%,60%{transform:rotate(-14deg)}40%,80%{transform:rotate(7deg)}}@keyframes snN{25%,70%{transform:translateY(2.5px) rotate(3deg)}48%{transform:translateY(-1px)}}@keyframes snJ{18%{transform:scale(1.06,.92)}45%{transform:translateY(-9px) scale(.97,1.04)}72%{transform:scale(1.05,.94)}}
 #snow{position:fixed;left:12px;bottom:calc(var(--sb) + 120px);z-index:5;width:62px;height:68px;padding:0;border:0;background:none;filter:drop-shadow(0 2px 4px rgba(18,43,51,.45))}#snow svg{width:100%;height:100%;display:block}#snow:active{transform:scale(.95)}
 body:not(.navigating):has(#navBar:not([hidden])) #snow{bottom:calc(var(--sb) + 208px)}body.navigating #snow{width:52px;height:57px;bottom:calc(var(--nb,86px) + var(--nt,100px) + 64px)}body.navigating:has(#speedo:not([hidden])) #snow{bottom:calc(var(--nb,86px) + var(--nt,100px) + 152px)}
 @media(min-width:760px){body:has(#sheet.open) #snow{left:446px}}
@@ -478,10 +486,10 @@ if(document.readyState==='complete')film();else addEventListener('load',function
 // the page ends here, the logo is drawn, and only then the big files start.
 { let on = 0; const add = (tag, o) => { const e = Object.assign(document.createElement(tag), o); document.body.append(e); return e; };
   const go = () => { if (on++) return;
-    const F = ['maplibre-gl.js', 'mqtt.min.js', 'maplibre-contour.min.js', 'app.js?v=81'], js = () => { while (F.length) add('script', { src: F.shift(), async: false }); };
+    const F = ['maplibre-gl.js', 'mqtt.min.js', 'maplibre-contour.min.js', 'app.js?v=82'], js = () => { while (F.length) add('script', { src: F.shift(), async: false }); };
     for (const f of F) add('link', { rel: 'preload', as: 'script', href: f });
     const css = add('link', { rel: 'stylesheet', href: 'maplibre-gl.css', onload: js, onerror: js }); setTimeout(js, 2500);
-    add('link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap' }); };
+    add('link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap' }); };
   const drawn = () => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(go, 120)));
   if (document.readyState === 'complete') drawn(); else addEventListener('load', drawn); setTimeout(go, 1500); }
 </script>
