@@ -8,7 +8,7 @@ import os, sys, subprocess
 if os.name == 'nt' and not sys.flags.utf8_mode: sys.exit(subprocess.call([sys.executable, '-X', 'utf8'] + sys.argv))   # Windows: read and write UTF-8
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 80      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 81      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -129,7 +129,9 @@ async def app_checks(cfg, L, site):
             p = await page(700, dict(longitude=34.9, latitude=32.0, accuracy=9))
             o = await p.evaluate("""async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),out=[];for(let i=0;i<40&&!m.getLayer('closed');i++)await W(500);if(!m.getLayer('closed'))return ['closed runs have no sign'];
               const d=m.getSource('osm')._data,F=(d.geojson||d).features,L=m.getStyle().layers.map(l=>l.id);if(L.indexOf('closed')<L.indexOf('lift'))out.push('the sign lies under the lines');const x=F.filter(f=>f.properties.kind==='lift'&&f.geometry.coordinates.length)[0];if(!x)return out;
-              const put=()=>{F.forEach(f=>f.properties.closed=f===x?1:0);m.getSource('osm').setData({type:'FeatureCollection',features:F})};put();const c=x.geometry.coordinates;const a=c[0],b=c[c.length-1];m.jumpTo({center:[(a[0]+b[0])/2,(a[1]+b[1])/2],zoom:14,pitch:0});let n=0;for(let i=0;i<150&&!n;i++){if(i%50===49)put();m.triggerRepaint();await W(500);n=m.queryRenderedFeatures({layers:['closed']}).length}if(!n)out.push('a closed lift shows no sign on the map');return out}"""); lst('map.closed-sign', 'A closed run or lift carries a clear sign', o, 0, None, cfg)
+              const put=()=>{F.forEach(f=>f.properties.closed=f===x?1:0);m.getSource('osm').setData({type:'FeatureCollection',features:F})};put();const c=x.geometry.coordinates;const a=c[0],b=c[c.length-1];m.jumpTo({center:[(a[0]+b[0])/2,(a[1]+b[1])/2],zoom:14,pitch:0});const heavy=m.getStyle().layers.filter(l=>/^(hillshade|raster|color-relief)$/.test(l.type)&&m.getLayoutProperty(l.id,'visibility')!=='none').map(l=>l.id),ter=m.getTerrain();m.setTerrain(null);for(const l of heavy)m.setLayoutProperty(l,'visibility','none');   // without a graphics card one picture of the mountains takes ten seconds: leave them out while waiting for the sign
+              let n=0,fr=0;const cnt=()=>fr++;m.on('render',cnt);for(const t0=performance.now();performance.now()-t0<120000&&!n;){if(x.properties.closed!==1)put();m.triggerRepaint();await W(500);n=m.queryRenderedFeatures({layers:['closed']}).length}
+              m.off('render',cnt);const ok=m.isSourceLoaded('osm');for(const l of heavy)m.setLayoutProperty(l,'visibility','visible');if(ter)m.setTerrain(ter);if(!n)out.push('('+fr+' pictures drawn, runs loaded: '+ok+')');if(!n)out.push('a closed lift shows no sign on the map');return out}"""); lst('map.closed-sign', 'A closed run or lift carries a clear sign', o, 0, None, cfg)
             o = await p.evaluate("""async()=>{const out=[],W=t=>new Promise(r=>setTimeout(r,t)),$=i=>document.getElementById(i),P=__chk.PLACES,from=[P[0][2],P[0][3]];__chk.setLevel('all');await __chk.buildGraph();let n=0,tried=0;
               for(const kind of ['lift','piste'])for(const [id,f] of [...__DB.byId].filter(([i,f])=>f.kind===kind&&!f.area&&(f.tags['piste:name']||f.tags.name)&&(kind==='lift'?__chk.NAV_LIFTS.has(f.ltype)&&f.coords.length:f.tags['piste:type']==='downhill'&&f.coords.length>8)).filter((x,i)=>i%9===0).slice(0,4)){
                 const c=f.coords,e=await Promise.all([__chk.elevAt(c[0]),__chk.elevAt(c[c.length-1])]),name=f.tags['piste:name']||f.tags.name,got={};
@@ -164,6 +166,19 @@ async def app_checks(cfg, L, site):
             try: await p.wait_for_function("()=>window.maplibregl&&!document.getElementById('splash')", timeout=25000)
             except Exception: o.append('without the film the opening never leaves')
             await c.close(); lst('screen.opening', 'The first picture is there at once when the app opens', o, 0, None, cfg)
+        # the saved map: tiles of older versions move out of Cache Storage (an iPhone reads all of it before it opens the app: seconds of black screen), nothing is lost, and all of it is there without signal
+        async def saved_map():
+            c = await b.new_context(viewport={'width': 390, 'height': 700}); await c.add_init_script("localStorage.setItem('fv4_welcomed2','true');localStorage.setItem('fv4_toured','true')"); p = await c.new_page(); o = []
+            await p.goto(url.split('?')[0] + 'manifest.webmanifest'); N = 700
+            await p.evaluate("""async N=>{const c=await caches.open('fv4-tiles-1');for(let i=0;i<N;i++)await c.put(i%2?'https://tiles.openfreemap.org/planet/any/14/1/'+i+'.pbf':'https://tiles.mapterhorn.com/99/1/'+i+'.webp',new Response(new Uint8Array([i&255,i>>8,7]),{headers:{'content-type':'image/webp'}}))}""", N)
+            await p.goto(url); await p.evaluate("()=>navigator.serviceWorker.register('sw.js')"); READ = """async N=>{let bad=0;for(let i=0;i<N;i+=7){try{const r=await fetch(i%2?'https://tiles.openfreemap.org/planet/2026x/14/1/'+i+'.pbf':'https://tiles.mapterhorn.com/99/1/'+i+'.webp'),b=new Uint8Array(await r.arrayBuffer());if(b.length!==3||b[0]!==(i&255)||b[1]!==i>>8)bad++}catch{bad++}}return bad}"""
+            await p.wait_for_function("()=>navigator.serviceWorker.controller", timeout=30000); bad = await p.evaluate(READ, N)
+            if bad: o.append(f'{bad} saved pictures are not found before the move')
+            try: await p.wait_for_function("async()=>window.caches&&!(await caches.has('fv4-tiles-1'))", timeout=120000, polling=1000)
+            except Exception: o.append('the saved map stays in the place that delays the start')
+            await c.set_offline(True); bad = await p.evaluate(READ, N)
+            if bad: o.append(f'{bad} saved pictures are lost without signal')
+            await c.close(); lst('offline.saved-map', 'The saved map does not delay the start and is there without signal', o, 0, None, cfg)
         # fingers: from the valley over the mountains and close in, seen from above, the camera never enters a mountain; runs stay while zooming out; what is tapped goes to the middle
         async def moving():
             p = await page(700)
@@ -227,7 +242,7 @@ async def app_checks(cfg, L, site):
             await p.wait_for_timeout(1500); now['v'] = 903; await p.evaluate("()=>{document.getElementById('btnSet').click();document.getElementById('stCheck').click()}")
             if not await reach(p, 903): o.append('the update button brings back the old version')
             await c.close(); sv.shutdown(); lst('screen.update', 'A new version is there at the first opening', o, 0, None, cfg)
-        if os.environ.get('RC_TEST_UPDATE'): await {'1': updating, '3': asking}.get(os.environ['RC_TEST_UPDATE'], moving)(); await b.close(); srv.shutdown(); return
+        if os.environ.get('RC_TEST_UPDATE'): await {'1': updating, '3': asking, '4': saved_map}.get(os.environ['RC_TEST_UPDATE'], moving)(); await b.close(); srv.shutdown(); return
         if cfg.get('_only_routes') and os.environ.get('RC_TEST_MARKS'): await marks(); await b.close(); srv.shutdown(); lst('screen.errors', 'No program errors', errs, 0, None, cfg); return   # only for selftest.py
         if part in (0, 1):   # part 1: routes, 3D view, taps, search, tour
             p = await page(300); o = await p.evaluate('(' + open(HERE + '/page.js', encoding='utf-8').read().split('\n', 1)[1].strip() + ')(1)'); await p.context.close(); B = o['bad']; n = o['counts']
@@ -293,7 +308,7 @@ async def app_checks(cfg, L, site):
               if(document.getElementById('tour'))out.push('the tour does not end');return out}'''); await p.context.close(); lst('screen.tour', 'The tour points at real buttons and fits a small phone', left, 0, None, cfg)
         else: await p.context.close()
         if part in (0, 2): await hebrew(T[0][2]); await sos_tour(); await places(); await marks()   # part 2: Hebrew, SOS, places, signs, hazards
-        if part in (0, 4): await opening(); await updating(); await moving(); await asking()   # part 4: opening, updating, moving, the snowman
+        if part in (0, 4): await opening(); await updating(); await moving(); await asking(); await saved_map()   # part 4: opening, updating, moving, the snowman, the saved map
         if part in (0, 3):   # part 3: bars, tidy map, first aid, smoothness, measuring
             p = await page(667); o = await p.evaluate("""async()=>{const $=i=>document.getElementById(i),I=['backBar','meetBar','speedo'];$('backTxt').textContent='A long text that needs several lines in the bar. '.repeat(3);$('meetTxt').textContent='Meet at a place with a rather long name · 14:30';for(const i of I)$(i).hidden=false;document.body.classList.add('two-bars');
               await new Promise(r=>setTimeout(r,500));const b=I.map(i=>$(i).getBoundingClientRect()),out=[];for(let i=0;i<2;i++)if(b[i+1].top<b[i].bottom)out.push(I[i]+' covers '+I[i+1]);return out}"""); await p.context.close(); lst('screen.bars', 'The bars at the top never cover each other or the speed', o, 0, None, cfg)

@@ -1,12 +1,15 @@
 /* Service worker – 4 Vallées
    - The page: saved copy at once, updated in the background. Other app files: network first, but on a weak signal we stop waiting after a few seconds and open the saved copy.
      Exactly one copy of each file is kept, so an old version can never be mixed with a new page.
-   - Map tiles, terrain and fonts: saved copy first (fast, works without signal), then the network. */
+   - Map tiles, terrain and fonts: saved copy first (fast, works without signal), then the network. They lie in a database (IndexedDB) and NOT in Cache Storage:
+     an iPhone reads all of Cache Storage before it opens the page, and with thousands of tiles that was seven seconds of black screen. */
 const APP_CACHE = 'fv4-app-2';
-const TILE_CACHE = 'fv4-tiles-1';
+const TILE_CACHE = 'fv4-tiles-1';   // the old place of the tiles. The page moves them to the database (moveTiles in d.js); until then both are read
 const TILE_HOSTS = ['fonts.gstatic.com', 'fonts.googleapis.com', 's3.amazonaws.com', 'tiles.mapterhorn.com', 'wmts.geo.admin.ch', 'tiles.openfreemap.org', 'tile.opentopomap.org', 'server.arcgisonline.com', 'tiles.opensnowmap.org'];
 const MAX_TILES = 14000, SLOW_MS = 3000;
 const CORE = ['maplibre-gl.js', 'maplibre-gl.css', 'mqtt.min.js', 'maplibre-contour.min.js', 'manifest.webmanifest', 'icon-192.png', 'opening.mp4', 'osm.json', 'status/status.json'];
+
+caches.open(APP_CACHE).catch(() => {});   // the first call is the slow one: make it while the worker starts
 
 const scope = () => self.registration.scope;                       // …/4vallees/
 const homeKey = () => scope();
@@ -76,27 +79,52 @@ async function appFile(req, ev) {
   const slow = new Promise(r => setTimeout(() => r(null), SLOW_MS));
   try { const res = await Promise.race([net, slow]); return res && (res.ok || res.status === 304) ? res : hit; } catch { return hit; }
 }
+// ---------- the database of tiles: address → { b: bytes, t: kind } ----------
+let dbP = null;
+const tileDb = () => dbP || (dbP = new Promise((res, rej) => {
+  const r = indexedDB.open('fv4-tiles', 1); r.onupgradeneeded = () => r.result.createObjectStore('t');
+  r.onsuccess = () => { const d = r.result; d.onclose = () => { dbP = null; }; d.onversionchange = () => { d.close(); dbP = null; }; res(d); }; r.onerror = () => { dbP = null; rej(r.error); };
+}));
+const dbRun = (mode, f) => tileDb().then(d => new Promise((res, rej) => {
+  const x = d.transaction('t', mode); let r; x.oncomplete = () => res(r && r.result); x.onerror = x.onabort = () => rej(x.error || new Error('tiles')); r = f(x.objectStore('t'));
+}));
+async function dbAsk(mode, f) { try { return await dbRun(mode, f); } catch { dbP = null; return dbRun(mode, f); } }   // the phone may drop the connection while the app sleeps: open it once more
+const waiting = new Map(); let flushP = null, puts = 0;
+const answer = v => new Response(v.b, { headers: v.t ? { 'content-type': v.t } : {} });
+let old = null;   // are there still tiles in the old place?
+async function savedTile(key, href) {
+  const w = waiting.get(key); if (w) return answer(w);
+  try { const v = await dbAsk('readonly', s => s.get(key)); if (v) return answer(v); } catch {}
+  if (old === null) { try { old = !(await dbAsk('readonly', s => s.get('!moved'))) && await caches.has(TILE_CACHE); } catch { old = true; } }
+  return old ? await caches.match(key, { cacheName: TILE_CACHE }) || (key !== href ? caches.match(href, { cacheName: TILE_CACHE }) : undefined) : undefined;
+}
+async function saveTile(key, res) {
+  waiting.set(key, { b: await res.arrayBuffer(), t: res.headers.get('content-type') || '' });
+  return flushP || (flushP = new Promise(r => setTimeout(r, 150)).then(async () => {   // many at a time
+    flushP = null; const L = [...waiting]; try { await dbAsk('readwrite', s => { for (const [k, v] of L) s.put(v, k); }); } catch {}
+    for (const [k, v] of L) if (waiting.get(k) === v) waiting.delete(k);
+    if ((puts += L.length) >= 300) { puts = 0; await trim(); }
+  }));
+}
+self.addEventListener('message', e => { if (e.data === 'tiles?' && e.ports[0]) e.ports[0].postMessage('database'); });   // the page asks before it moves the old tiles
+
 async function tileJson(req, ev) {
-  const cache = await caches.open(TILE_CACHE), hit = await cache.match(req.url);
-  const net = fetch(req).then(res => { if (res.ok) ev.waitUntil(cache.put(req.url, res.clone())); return res; });
+  const hit = await savedTile(req.url, req.url).catch(() => null);
+  const net = fetch(req).then(res => { if (res.ok) ev.waitUntil(saveTile(req.url, res.clone()).catch(() => {})); return res; });
   if (!hit) return net;
   ev.waitUntil(net.catch(() => {}));
   const slow = new Promise(r => setTimeout(() => r(null), SLOW_MS));
   try { return (await Promise.race([net, slow])) || hit; } catch { return hit; }
 }
-
-let puts = 0;
 async function cacheFirst(req, url, ev) {
-  const cache = await caches.open(TILE_CACHE), key = tileKey(url);
-  const hit = await cache.match(key) || (key !== url.href && await cache.match(url.href));
+  const key = tileKey(url), hit = await savedTile(key, url.href).catch(() => null);
   if (hit) return hit;
   const res = await fetch(req);
-  // hand the tile to the map right away; save it in the background
-  if (res.ok) ev.waitUntil(cache.put(key, res.clone()).then(() => { if (++puts % 300 === 0) return trim(cache); }).catch(() => {}));
+  if (res.ok) ev.waitUntil(saveTile(key, res.clone()).catch(() => {}));   // hand the tile to the map right away; save it in the background
   return res;
 }
-async function trim(cache) {   // photo and topo tiles go first – the saved winter map and terrain stay
-  const keys = await cache.keys(); let over = keys.length - MAX_TILES; if (over <= 0) return;
-  const extra = keys.filter(k => /arcgisonline|geo\.admin|opentopomap|opensnowmap/.test(k.url));
-  for (const k of [...extra, ...keys.filter(k => !extra.includes(k))]) { if (over-- <= 0) return; await cache.delete(k); }
+async function trim() {   // photo and topo tiles go first – the saved winter map and terrain stay
+  const n = await dbAsk('readonly', s => s.count()); let over = n - MAX_TILES; if (over <= 0) return;
+  const keys = (await dbAsk('readonly', s => s.getAllKeys())).filter(k => k[0] !== '!'), photo = k => /arcgisonline|geo\.admin|opentopomap|opensnowmap/.test(k);
+  const go = [...keys.filter(photo), ...keys.filter(k => !photo(k))].slice(0, over); await dbAsk('readwrite', s => { for (const k of go) s.delete(k); });
 }

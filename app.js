@@ -2345,6 +2345,29 @@ function tilesFor(z) {
   for (let x = lon2x(BBOX.w - 0.03); x <= lon2x(BBOX.e + 0.03); x++) for (let y = lat2y(BBOX.n + 0.03); y <= lat2y(BBOX.s - 0.03); y++) out.push([z, x, y]);
   return out;
 }
+// Tiles saved by versions before 81 lie in Cache Storage, which an iPhone reads completely before it opens the app (seconds of black screen). They move to the database
+// of sw.js, a few at a time and only while the map rests. Every tile is written in the new place before it is deleted in the old one, so closing the app in between loses nothing.
+const OLD_TILES = 'fv4-tiles-1', newTileKey = u => { const m = u.match(/^https:\/\/tiles\.openfreemap\.org\/planet\/[^/]+\/(\d+\/\d+\/\d+\.pbf)$/); return m ? 'https://tiles.openfreemap.org/planet/any/' + m[1] : u; };
+async function moveTiles() {
+  if (!window.caches || !navigator.serviceWorker || !navigator.serviceWorker.controller || !await caches.has(OLD_TILES)) return true;
+  const knows = await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(true); setTimeout(() => r(false), 4000); navigator.serviceWorker.controller.postMessage('tiles?', [c.port2]); });
+  if (!knows) return false;   // the old worker is still at work and wouldn't find them
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('fv4-tiles', 1); r.onupgradeneeded = () => r.result.createObjectStore('t'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const put = f => new Promise((res, rej) => { const x = db.transaction('t', 'readwrite'); x.oncomplete = res; x.onerror = x.onabort = () => rej(x.error); f(x.objectStore('t')); });
+  try {
+    const cache = await caches.open(OLD_TILES), keys = await cache.keys();
+    for (let i = 0; i < keys.length; i += 40) {
+      while (map.isMoving() || document.hidden) await new Promise(r => setTimeout(r, 500));
+      const L = keys.slice(i, i + 40), V = await Promise.all(L.map(async k => { const r = await cache.match(k); return r && { b: await r.arrayBuffer(), t: r.headers.get('content-type') || '' }; }));
+      await put(s => V.forEach((v, j) => { if (v) s.put(v, newTileKey(L[j].url)); }));
+      await Promise.all(L.map(k => cache.delete(k)));
+      await new Promise(r => setTimeout(r, 30));
+    }
+    if (!(await cache.keys()).length) { await caches.delete(OLD_TILES); await put(s => s.put(1, '!moved')); return true; }
+    return false;
+  } finally { db.close(); }
+}
+map.once('idle', () => { let n = 0; const go = () => setTimeout(() => moveTiles().then(ok => { if (!ok && ++n < 8) go(); }).catch(e => { console.warn('tiles', e); if (++n < 3) go(); }), n ? 15000 : 5000); go(); });
 let offlineBusy = false;
 // Once the map is up, fetch the coarse mountains of the whole area (about 25 small pictures, kept on the phone): zooming out then finds them ready.
 map.once('idle', () => setTimeout(async () => { if (!navigator.onLine || (navigator.connection || {}).saveData) return; for (const z of [7, 10, 11]) for (const t of tilesFor(z)) { while (map.isMoving()) await new Promise(r => setTimeout(r, 400)); try { await (await fetch(FINE_URL.replace('{z}', t[0]).replace('{x}', t[1]).replace('{y}', t[2]))).arrayBuffer(); } catch { return; } } }, 4000));

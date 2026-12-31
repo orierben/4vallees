@@ -44,6 +44,7 @@ Needs internet for the height checks. Needs Python with `playwright` and `pillow
 - **Moving the map:** with real finger movements, zooming in flat never enters a mountain; runs and lifts stay while zooming out; what is tapped moves to the middle; while navigating only the route stands out, the other runs go pale
 - **The snowman:** understands common questions, the nearest place really is the nearest, says so when he doesn’t know, an injury leads to the emergency page, never covers an alert; he welcomes a new user and leads the tour
 - **Opening film:** the first picture is there before the big files arrive; the film can start by itself on a phone; without the film the opening still makes way for the map
+- **Saved map:** thousands of saved map pictures do not delay the start of an iPhone (they are not in Cache Storage); those saved by older versions move over without loss and are there without signal
 - **Updating:** after an upload the new version is there at the first opening, and at the first press of the update button
 - **Tidy map:** no stairs or loose nameless bits drawn as runs; names are not placed anew in every frame
 - **Graphics memory:** the map stays small enough for a phone, and comes back by itself if the phone stops drawing it
