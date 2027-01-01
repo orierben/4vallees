@@ -8,7 +8,7 @@ import os, sys, subprocess
 if os.name == 'nt' and not sys.flags.utf8_mode: sys.exit(subprocess.call([sys.executable, '-X', 'utf8'] + sys.argv))   # Windows: read and write UTF-8
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 88      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 89      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -127,6 +127,7 @@ async def app_checks(cfg, L, site):
                   let q=L.findIndex(x=>x.k===k+1),d=0,u=q-1;while(u>0&&L[u].k===k&&L[q-1].cum-L[u].cum<30)u--;let v=q;while(v<L.length-1&&L[v].k===k+1&&L[v].cum-L[q].cum<30)v++;const t=n(B(L[q].p,L[v].p)-B(L[u].p,L[q-1].p));if(t*w<-25&&Math.abs(t)<155)bad.add(nm+': the wrong side is said')}}
               if(said<3)bad.add('hardly any side was said ('+said+')');return [...bad]}"""); lst('voice.sides', 'Left and right fit the bend between two runs, and are not said at a lift', o, 0, None, cfg)
             o = await p.evaluate("""()=>{const out=[];for(const f of __fv4.map.getSource('osm')?[...__DB.byId.values()]:[])if(f.kind==='resto'&&/^(bar|pub)$/.test(f.tags.amenity)&&f.off)out.push(f.tags.name);return out}"""); lst('data.bars', 'A bar is called a bar, not a known restaurant', o, 0, None, cfg)
+            o = await p.evaluate("()=>{const m=document.querySelector('meta[name=color-scheme]'),c=getComputedStyle(document.documentElement).colorScheme;return m&&/only/.test(m.content)&&/light/.test(m.content)&&/only/.test(c)?[]:['a phone in dark mode may turn the white parts black (snowman, buttons, bar)']}"); lst('view.no-forced-dark', 'Browsers are told not to darken the app by themselves', o, 0, None, cfg)
             o = await p.evaluate("()=>{const S=__fv4.map.getStyle().sources,out=[];if(!(S.topo.minzoom>=11&&S.topoLow.minzoom>=11))out.push('the topographic map turns dark red from afar');if(!/swisstopo/.test(S.satLow.tiles[0])||!(S.sat.minzoom>=12))out.push('the satellite map is a patchwork of dark and bright from afar');return out}"); lst('view.map-styles', 'Satellite and topographic maps keep their colours from afar', o, 0, None, cfg)
             # zooming out in one step: the very first picture, before anything new can arrive, must be covered by the map everywhere
             o = await p.evaluate("""async()=>{const m=__fv4.map,W=t=>new Promise(r=>setTimeout(r,t)),out=[],gl=m.getCanvas().getContext('webgl2'),q=__chk.PLACES[0];document.getElementById('sheetClose').click();m.setPaintProperty('bg','background-color','#ff00ff');
