@@ -65,7 +65,9 @@ const LIFT = {
   funicular:   { name: 'Funicular', fr: 'Funiculaire', speed: 6, ex: 'A train on a steep track.' },
   zip_line:    { name: 'Zip line', fr: 'Tyrolienne', speed: 0, ex: 'An attraction, not a ski lift.' }
 };
-const LIFT_STYLE = { cable_car: { color: '#0b1b2e', w: 3.6 }, gondola: { color: '#0b1b2e', w: 3 }, mixed_lift: { color: '#0b1b2e', w: 3 }, chair_lift: { color: '#22324a', w: 2.4 }, funicular: { color: '#0b1b2e', w: 3 } };
+// Not black: a black line is a black run. And lifts hang on pylons (l.js) – only these few lie on the ground.
+const LIFT_COLOR = '#56677e', LIFT_GROUND = ['magic_carpet', 'rope_tow', 'funicular'];
+const LIFT_STYLE = { cable_car: { color: LIFT_COLOR, w: 3.6 }, gondola: { color: LIFT_COLOR, w: 3 }, mixed_lift: { color: LIFT_COLOR, w: 3 }, chair_lift: { color: LIFT_COLOR, w: 2.4 }, funicular: { color: LIFT_COLOR, w: 3 } };
 const PISTE_TYPE = { downhill: 'Ski run', nordic: 'Cross-country trail', skitour: 'Ski-touring route', sled: 'Sledge run', hike: 'Winter walking path', snow_park: 'Snow park', playground: 'Snow playground', sleigh: 'Sleigh route', connection: 'Connection', fatbike: 'Fat-bike trail' };
 const GROOM = { classic: 'Groomed', skating: 'Groomed (skating)', 'classic+skating': 'Groomed', mogul: 'Moguls', backcountry: 'Not groomed', scooter: 'Lightly groomed' };
 const AMEN = { restaurant: 'Restaurant', cafe: 'Café', bar: 'Bar', pub: 'Bar', fast_food: 'Snack bar' };
@@ -1317,8 +1319,8 @@ function applyBlueOnly() {
     const q = pale(), k = q ? 0.3 : 1, set = (id, prop, v) => map.getLayer(id) && map.setPaintProperty(id, prop, v);
     set('piste', 'line-color', faded(blueOnly ? 0.2 : 0.28, 0.15)); set('u-lines', 'line-color', faded(0, 0)); set('piste-glow', 'line-color', faded(0, 0)); set('lift', 'line-color', faded(0.28, 1));
     set('piste-casing', 'line-color', blueOnly ? ['case', HARD, 'rgba(255,255,255,0.28)', '#fff'] : '#fff'); if (map.getLayer('piste-dir')) map.setFilter('piste-dir', dirFilter());
-    set('piste', 'line-opacity', k); set('lift', 'line-opacity', k); set('lift-drag', 'line-opacity', k); set('u-lines', 'line-opacity', lowOpacity());
-    set('piste-glow', 'line-opacity', q ? 0 : 0.3); set('piste-casing', 'line-opacity', q ? 0 : 0.9); set('lift-casing', 'line-opacity', q ? 0 : 0.9); set('piste-dir', 'icon-opacity', q ? 0 : 0.95);
+    set('piste', 'line-opacity', k); set('lift', 'line-opacity', cabOn ? 0 : k); set('lift-ground', 'line-opacity', k); set('lift-drag', 'line-opacity', cabOn ? 0 : k); cabRefresh(); set('u-lines', 'line-opacity', lowOpacity());
+    set('piste-glow', 'line-opacity', q ? 0 : 0.3); set('piste-casing', 'line-opacity', q ? 0 : 0.9); set('lift-casing', 'line-opacity', q || cabOn ? 0 : 0.9); set('piste-dir', 'icon-opacity', q ? 0 : 0.95);
     for (const id of ['piste-label', 'piste-ref', 'lift-label']) set(id, 'text-opacity', q ? 0.45 : 1);
   });
 }
@@ -1662,7 +1664,7 @@ const fullHeight = () => { const el = map.getContainer(); el.style.height = navi
 const fullSoon = () => { for (const t of [0, 400, 1500]) setTimeout(fullHeight, t); };
 for (const n of ['resize', 'pageshow', 'orientationchange']) window.addEventListener(n, fullSoon); document.addEventListener('visibilitychange', () => { if (!document.hidden) fullSoon(); }); fullSoon();
 // Lines that are added later (route, my track, the chosen run) lie above the runs but below every icon and name.
-const underIcons = () => ['station', 'piste-label', 'piste-ref', 'lift-label', 'closed', 'resto', 'resort', 'wc', 'clinic', 'aid'].find(l => map.getLayer(l));
+const underIcons = () => ['cables', 'station', 'piste-label', 'piste-ref', 'lift-label', 'closed', 'resto', 'resort', 'wc', 'clinic', 'aid'].find(l => map.getLayer(l));
 window.__fv4 = { get map() { return map; } };
 
 // Keep the camera's pivot on the real ground under the screen centre
@@ -1916,7 +1918,7 @@ function toFeatures(els) {
     }
     const at = t.aerialway || (t.railway === 'funicular' ? 'funicular' : null);
     if (at) {
-      const st = LIFT_STYLE[at] || { color: '#3a4658', w: 1.8 };
+      const st = LIFT_STYLE[at] || { color: LIFT_COLOR, w: 1.8 };
       out.push({ type: 'Feature', id: out.length, geometry: { type: 'LineString', coordinates: c },
         properties: { fid: 'w' + el.id, kind: 'lift', ltype: at, color: st.color, w: st.w, drag: LIFT_STYLE[at] ? 0 : 1, label: t.name || '' } });
       DB.byId.set('w' + el.id, { kind: 'lift', tags: t, coords: c, ltype: at });
@@ -1995,8 +1997,8 @@ async function loadData(force) {
 
 // The runs and lifts twice: 'osm' is cut into small pieces that are made anew at every zoom, so zooming out left bare snow around the old
 // picture for a moment. 'osmLow' is one coarse piece for the whole area. It is always there and lies under the exact lines.
-const lowRuns = () => ({ type: 'FeatureCollection', features: DB.features.filter(f => f.geometry.type === 'LineString' && !f.properties.area && (f.properties.kind === 'lift' || f.properties.down === 1)) });
-function drawRuns() { const a = map.getSource('osm'), b = map.getSource('osmLow'); if (a) a.setData({ type: 'FeatureCollection', features: DB.features }); if (b) b.setData(lowRuns()); }
+const lowRuns = () => ({ type: 'FeatureCollection', features: DB.features.filter(f => f.geometry.type === 'LineString' && !f.properties.area && (f.properties.kind === 'lift' ? !cabOn || LIFT_GROUND.includes(f.properties.ltype) : f.properties.down === 1)) });
+function drawRuns() { const a = map.getSource('osm'), b = map.getSource('osmLow'); if (a) a.setData({ type: 'FeatureCollection', features: DB.features }); if (b) b.setData(lowRuns()); cabRefresh(); closedSigns(); }
 function applyData(els) {
   DB.byId.clear();
   DB.features = toFeatures(els);
@@ -2004,6 +2006,7 @@ function applyData(els) {
   if (typeof applyStatus === 'function' && ST) applyStatus();
   const fc = { type: 'FeatureCollection', features: DB.features };
   whenStyle(() => {
+    cabBuild();
     if (map.getSource('osm')) { drawRuns(); return; }
     map.addSource('osm', { type: 'geojson', data: fc }); map.addSource('osmLow', { type: 'geojson', data: lowRuns(), maxzoom: 9, tolerance: 0.05 });
     const F = FONTB, L = o => map.addLayer(o);
@@ -2026,6 +2029,7 @@ function applyData(els) {
       paint: { 'line-color': '#fff', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['+', ['*', ['get', 'w'], 0.35], 1.4], 14, ['+', ['get', 'w'], 3], 16, ['+', ['*', ['get', 'w'], 1.5], 4]] } });
     L({ id: 'lift', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'lift'],
       paint: { 'line-opacity': 1, 'line-color': faded(0.28, 1), 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['*', ['get', 'w'], 0.35], 14, ['*', ['get', 'w'], 0.9], 16, ['*', ['get', 'w'], 1.5]] } });
+    L({ id: 'lift-ground', type: 'line', source: 'osm', filter: ['in', ['get', 'ltype'], ['literal', LIFT_GROUND]], paint: { 'line-color': faded(0.28, 1), 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 14, 1.8, 16, 3] } });
     L({ id: 'lift-drag', type: 'line', source: 'osm', filter: ['all', ['==', ['get', 'kind'], 'lift'], ['==', ['get', 'drag'], 1]], paint: { 'line-color': '#fff', 'line-width': 1, 'line-dasharray': [1, 2] } });
     L({ id: 'station', type: 'circle', source: 'osm', filter: ['==', ['get', 'kind'], 'station'], minzoom: 12,
       paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 3.5, 16, 7], 'circle-color': '#fff', 'circle-stroke-color': '#0b1b2e', 'circle-stroke-width': 2.2 } });
@@ -2073,7 +2077,8 @@ map.on('click', e => {
   }
   const layers = CLICK_LAYERS.filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none');
   if (!layers.length) return;
-  const fs = map.queryRenderedFeatures([[p.x - pad, p.y - pad], [p.x + pad, p.y + pad]], { layers });
+  const cab = cabNear(p, e.lngLat, pad), fs = map.queryRenderedFeatures([[p.x - pad, p.y - pad], [p.x + pad, p.y + pad]], { layers }).filter(f => !cabs.has(f.properties.fid) || !cabOn || cab.has(f.properties.fid));
+  for (const fid of cab.keys()) fs.push({ properties: { fid } });
   if (!fs.length) {   // tapped right after a move, before the icons and lines were drawn: look in the data itself
     if (map.loaded() || map.getZoom() < 12) return;
     const c = e.lngLat, on = l => layers.includes(l);
@@ -2095,7 +2100,7 @@ map.on('click', e => {
     const fid = ft.properties.fid; if (seen.has(fid)) continue; seen.add(fid);
     const f = DB.byId.get(fid); if (!f) continue;
     let d = Infinity;
-    if (f.coords.length === 1) d = Math.hypot(map.project(f.coords[0]).x - p.x, map.project(f.coords[0]).y - p.y);
+    if (cab.has(fid)) d = cab.get(fid); else if (f.coords.length === 1) d = Math.hypot(map.project(f.coords[0]).x - p.x, map.project(f.coords[0]).y - p.y);
     else { let prev = map.project(f.coords[0]); for (let i = 1; i < f.coords.length; i++) { const cur = map.project(f.coords[i]); d = Math.min(d, segD(p, prev, cur)); prev = cur; } }
     const sc = d + (bonus[f.kind] ?? 0) + (f.host ? 8 : 0);
     if (sc < bestS) { bestS = sc; best = fid; }
@@ -2106,6 +2111,107 @@ for (const l of CLICK_LAYERS) {
   map.on('mouseenter', l, () => (map.getCanvas().style.cursor = 'pointer'));
   map.on('mouseleave', l, () => (map.getCanvas().style.cursor = ''));
 }
+
+// ---------- lifts as cables: straight through the air, on pylons ----------
+// A line on the map lies on the snow and bends with every bump, so in 3D a lift looked like a run. Here each lift is a tight rope: from station
+// to station as straight as the mountain lets it, never under the ground. The pylons stand where the map data has a point on the cable.
+const cabs = new Map();   // fid → { p: [[lng, lat, height of the cable, height of the ground, is there a pylon]] }
+const CAB_C = 40030228.88, CAB_O = [7.3, 46.1];   // metres round the earth; numbers stay small (and exact) when counted from the middle of the area
+const cabX = lng => (lng + 180) / 360, cabY = lat => (1 - Math.log(Math.tan(Math.PI / 4 + rad(lat) / 2)) / Math.PI) / 2, CAB_OX = cabX(CAB_O[0]), CAB_OY = cabY(CAB_O[1]);
+let cabOn = false, cabDirty = true, cabHotRoute = [], cabHotHl = [], cabM = null, cabBusy = null;
+const cabIs = f => f.kind === 'lift' && !LIFT_GROUND.includes(f.ltype) && f.coords.length > 1;
+const cabKey = (fid, f) => fid + ':' + f.ltype + ':' + f.coords.length + ':' + f.coords[0] + ':' + f.coords[f.coords.length - 1];
+async function cabOf(f) {
+  const c = f.coords, pts = [[...c[0], 0, 0]]; let s = 0;
+  for (let i = 1; i < c.length; i++) { const d = dist(c[i - 1], c[i]), k = Math.max(1, Math.ceil(d / 40)); for (let j = 1; j <= k; j++) pts.push([c[i - 1][0] + (c[i][0] - c[i - 1][0]) * j / k, c[i - 1][1] + (c[i][1] - c[i - 1][1]) * j / k, s + d * j / k, j === k ? 1 : 0]); s += d; }
+  const g = await Promise.all(pts.map(elevAt)); if (g.some(e => e == null)) return null;
+  const top = f.ltype === 'cable_car' ? 22 : LIFT_STYLE[f.ltype] ? 13 : 8, need = pts.map((p, i) => g[i] + 5 + (top - 5) * Math.min(1, p[2] / 60, (s - p[2]) / 60)), H = [];
+  for (let i = 0; i < pts.length; i++) {   // a rope pulled tight over these heights
+    while (H.length > 1) { const a = H[H.length - 2], b = H[H.length - 1]; if ((need[b] - need[a]) * (pts[i][2] - pts[a][2]) <= (need[i] - need[a]) * (pts[b][2] - pts[a][2])) H.pop(); else break; }
+    H.push(i);
+  }
+  const out = []; for (let k = 1, i = 0; i < pts.length; i++) {
+    while (k < H.length - 1 && H[k] < i) k++;
+    const a = H[k - 1], b = H[k], t = (pts[i][2] - pts[a][2]) / (pts[b][2] - pts[a][2] || 1);
+    out.push([+pts[i][0].toFixed(6), +pts[i][1].toFixed(6), +(need[a] + (need[b] - need[a]) * t).toFixed(1), +g[i].toFixed(1), i && i < pts.length - 1 ? pts[i][3] : 0]);
+  }
+  return out;
+}
+// The heights are worked out once and kept, so the next time the cables are there at once.
+function cabBuild() {
+  return cabBusy || (cabBusy = (async () => {
+    const all = [...DB.byId].filter(([, f]) => cabIs(f)), saved = (await idbGet('cables')) || {}, keep = {}; let fresh = 0, miss = 0; if (!all.length) return;
+    if (!all.every(([fid, f]) => saved[cabKey(fid, f)])) await new Promise(r => setTimeout(r, 4000));   // the map comes first
+    await Promise.all(all.map(async ([fid, f]) => { const k = cabKey(fid, f); let p = saved[k]; if (!p) { p = await cabOf(f).catch(() => null) || await cabOf(f).catch(() => null); fresh++; } if (p) keep[k] = p; else miss++; }));
+    __cab.fresh = fresh; __cab.at = performance.now();
+    if (fresh && Object.keys(keep).length) idbSet('cables', keep);
+    if (miss) { setTimeout(() => { if (!cabOn) cabBuild(); }, 20e3); return; }   // no signal: until then the lines on the ground stay
+    cabs.clear(); for (const [fid, f] of all) cabs.set(fid, { p: keep[cabKey(fid, f)] });
+    whenStyle(() => { cabOn = true; cabDirty = true; cabLayer(); applyBlueOnly(); const b = map.getSource('osmLow'); if (b) b.setData(lowRuns()); if (route) drawRoute(); map.triggerRepaint(); setTimeout(signsClear, 800); });
+  })().finally(() => { cabBusy = null; }));
+}
+function cabRefresh() { cabDirty = true; if (cabOn) map.triggerRepaint(); }
+function cabLayer() {
+  if (map.getLayer('cables') || !map.getLayer('station')) return;
+  const before = ['hl-pt', 'station'].find(l => map.getLayer(l)), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); let P, B, n = 0, U;
+  map.addLayer({
+    id: 'cables', type: 'custom', renderingMode: '3d',
+    onAdd(m, gl) {
+      const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.warn('cables', gl.getShaderInfoLog(o)); return o; };
+      P = gl.createProgram();
+      // every piece is a flat strip that always faces the screen and is equally wide near and far; it is taken a little nearer, because the mountain is drawn coarser from afar
+      gl.attachShader(P, sh(gl.VERTEX_SHADER, `uniform mat4 m; uniform vec2 px; uniform float k; attribute vec3 a; attribute vec3 b; attribute vec2 e; attribute vec4 c; attribute float w; varying vec4 vc; varying float vd; varying float vw;
+        void main(){ vec4 p=m*vec4(a,1.), q=m*vec4(b,1.); float n=1e-5; if(p.w<n&&q.w<n){ gl_Position=vec4(2.,2.,2.,1.); return; }
+        if(p.w<n) p=mix(p,q,(n-p.w)/(q.w-p.w)); else if(q.w<n) q=mix(q,p,(n-q.w)/(p.w-q.w));
+        vec2 d=(q.xy/q.w-p.xy/p.w)*px; float l=length(d); d=l>1e-4?d/l:vec2(1.,0.); vec4 r=e.x<.5?p:q; float h=w*k*.5+1.8;
+        vec2 o=vec2(-d.y,d.x)*e.y*h+d*(e.x<.5?-.4:.4); r.xy+=o/px*r.w; r.z=(r.z-.012*r.w)/.988; gl_Position=r; vc=c; vd=e.y*h; vw=w*k*.5; }`));
+      gl.attachShader(P, sh(gl.FRAGMENT_SHADER, `precision mediump float; uniform float o; varying vec4 vc; varying float vd; varying float vw;
+        void main(){ float d=abs(vd), i=1.-smoothstep(vw-.5,vw+.5,d), s=1.-smoothstep(vw+.6,vw+1.7,d); vec3 c=mix(vec3(1.),vc.rgb,i); float al=max(i,s*.75)*vc.a*o; gl_FragColor=vec4(c*al,al); }`));
+      gl.linkProgram(P); B = gl.createBuffer(); cabDirty = true; U = {}; for (const u of ['m', 'px', 'k', 'o']) U[u] = gl.getUniformLocation(P, u); for (const t of ['a', 'b', 'e', 'c', 'w']) U['_' + t] = gl.getAttribLocation(P, t);
+    },
+    onRemove(m, gl) { gl.deleteProgram(P); gl.deleteBuffer(B); },
+    render(gl, args) {
+      const M = args.defaultProjectionData.fallbackMatrix || args.defaultProjectionData.mainMatrix, T = new Float64Array(M);
+      for (let i = 0; i < 4; i++) T[12 + i] = M[i] * CAB_OX + M[4 + i] * CAB_OY + M[12 + i];
+      cabM = T;
+      gl.bindVertexArray && gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, B);
+      if (cabDirty) { cabDirty = false; const d = cabData(rgb); n = d.length / 13; gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); }
+      if (!n) return;
+      gl.useProgram(P); gl.uniformMatrix4fv(U.m, false, new Float32Array(T)); const r = gl.drawingBufferWidth / map.getCanvas().clientWidth, z = map.getZoom();
+      gl.uniform2f(U.px, gl.drawingBufferWidth / 2 / r, gl.drawingBufferHeight / 2 / r); gl.uniform1f(U.k, Math.max(0.55, Math.min(1.6, 0.55 + (z - 10) * 0.15))); gl.uniform1f(U.o, 1);
+      let at = 0; for (const [a, k] of [['_a', 3], ['_b', 3], ['_e', 2], ['_c', 4], ['_w', 1]]) { gl.enableVertexAttribArray(U[a]); gl.vertexAttribPointer(U[a], k, gl.FLOAT, false, 52, at); at += k * 4; }
+      gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, n); gl.depthMask(true);
+      for (const a of ['_a', '_b', '_e', '_c', '_w']) gl.disableVertexAttribArray(U[a]);
+    }
+  }, before);
+  for (const l of ['mytrack-case', 'mytrack', 'hl-case', 'hl-line', 'route-glow', 'route']) if (map.getLayer(l)) map.moveLayer(l, 'cables');
+}
+const cabPos = (q, h) => [cabX(q[0]) - CAB_OX, cabY(q[1]) - CAB_OY, h * EXAG / (CAB_C * Math.cos(rad(q[1])))];
+function cabData(rgb) {
+  const o = [], hot = new Map([...cabHotRoute.map(f => [f, 1]), ...cabHotHl.map(f => [f, 1])]), shut = new Set(DB.features.filter(f => f.properties.kind === 'lift' && f.properties.closed).map(f => f.properties.fid));
+  const piece = (a, b, c, w) => { for (const [t, s] of [[0, -1], [0, 1], [1, 1], [0, -1], [1, 1], [1, -1]]) o.push(...a, ...b, t, s, ...c, w); };
+  for (const [fid, { p }] of [...cabs].sort((a, b) => (hot.get(a[0]) || 0) - (hot.get(b[0]) || 0))) {
+    const f = DB.byId.get(fid); if (!f) continue;
+    const st = LIFT_STYLE[f.ltype] || { w: 1.8 }, h = hot.has(fid), c = [...rgb(LIFT_COLOR), h ? 1 : (shut.has(fid) ? 0.35 : 1) * (pale() ? 0.3 : 1)], w = h ? 5 : st.w * 0.72, X = p.map(q => cabPos(q, q[2]));
+    for (let i = 1; i < p.length; i++) { piece(X[i - 1], X[i], c, w); if (p[i][4] && f.ltype !== 'zip_line') piece(cabPos(p[i], p[i][3] - 2), X[i], c, h ? 2.2 : 1.1); }
+  }
+  return new Float32Array(o);
+}
+// where a cable is on the screen now – for taps: [x, y, how far from the eye]
+function cabOnScreen(q, h) {
+  if (!cabM) return null; const v = cabPos(q, h), M = cabM, c = map.getCanvas(), w = M[3] * v[0] + M[7] * v[1] + M[11] * v[2] + M[15]; if (w <= 0) return null;
+  return { x: ((M[0] * v[0] + M[4] * v[1] + M[8] * v[2] + M[12]) / w + 1) / 2 * c.clientWidth, y: (1 - (M[1] * v[0] + M[5] * v[1] + M[9] * v[2] + M[13]) / w) / 2 * c.clientHeight, w };
+}
+function cabNear(p, ll, pad) {   // the cables under the finger, without those behind a mountain
+  const out = new Map(); if (!cabOn || !cabM) return out;
+  const g = elev([ll.lng, ll.lat]), eye = g == null ? null : cabOnScreen([ll.lng, ll.lat], g);
+  for (const [fid, { p: L }] of cabs) { let a = cabOnScreen(L[0], L[0][2]), best = Infinity;
+    for (let i = 1; i < L.length; i++) { const b = cabOnScreen(L[i], L[i][2]); if (a && b && !(eye && Math.min(a.w, b.w) > eye.w * 1.03)) { const dx = b.x - a.x, dy = b.y - a.y, k = dx * dx + dy * dy, t = k ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / k)) : 0; best = Math.min(best, Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy)); } a = b; }
+    if (best < pad) out.set(fid, best); }
+  return out;
+}
+const cabFid = c => { if (cabOn && c.length > 1) for (const fid of cabs.keys()) { const f = DB.byId.get(fid); if (f && f.coords === c) return fid; } return null; };
+window.__cab = { get hot() { return cabHotRoute; }, closedSigns, closedSpots, signsClear, cabNear, cabData, fresh: -1, at: 0, get on() { return cabOn; }, cabs, cabOnScreen, cabIs };
 
 // ---------- bottom sheet ----------
 const sheet = $('sheet');
@@ -2195,18 +2301,19 @@ function profileSvg(p, color) {
 }
 
 // highlight of the selected run / lift
-function highlight(coordsList, color = '#2563eb') {   // the item's own colour, drawn bold with a white edge (like a route)
-  const fc = { type: 'FeatureCollection', features: coordsList.map(c => ({ type: 'Feature', properties: { c: color }, geometry: c.length === 1 ? { type: 'Point', coordinates: c[0] } : { type: 'LineString', coordinates: c } })) };
+function highlight(coordsList, color = '#2563eb') {
+  cabHotHl = coordsList.map(cabFid).filter(Boolean); cabRefresh();   // the item's own colour, drawn bold with a white edge (like a route)
+  const fc = { type: 'FeatureCollection', features: coordsList.map(c => ({ type: 'Feature', properties: { c: color, l: cabFid(c) ? 1 : 0 }, geometry: c.length === 1 ? { type: 'Point', coordinates: c[0] } : { type: 'LineString', coordinates: c } })) };
   if (!map.getSource('hl')) {
     map.addSource('hl', { type: 'geojson', data: fc });
-    const ln = ['==', ['geometry-type'], 'LineString'], before = underIcons();
+    const ln = ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 'l'], 1]], before = underIcons();
     map.addLayer({ id: 'hl-case', type: 'line', source: 'hl', filter: ln, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 7, 16, 17] } }, before);
     map.addLayer({ id: 'hl-line', type: 'line', source: 'hl', filter: ln, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 4, 16, 10] } }, before);
     map.addLayer({ id: 'hl-pt', type: 'circle', source: 'hl', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 18, 'circle-color': ['get', 'c'], 'circle-opacity': 0.25, 'circle-stroke-color': ['get', 'c'], 'circle-stroke-width': 3 } }, before);
   } else map.getSource('hl').setData(fc);
 }
-const featColor = fid => { const ft = DB.features.find(x => x.properties.fid === fid); return ft && ft.properties.color || '#1f2937'; };
-function clearHighlight() { if (map.getSource('hl')) map.getSource('hl').setData({ type: 'FeatureCollection', features: [] }); }
+const featColor = fid => { const ft = DB.features.find(x => x.properties.fid === fid); return ft && ft.properties.color || LIFT_COLOR; };
+function clearHighlight() { if (cabHotHl.length) { cabHotHl = []; cabRefresh(); } if (map.getSource('hl')) map.getSource('hl').setData({ type: 'FeatureCollection', features: [] }); }
 
 // A run in OSM is often split into many short segments – join the connected segments of the same run
 function runGroup(fid) {
@@ -3273,11 +3380,12 @@ function stepHtml(s, i) {
 }
 function drawRoute() {
   whenStyle(() => {
-    const fc = { type: 'FeatureCollection', features: route ? route.steps.map(s => ({ type: 'Feature', properties: { c: s.kind === 'lift' ? '#0b1b2e' : s.kind === 'walk' ? '#7a8796' : DIFF_TEXT(s.diff).color, l: s.kind === 'lift' ? 1 : 0 }, geometry: { type: 'LineString', coordinates: s.coords } })) : [] };
+    cabHotRoute = route && cabOn ? route.steps.filter(s => s.kind === 'lift' && cabs.has(s.fid)).map(s => s.fid) : []; cabRefresh();
+    const fc = { type: 'FeatureCollection', features: route ? route.steps.map(s => ({ type: 'Feature', properties: { c: s.kind === 'lift' ? LIFT_COLOR : s.kind === 'walk' ? '#7a8796' : DIFF_TEXT(s.diff).color, l: cabHotRoute.includes(s.fid) ? 1 : 0 }, geometry: { type: 'LineString', coordinates: s.coords } })) : [] };
     if (!map.getSource('route')) {
       map.addSource('route', { type: 'geojson', data: fc });
-      map.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 7, 16, 16], 'line-opacity': 0.95 } }, underIcons());
-      map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3.5, 16, 8] } }, underIcons());
+      map.addLayer({ id: 'route-glow', type: 'line', source: 'route', filter: ['!=', ['get', 'l'], 1], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 7, 16, 16], 'line-opacity': 0.95 } }, underIcons());
+      map.addLayer({ id: 'route', type: 'line', source: 'route', filter: ['!=', ['get', 'l'], 1], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3.5, 16, 8] } }, underIcons());
     } else map.getSource('route').setData(fc);
   });
   $('navBar').hidden = !route; updateNavBar();
@@ -4260,11 +4368,44 @@ whenStyle(() => {
 
 // ---- closed runs and lifts: a "no entry" sign along the line ----
 const closedIcon = () => makeIcon((g, s) => { g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 3, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 6, 0, 7); g.fillStyle = '#dc2626'; g.fill(); g.fillStyle = '#fff'; g.fillRect(s * .25, s * .42, s * .5, s * .16); });
+// Where the signs stand. A sign may only lie on its own line: next to an open run or lift (the zip line beside the Mont-Fort cable car) it looked
+// as if that one were closed. So every spot gets the zoom from which there is room for the sign; where there never is, the pale line has to do.
+const SIGN_PX = 17, MPP = z => 54330 / 2 ** z;   // metres in one point of the screen here
+function closedSpots() {
+  const line = f => f.geometry.type === 'LineString' && !f.properties.area && (f.properties.kind === 'lift' || f.properties.down === 1), shut = DB.features.filter(f => line(f) && f.properties.closed === 1); if (!shut.length) return [];
+  const X = q => q[0] * 77250, Y = q => q[1] * 111320, C = 480, grid = new Map(), cell = (x, y) => x + '/' + y;   // the open lines, sorted into squares of 480 m
+  for (const f of DB.features) { if (!line(f) || f.properties.closed === 1) continue; const c = f.geometry.coordinates;
+    for (let i = 1; i < c.length; i++) { const s = [X(c[i - 1]), Y(c[i - 1]), X(c[i]), Y(c[i])], n = Math.ceil(Math.hypot(s[2] - s[0], s[3] - s[1]) / 120) || 1, seen = new Set();
+      for (let j = 0; j <= n; j++) { const k = cell(Math.floor((s[0] + (s[2] - s[0]) * j / n) / C), Math.floor((s[1] + (s[3] - s[1]) * j / n) / C)); if (!seen.has(k)) { seen.add(k); (grid.get(k) || grid.set(k, []).get(k)).push(s); } } } }
+  const room = (x, y) => { let b = C; const cx = Math.floor(x / C), cy = Math.floor(y / C); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const s of grid.get(cell(cx + i, cy + j)) || []) { const dx = s[2] - s[0], dy = s[3] - s[1], L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((x - s[0]) * dx + (y - s[1]) * dy) / L)) : 0; b = Math.min(b, Math.hypot(x - s[0] - t * dx, y - s[1] - t * dy)); } return b; };
+  const out = [];
+  for (const f of shut) { const c = f.geometry.coordinates, P = []; let s = 0;
+    for (let i = 1; i < c.length; i++) { const d = dist(c[i - 1], c[i]), n = Math.max(1, Math.ceil(d / 30)); for (let j = i > 1 ? 1 : 0; j <= n; j++) { const q = [c[i - 1][0] + (c[i][0] - c[i - 1][0]) * j / n, c[i - 1][1] + (c[i][1] - c[i - 1][1]) * j / n]; P.push({ q, x: X(q), y: Y(q), s: s + d * j / n }); } s += d; }
+    for (const p of P) p.r = room(p.x, p.y);
+    const put = []; for (let z = 11; z <= 16; z++) { const m = MPP(z), ok = P.filter(p => p.r >= Math.min(C, SIGN_PX * m)).sort((a, b) => Math.min(b.r, 40 * m) - Math.min(a.r, 40 * m) || Math.abs(a.s - s / 2) - Math.abs(b.s - s / 2));
+      for (const p of ok) if (put.every(o => Math.hypot(o.x - p.x, o.y - p.y) >= 170 * m)) { put.push(p); out.push({ type: 'Feature', properties: { z, r: Math.round(p.r), fid: f.properties.fid }, geometry: { type: 'Point', coordinates: p.q } }); } } }
+  return out;
+}
+let signs = [], signsTilt = false;
+const signData = () => { signs = closedSpots(); return { type: 'FeatureCollection', features: signs }; };
+function closedSigns() { const s = map.getSource('closed'); if (s) { map.removeFeatureState({ source: 'closed' }); s.setData(signData()); signsClear(); } }
+// Seen from the side things move together, and a cable hangs in front of other lines: then ask for twice the room, and hide a sign that an open cable crosses.
+function signsClear() {
+  if (!map.getLayer('closed') || !signs.length) return;
+  const tilt = map.getPitch() > 25; if (tilt !== signsTilt) { signsTilt = tilt; map.setFilter('closed', ['>=', ['zoom'], tilt ? ['+', ['get', 'z'], 1] : ['get', 'z']]); }
+  if (!cabOn) return;
+  const B = map.getBounds(), shut = new Set(DB.features.filter(f => f.properties.closed === 1).map(f => f.properties.fid)), L = [...cabs].filter(([fid]) => !shut.has(fid)).map(([, { p }]) => p.map(q => cabOnScreen(q, q[2])));
+  signs.forEach((s, i) => { const q = s.geometry.coordinates; if (!B.contains(q)) return; const h = elev(q), a = h == null ? null : cabOnScreen(q, h); if (!a) return;
+    const hit = L.some(c => { for (let j = 1; j < c.length; j++) { const u = c[j - 1], v = c[j]; if (!u || !v) continue; const dx = v.x - u.x, dy = v.y - u.y, k = dx * dx + dy * dy, t = k ? Math.max(0, Math.min(1, ((a.x - u.x) * dx + (a.y - u.y) * dy) / k)) : 0; if (Math.hypot(a.x - u.x - t * dx, a.y - u.y - t * dy) < 13) return true; } return false; });
+    if (!!s.hid !== hit) { s.hid = hit; map.setFeatureState({ source: 'closed', id: i }, { hid: hit }); } });
+}
+{ let t = 0; map.on('moveend', () => { clearTimeout(t); t = setTimeout(() => { if (!map.isMoving()) signsClear(); }, 250); }); }   // once, when the map rests
 function addClosedLayer() {   // called once, when the runs and lifts are drawn
   if (map.getLayer('closed') || !map.getSource('osm')) return;
   if (!map.hasImage('closed')) map.addImage('closed', closedIcon(), { pixelRatio: 2 });
-  map.addLayer({ id: 'closed', type: 'symbol', source: 'osm', filter: ['all', ['==', ['get', 'closed'], 1], ['any', ['==', ['get', 'kind'], 'lift'], ['all', ['==', ['get', 'down'], 1], ['==', ['get', 'area'], 0]]]], minzoom: 11.5,
-    layout: { 'symbol-placement': 'line', 'symbol-spacing': 170, 'icon-image': 'closed', 'icon-size': ['interpolate', ['linear'], ['zoom'], 11.5, 0.55, 14, 0.85, 16, 1.05], 'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport', 'icon-padding': 10 } }, map.getLayer('resto') ? 'resto' : undefined);
+  map.addSource('closed', { type: 'geojson', generateId: true, data: signData() });
+  map.addLayer({ id: 'closed', type: 'symbol', source: 'closed', filter: ['>=', ['zoom'], ['get', 'z']], minzoom: 11.5,
+    layout: { 'icon-image': 'closed', 'icon-size': ['interpolate', ['linear'], ['zoom'], 11.5, 0.55, 14, 0.85, 16, 1.05], 'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport', 'icon-padding': 10 }, paint: { 'icon-opacity': ['case', ['boolean', ['feature-state', 'hid'], false], 0, 1] } }, map.getLayer('resto') ? 'resto' : undefined);
   for (const l of ['wc', 'clinic', 'aid']) if (map.getLayer(l)) map.moveLayer(l);   // icons above the runs, whichever arrived first
 }
 
