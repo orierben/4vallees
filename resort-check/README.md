@@ -45,6 +45,8 @@ Needs internet for the height checks. Needs Python with `playwright` and `pillow
 - **Phones in dark mode:** browsers that darken pages by themselves (Samsung) are told to leave the app light
 - **Opening from the saved copy:** also when the host sends index.html on to another address, and with a broken copy left by an older version
 - **Lifts:** each hangs as a straight cable in the air between its stations, never touches the ground and never has the colour of a run
+- **Rental shops:** every shop has an official source, a phone and a way there, and lies at the resort; broken skis lead to a shop, an injury always to the emergency page
+- **Rules and signs:** open from the menu; every sign is explained, every rule has its drawing
 - **Closed signs:** never lie on a run or lift that is open, at any zoom
 - **Invite to a group:** opens by itself once, then waits behind “Friends” and can be declined; an Android phone is offered to install the app
 - **The snowman:** understands common questions, the nearest place really is the nearest, says so when he doesn’t know, an injury leads to the emergency page, never covers an alert; he welcomes a new user and leads the tour; the keyboard never hides his panel, a question can be sent with a button and takes the place of the last one; four questions to tap at the start, “More questions” shows all of them by subject, each one is answered in Hebrew and followed by two more; the rules of the slope (FIS, the same everywhere) with drawings, and the signs: only those the resort itself shows, looked up by hand for each resort; he blinks and moves a little now and then, never while the map moves

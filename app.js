@@ -1145,7 +1145,17 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "It opens full-screen, without the address bar.":"היא תיפתח על מסך מלא, בלי שורת הכתובת.",
 "Open the browser menu and choose “Install app” or “Add to Home screen”, then open it from the new icon.":"פתחו את התפריט של הדפדפן ובחרו ״התקנת האפליקציה״ או ״הוספה למסך הבית״, ואז פתחו אותה מהסמל החדש.",
 "Install":"התקנה",
-"The group invitation is waiting under “Friends”":"ההזמנה לקבוצה מחכה ב״חברים״"};
+"The group invitation is waiting under “Friends”":"ההזמנה לקבוצה מחכה ב״חברים״",
+"Rules and signs":"כללים ושלטים",
+"What the signs mean, and who has right of way":"מה אומרים השלטים, ולמי יש זכות קדימה",
+"Signs":"שלטים",
+"On the run":"על המסלול",
+"FIS rules":"כללי FIS",
+"Ski rental":"השכרת ציוד",
+"Ski rental · §":"השכרת ציוד · $1",
+"Where can I rent equipment?":"איפה אפשר לשכור ציוד?",
+"Only shops that the resort’s official site says rent out equipment.":"רק חנויות שבאתר הרשמי של הכפר כתוב שהן משכירות ציוד.",
+"Call before you go: I don’t know if it’s open right now.":"התקשרו לפני שאתם הולכים: לא ידוע לי אם פתוח עכשיו."};
 const heRules = [], heSeen = new Map(), heSkip = '[data-raw],#map .maplibregl-ctrl-attrib,script,style';
 if (HEB) for (const k in HE) if (/[§#]/.test(k)) {
   let n = 0; const kinds = [];
@@ -1664,7 +1674,7 @@ const fullHeight = () => { const el = map.getContainer(); el.style.height = navi
 const fullSoon = () => { for (const t of [0, 400, 1500]) setTimeout(fullHeight, t); };
 for (const n of ['resize', 'pageshow', 'orientationchange']) window.addEventListener(n, fullSoon); document.addEventListener('visibilitychange', () => { if (!document.hidden) fullSoon(); }); fullSoon();
 // Lines that are added later (route, my track, the chosen run) lie above the runs but below every icon and name.
-const underIcons = () => ['cables', 'station', 'piste-label', 'piste-ref', 'lift-label', 'closed', 'resto', 'resort', 'wc', 'clinic', 'aid'].find(l => map.getLayer(l));
+const underIcons = () => ['cables', 'station', 'piste-label', 'piste-ref', 'lift-label', 'closed', 'resto', 'resort', 'rent', 'wc', 'clinic', 'aid'].find(l => map.getLayer(l));
 window.__fv4 = { get map() { return map; } };
 
 // Keep the camera's pivot on the real ground under the screen centre
@@ -2063,6 +2073,7 @@ map.on('click', e => {
   const p = e.point, pad = 16;
   if (map.getLayer('aid')) { const c = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ['aid'] }); if (c.length) { showAid(c[0].properties.i); centerOn(aidLL(AID[c[0].properties.i])); return; } }
   if (map.getLayer('clinic')) { const c = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ['clinic'] }); if (c.length) { showClinic(c[0].properties.i); centerOn([CLINICS[c[0].properties.i][4], CLINICS[c[0].properties.i][5]]); return; } }
+  if (map.getLayer('rent') && map.getLayoutProperty('rent', 'visibility') !== 'none') { const c = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ['rent'] }); if (c.length) { const i = c[0].properties.i; showShop(i); centerOn([SHOPS[i][1], SHOPS[i][2]]); return; } }
   if (map.getLayer('wc') && map.getLayoutProperty('wc', 'visibility') !== 'none') { const c = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ['wc'] }); if (c.length) { showToilet(c[0].properties.i); centerOn([TOILETS[c[0].properties.i][1], TOILETS[c[0].properties.i][2]]); return; } }
   if (map.getLayer('resort')) { const c = map.queryRenderedFeatures([[p.x - 4, p.y - 4], [p.x + 4, p.y + 4]], { layers: ['resort'] }); if (c.length) { const q = PLACES[c[0].properties.i]; flyTo([q[2], q[3]], 13.8); return; } }
   // a restaurant icon under the finger always wins over the lines beneath it
@@ -2147,12 +2158,12 @@ function cabBuild() {
     if (fresh && Object.keys(keep).length) idbSet('cables', keep);
     if (miss) { setTimeout(() => { if (!cabOn) cabBuild(); }, 20e3); return; }   // no signal: until then the lines on the ground stay
     cabs.clear(); for (const [fid, f] of all) cabs.set(fid, { p: keep[cabKey(fid, f)] });
-    whenStyle(() => { cabOn = true; cabDirty = true; cabLayer(); applyBlueOnly(); const b = map.getSource('osmLow'); if (b) b.setData(lowRuns()); if (route) drawRoute(); map.triggerRepaint(); setTimeout(signsClear, 800); });
+    whenStyle(() => { if (!map.style) return; cabOn = true; cabDirty = true; cabLayer(); applyBlueOnly(); const b = map.getSource('osmLow'); if (b) b.setData(lowRuns()); if (route) drawRoute(); map.triggerRepaint(); setTimeout(signsClear, 800); });
   })().finally(() => { cabBusy = null; }));
 }
 function cabRefresh() { cabDirty = true; if (cabOn) map.triggerRepaint(); }
 function cabLayer() {
-  if (map.getLayer('cables') || !map.getLayer('station')) return;
+  if (!map.style || map.getLayer('cables') || !map.getLayer('station')) return;
   const before = ['hl-pt', 'station'].find(l => map.getLayer(l)), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); let P, B, n = 0, U;
   map.addLayer({
     id: 'cables', type: 'custom', renderingMode: '3d',
@@ -2274,7 +2285,7 @@ $('sheetClose').onclick = closeSheet;
     if (dy < -40 && g.head && small()) setPeek(false);
     else if (dy > 70) { if (canPeek() && !small()) setPeek(true); else closeSheet(); }
   }, { passive: true }); }
-$('btnWx').dataset.tag = 'wx'; $('btnSearch').dataset.tag = 'search'; $('btnPlaces').dataset.tag = 'places'; $('btnLayers').dataset.tag = 'layers'; $('btnLegend').dataset.tag = 'legend'; $('btnStats').dataset.tag = 'me';
+$('btnWx').dataset.tag = 'wx'; $('btnSearch').dataset.tag = 'search'; $('btnPlaces').dataset.tag = 'places'; $('btnLayers').dataset.tag = 'layers'; $('btnLegend').dataset.tag = 'legend'; $('btnRules').dataset.tag = 'rules'; $('btnStats').dataset.tag = 'me';
 
 const kv = rows => '<dl class="kv">' + rows.filter(r => r[1] != null && r[1] !== '').map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('') + '</dl>';
 const statTiles = tiles => '<div class="stats">' + tiles.filter(t => t && t[1] != null && t[1] !== '').map(([k, v, s]) => `<div class="stat"><span>${esc(k)}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`).join('') + '</div>';
@@ -2449,7 +2460,7 @@ $('btnSearch').onclick = e => {
   if (sheetOpenFor('search')) return closeSheet();
   if (e) searchTab = 'areas';   // a real tap; coming back from a run or lift keeps the list you were in
   openSheet('Navigation', `<div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="t" id="search" type="search" placeholder="Run, lift or restaurant…" autocomplete="off"></div>
-  ${openTodayRow()}<button class="row" id="openWc"><span class="ico" style="background:#0e7490">WC</span><span class="grow"><b>Toilets</b></span><span class="chev">›</span></button>
+  ${openTodayRow()}<button class="row" id="openWc"><span class="ico" style="background:#0e7490">WC</span><span class="grow"><b>Toilets</b></span><span class="chev">›</span></button><button class="row" id="openShops"><span class="ico" style="background:${SHOP_COLOR}">${shopPic}</span><span class="grow"><b>Ski rental</b></span><span class="chev">›</span></button>
   <div class="tabs" id="stabs">${[['areas', 'Areas'], ['lift', 'Lifts'], ['piste', 'Runs'], ['resto', 'Restaurants']].map(([k, v]) => `<button data-tab="${k}" class="${k === searchTab ? 'sel' : ''}">${v}</button>`).join('')}</div>
   <div id="sres"></div>`, '', 'search');
   const run = () => renderSearch($('search').value.trim());
@@ -2503,7 +2514,7 @@ $('btnLegend').onclick = () => {
   if (sheetOpenFor('legend')) return closeSheet();
   const d = ['easy', 'intermediate', 'advanced', 'freeride'].map(k => `<div class="row"><span class="sw" style="background:${DIFF[k].color};height:8px"></span><span class="grow"><b>${DIFF[k].ch}</b> · ${esc(DIFF[k].name)}</span></div>`).join('');
   const l = ['cable_car', 'gondola', 'chair_lift', 'mixed_lift', 'drag_lift', 't-bar', 'platter'].map(k => `<div class="row" style="align-items:flex-start"><span class="ico" style="background:#0b1b2e">${liftGlyph(k)}</span><span class="grow"><b>${esc(LIFT[k].name)}</b> <span class="sub">${esc(LIFT[k].fr)}</span><div class="sub">${esc(LIFT[k].ex)}</div></span></div>`).join('');
-  openSheet('Guide', `<button class="row" id="gTour"><span class="grow"><b>👋 Show me around</b><div class="sub">A short tour of all the buttons</div></span><span class="chev">›</span></button><h3>Run colours in Switzerland</h3>${d}
+  openSheet('Guide', `<button class="row" id="gTour"><span class="grow"><b>👋 Show me around</b><div class="sub">A short tour of all the buttons</div></span><span class="chev">›</span></button><button class="row" id="gRules"><span class="grow"><b>Rules and signs</b><div class="sub">What the signs mean, and who has right of way</div></span><span class="chev">›</span></button><h3>Run colours in Switzerland</h3>${d}
   <p class="note">Swiss runs are blue, red and black – blue is the easiest. Yellow routes are not groomed.</p>
   <h3>Lift types</h3>${l}
   <h3>On the map</h3>
@@ -2521,14 +2532,14 @@ $('btnLegend').onclick = () => {
 };
 
 // ---------- map settings ----------
-const layerPrefs = Object.assign({ base: 'winter', snow: false, other: false, resto: true, allResto: false, wc: true }, store.get('layers', {}), { snow: false });   // the OpenSnowMap overlay is only an emergency fallback now
+const layerPrefs = Object.assign({ base: 'winter', snow: false, other: false, resto: true, allResto: false, wc: true, rent: true }, store.get('layers', {}), { snow: false });   // the OpenSnowMap overlay is only an emergency fallback now
 if (layerPrefs.sat) { layerPrefs.base = 'sat'; delete layerPrefs.sat; }
 function restoFilter() { return layerPrefs.allResto ? ['==', ['get', 'kind'], 'resto'] : ['all', ['==', ['get', 'kind'], 'resto'], ['==', ['get', 'ski'], 1]]; }
 function setVis(id, on) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }
 function applyLayerPrefs() {
   const st = map.getStyle(); if (!st) return;
   for (const l of st.layers) { const b = l.metadata && l.metadata.base; if (b) setVis(l.id, b === 'labels' ? layerPrefs.base !== 'topo' : b === layerPrefs.base); }
-  setVis('snowmap', layerPrefs.snow); setVis('piste-other', layerPrefs.other); setVis('resto', layerPrefs.resto); setVis('wc', layerPrefs.wc !== false);
+  setVis('snowmap', layerPrefs.snow); setVis('piste-other', layerPrefs.other); setVis('resto', layerPrefs.resto); setVis('wc', layerPrefs.wc !== false); setVis('rent', layerPrefs.rent !== false);
   if (map.getLayer('resto')) map.setFilter('resto', restoFilter());
 }
 let styleReady = !!(map.isStyleLoaded && map.isStyleLoaded());
@@ -2540,12 +2551,12 @@ $('btnLayers').onclick = () => {
   const tg = (id, label, on, sub = '') => `<label class="tog"><span><b>${label}</b>${sub ? `<div class="sub note" style="margin:0">${sub}</div>` : ''}</span><input type="checkbox" id="${id}" ${on ? 'checked' : ''}></label>`;
   const cards = [['winter', 'Winter', 'linear-gradient(160deg,#ffffff,#c8d8ee 55%,#5f7ea6)'], ['sat', 'Satellite', 'linear-gradient(160deg,#6b7f5d,#3c4a36 50%,#d9dde3)'], ['topo', 'Topo', 'linear-gradient(160deg,#f4f1e6,#d9e5c9 55%,#a7b98f)']];
   openSheet('Map', `<div class="basecards" id="baseSel">${cards.map(([k, v, g]) => `<button data-base="${k}" class="${layerPrefs.base === k ? 'sel' : ''}"><i style="background:${g}"></i><span>${v}</span></button>`).join('')}</div>` +
-    tg('tResto', 'Mountain restaurants', layerPrefs.resto) + tg('tAllResto', 'Village restaurants too', layerPrefs.allResto) + tg('tWc', 'Toilets', layerPrefs.wc) +
+    tg('tResto', 'Mountain restaurants', layerPrefs.resto) + tg('tAllResto', 'Village restaurants too', layerPrefs.allResto) + tg('tWc', 'Toilets', layerPrefs.wc) + tg('tRent', 'Ski rental', layerPrefs.rent) +
     tg('tBlue', 'Blue runs only', blueOnly, 'Fades red and black runs') + tg('tOther', 'Touring, cross-country & sledging', layerPrefs.other) +
     `<p class="note">Runs, lifts and restaurants: OpenStreetMap${dataStamp ? ', updated ' + esc(new Date(dataStamp).toLocaleDateString('en-GB')) : ''}. Saved on the phone, so they show even without signal.</p>`, 'Style and layers', 'layers');
   $('baseSel').onclick = e => { const b = e.target.closest('[data-base]'); if (!b) return; layerPrefs.base = b.dataset.base; store.set('layers', layerPrefs); for (const x of $('baseSel').children) x.classList.toggle('sel', x === b); applyLayerPrefs(); };
   const bind = (id, k) => $(id).onchange = e => { layerPrefs[k] = e.target.checked; store.set('layers', layerPrefs); applyLayerPrefs(); };
-  bind('tResto', 'resto'); bind('tAllResto', 'allResto'); bind('tWc', 'wc'); bind('tOther', 'other');
+  bind('tResto', 'resto'); bind('tAllResto', 'allResto'); bind('tWc', 'wc'); bind('tRent', 'rent'); bind('tOther', 'other');
   $('tBlue').onchange = e => { blueOnly = e.target.checked; store.set('blueOnly', blueOnly); applyBlueOnly(); };
 };
 
@@ -4388,10 +4399,10 @@ function closedSpots() {
 }
 let signs = [], signsTilt = false;
 const signData = () => { signs = closedSpots(); return { type: 'FeatureCollection', features: signs }; };
-function closedSigns() { const s = map.getSource('closed'); if (s) { map.removeFeatureState({ source: 'closed' }); s.setData(signData()); signsClear(); } }
+function closedSigns() { const s = map.style && map.getSource('closed'); if (s) { map.removeFeatureState({ source: 'closed' }); s.setData(signData()); signsClear(); } }
 // Seen from the side things move together, and a cable hangs in front of other lines: then ask for twice the room, and hide a sign that an open cable crosses.
-function signsClear() {
-  if (!map.getLayer('closed') || !signs.length) return;
+function signsClear() {   // after the phone took the graphics away there is no style until mapBack
+  if (!map.style || !map.getLayer('closed') || !signs.length) return;
   const tilt = map.getPitch() > 25; if (tilt !== signsTilt) { signsTilt = tilt; map.setFilter('closed', ['>=', ['zoom'], tilt ? ['+', ['get', 'z'], 1] : ['get', 'z']]); }
   if (!cabOn) return;
   const B = map.getBounds(), shut = new Set(DB.features.filter(f => f.properties.closed === 1).map(f => f.properties.fid)), L = [...cabs].filter(([fid]) => !shut.has(fid)).map(([, { p }]) => p.map(q => cabOnScreen(q, q[2])));
@@ -4406,7 +4417,7 @@ function addClosedLayer() {   // called once, when the runs and lifts are drawn
   map.addSource('closed', { type: 'geojson', generateId: true, data: signData() });
   map.addLayer({ id: 'closed', type: 'symbol', source: 'closed', filter: ['>=', ['zoom'], ['get', 'z']], minzoom: 11.5,
     layout: { 'icon-image': 'closed', 'icon-size': ['interpolate', ['linear'], ['zoom'], 11.5, 0.55, 14, 0.85, 16, 1.05], 'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport', 'icon-padding': 10 }, paint: { 'icon-opacity': ['case', ['boolean', ['feature-state', 'hid'], false], 0, 1] } }, map.getLayer('resto') ? 'resto' : undefined);
-  for (const l of ['wc', 'clinic', 'aid']) if (map.getLayer(l)) map.moveLayer(l);   // icons above the runs, whichever arrived first
+  for (const l of ['rent', 'wc', 'clinic', 'aid']) if (map.getLayer(l)) map.moveLayer(l);   // icons above the runs, whichever arrived first
 }
 
 // ---- hazards: ice, rocks… seen by everyone in my group, for the rest of the day ----
@@ -4492,6 +4503,7 @@ const ASK_RE = Object.fromEntries(Object.entries({
   rules: `${heb('כללים|הכללים|חוקים|החוקים|כללי המסלול|כללי הסקי|חוקי הסקי|חוקי המסלול')}|\\brules?\\b`,
   clinic: `רופא|מרפאה|בית מרקחת|תרופ|כואב|כאבים|doctor|clinic|pharmac|medicine|\\bpain`,
   ava: `מפול|מחוץ למסלול|אוף פיסט|avalanche|off.?piste`,
+  rent: `השכר|לשכור|לשכיר|שוכרים|חנות (?:ה)?(?:סקי|ספורט)|חנויות (?:ה)?(?:סקי|ספורט)|נעל.{0,15}לוחצ|\\brent|\\bhire\\b|ski shop`,
   wc: `שירותים|שרותים|בית שימוש|toilet|restroom|bathroom|\\bwc\\b`,
   food: `מסעד|לאכול|אוכל|רעב|צהריים|(?:^|[^\\u05d0-\\u05ea])[הלב]?בר(?:ים)?(?![\\u05d0-\\u05ea])|${heb('קפה|פאב|בירה|שוקו|לשתות')}|restaurant|\\beat\\b|food|hungry|lunch|coffee|\\bcaf|\\bbar\\b|\\bpub\\b|drink`,
   back: `לחזור|חזרה|חוזרים|הביתה|מעלית ה?אחרונה|רכבל ה?אחרון|last lift|(?:go|get|head) (?:back|home)|way back|back home`,
@@ -4553,16 +4565,16 @@ const askStatus = fid => { const s = stByFid.get(fid); if (!statusFresh()) retur
   return s.status === 'closed' ? closedTxt() : (s.status === 'open' ? 'Open today' : 'Due to open today') + (s.hours ? ' · ' + s.hours.replace('-', '–') : ''); };
 // every question that can be tapped: [which answer, what it needs, the words]
 const ASK_Q = {
-  wc: ['wc', '', 'Where are the nearest toilets?'], food: ['food', '', 'Find a place to eat'], cafe: ['food', 'coffee', 'Coffee nearby'], bar: ['food', 'bar', 'A bar nearby'],
+  wc: ['wc', '', 'Where are the nearest toilets?'], rent: ['rent', '', 'Where can I rent equipment?'], food: ['food', '', 'Find a place to eat'], cafe: ['food', 'coffee', 'Coffee nearby'], bar: ['food', 'bar', 'A bar nearby'],
   lift: ['lift', '', 'The nearest lift'], blue: ['run', 'blue', 'A blue run nearby'], red: ['run', 'red', 'A red run nearby'], black: ['run', 'black', 'A black run nearby'], where: ['where', '', 'Where am I?'],
   open: ['open', '', 'What’s open today?'], close: ['close', '', 'When do the lifts close?'], back: ['back', '', 'When should I head back?'], wx: ['wx', '', 'Today’s weather'], wx1: ['wx', 'tomorrow', 'Tomorrow’s weather'], cams: ['cams', '', 'See the mountain live'], ava: ['ava', '', 'Avalanche danger'], stats: ['stats', '', 'How much did I ski today?'],
   friends: ['friends', '', 'Where are my friends?'], meet: ['meet', '', 'How do we set a meeting point?'], hazard: ['hazard', '', 'How do I mark a hazard?'],
   right: ['right', '', 'Who has right of way?'], pass: ['pass', '', 'How do I overtake?'], stop: ['stop', '', 'Where may I stop?'], join: ['join', '', 'How do I join a run?'], signs: ['signs', '', 'What does this sign mean?'], rules: ['rules', '', 'The ten FIS rules'], accident: ['accident', '', 'What do I do in an accident?'],
   nav: ['nav', '', 'How do I get directions?'], colors: ['colors', '', 'What do the colours mean?'], offline: ['offline', '', 'What works without signal?'], clinic: ['clinic', '', 'I need a doctor'], sos: ['sos', '', 'Someone is hurt']
 };
-const ASK_ALL = [['Around me', ['wc', 'food', 'cafe', 'bar', 'lift', 'blue', 'red', 'black', 'where']], ['Today', ['open', 'close', 'back', 'wx', 'wx1', 'cams', 'ava', 'stats']], ['With friends', ['friends', 'meet', 'hazard']], ['Rules of the slope', ['right', 'pass', 'stop', 'join', 'signs', 'rules', 'accident']], ['Help', ['nav', 'colors', 'offline', 'clinic', 'sos']]];
+const ASK_ALL = [['Around me', ['wc', 'rent', 'food', 'cafe', 'bar', 'lift', 'blue', 'red', 'black', 'where']], ['Today', ['open', 'close', 'back', 'wx', 'wx1', 'cams', 'ava', 'stats']], ['With friends', ['friends', 'meet', 'hazard']], ['Rules of the slope', ['right', 'pass', 'stop', 'join', 'signs', 'rules', 'accident']], ['Help', ['nav', 'colors', 'offline', 'clinic', 'sos']]];
 // what people usually want to know after each answer
-const ASK_NEXT = { wc: ['food', 'lift'], food: ['wc', 'cafe', 'bar'], run: ['open', 'lift'], lift: ['close', 'back'], open: ['close', 'wx'], close: ['back', 'open'], back: ['close', 'wx1'], friends: ['meet', 'back'], meet: ['friends', 'food'], wx: ['wx1', 'cams', 'wx'], cams: ['wx', 'ava'], ava: ['wx', 'open'], stats: ['friends', 'back'], where: ['lift', 'wc'], hazard: ['friends', 'ava'], nav: ['colors', 'offline'], offline: ['nav', 'colors'], colors: ['blue', 'signs'], right: ['pass', 'stop'], pass: ['right', 'join'], stop: ['join', 'signs'], join: ['right', 'stop'], signs: ['colors', 'rules'], rules: ['right', 'signs'], named: ['open', 'close'], place: ['open', 'back'], thanks: ['open', 'food'] };
+const ASK_NEXT = { wc: ['food', 'lift'], rent: ['wc', 'lift'], food: ['wc', 'cafe', 'bar'], run: ['open', 'lift'], lift: ['close', 'back'], open: ['close', 'wx'], close: ['back', 'open'], back: ['close', 'wx1'], friends: ['meet', 'back'], meet: ['friends', 'food'], wx: ['wx1', 'cams', 'wx'], cams: ['wx', 'ava'], ava: ['wx', 'open'], stats: ['friends', 'back'], where: ['lift', 'wc'], hazard: ['friends', 'ava'], nav: ['colors', 'offline'], offline: ['nav', 'colors'], colors: ['blue', 'signs'], right: ['pass', 'stop'], pass: ['right', 'join'], stop: ['join', 'signs'], join: ['right', 'stop'], signs: ['colors', 'rules'], rules: ['right', 'signs'], named: ['open', 'close'], place: ['open', 'back'], thanks: ['open', 'food'] };
 const askChips = (L, more = true) => `<div class="askchips">${L.map(k => `<button data-ask="${k}">${ASK_Q[k][2]}</button>`).join('')}${more ? '<button data-ask="all" class="more">More questions</button>' : ''}</div>`;
 function askStart() {   // the first four fit the time of day at the resort
   const h = +new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Europe/Zurich' }), who = grp ? 'friends' : 'lift';
@@ -4573,6 +4585,7 @@ const askNext = it => { const tm = it[0] === 'wx' && /מחר(?!תיים)|tomorro
 const ASK = {
   sos: () => askP('<b>In an emergency don’t wait for me.</b> Here are your exact position, the rescue numbers and the alert to your group:') + askGo('btnSos', 'Emergency help', 'red'),
   clinic: (q, pl) => askNear(CLINICS.map((c, i) => ({ ll: [c[4], c[5]], attr: `data-clinic="${i}"`, name: c[0], sub: c[3] === 'doctor' ? 'Medical centre' : 'Pharmacy' })), pl, '') + askN('Call before you go. Is it serious? Use Emergency:') + askGo('btnSos', 'Emergency help', 'red'),
+  rent: (q, pl) => askNear(SHOPS.map((s, i) => ({ ll: [s[1], s[2]], attr: `data-shop="${i}"`, name: s[3], sub: s[4] })), pl, '') + askN('Call before you go: I don’t know if it’s open right now.'),
   wc: (q, pl) => askNear(TOILETS.map((w, i) => ({ ll: [w[1], w[2]], attr: `data-wc="${i}"`, name: w[3], sub: w[4], label: wcName(w) })), pl, ''),
   food: (q, pl) => { const want = /(?:^|\s)[והבל]{0,2}(?:בר|פאב|בירה)(?![\u05d0-\u05ea])|\bbar\b|\bpub\b|beer/i.test(q) ? /^(bar|pub)$/ : /קפה|שוקו|coffee|\bcaf/i.test(q) ? /^cafe$/ : /^(restaurant|cafe|fast_food)$/, L = [];
     for (const [fid, f] of DB.byId) if (f.kind === 'resto' && (f.ski || pl) && f.tags.name && want.test(f.tags.amenity)) L.push({ ll: f.coords[0], attr: `data-fid="${esc(fid)}"`, name: f.tags.name, sub: askHours(f) });
@@ -4626,12 +4639,15 @@ const ASK = {
   thanks: () => askP('You’re welcome! Have fun on the mountain.'),
   none: () => askP('That I don’t know. This is what I can help with:') + askChips(['food', 'open', 'wx', 'friends', 'back'])
 };
+const ASK_GEAR = /(?:נשבר(?:ה|ו)?|שבור(?:ה|ים)?|שברתי)\s+(?:(?:לי|לנו|לו|לה)\s+)?(?:את\s+)?ה?(?:מגלשי ה?סקי|סקי|מקל|מקלות|מגלש(?:יים|ים|ת)?|סנובורד|נעל(?:יים|י)?(?: ה?סקי)?)(?![\u05d0-\u05ea])|(?:ה?(?:סקי|מקל|סנובורד|נעל)) שלי\s+(?:נשבר(?:ה|ו)?|שבור(?:ה)?)(?![\u05d0-\u05ea])|(?:broke|broken) (?:my |a |our )?(?:skis?|poles?|snowboard|ski boots?)|my (?:ski|pole|snowboard|ski boot) (?:is |has )?brok?en?/gi;
 const askHas = (k, q) => ASK_RE[k].test(q);
 function askIntent(q) {   // the question → [which answer, what it needs]
-  if (askHas('sos', q)) return ['sos'];
+  const whole = q.replace(ASK_GEAR, ' ');   // a broken ski or pole is for the shop; any other word of an injury still leads to the emergency page
+  if (askHas('sos', whole)) return ['sos'];
+  if (whole !== q) return ['rent', q, askPlace(q)];
   for (const k of ['signs', 'right', 'pass', 'join', 'stop', 'rules']) if (askHas(k, q)) return [k];
   const pl = askPlace(q);
-  for (const k of ['clinic', 'ava', 'wc', 'food']) if (askHas(k, q)) return [k, q, pl];
+  for (const k of ['clinic', 'ava', 'wc', 'rent', 'food']) if (askHas(k, q)) return [k, q, pl];
   if (askHas('meet', q)) return ['meet'];
   const fr = grp && visibleFriends().some(f => f.name && String(f.name).length > 1 && q.toLowerCase().includes(String(f.name).toLowerCase()));
   if (fr || askHas('friends', q)) return ['friends', q];
@@ -4657,7 +4673,7 @@ function askShow() {
     const c = e.target.closest('[data-ask]'); if (c) { const k = ASK_Q[c.dataset.ask]; return k ? askSay(c.textContent, [k[0], k[1], null]) : askEvery(); }
     const l = e.target.closest('[data-locate]'); if (l) { const again = l.closest('.a').again; startGeo(); l.disabled = true; l.textContent = 'Finding you…'; const t0 = Date.now(), iv = setInterval(() => { if (!l.isConnected) return clearInterval(iv); if (myPos) { clearInterval(iv); askFill(l.closest('.a'), again); } else if (Date.now() - t0 > 20000) { clearInterval(iv); l.disabled = false; l.textContent = 'No position yet – try again'; } }, 500); return; }
     const g = e.target.closest('[data-go]'); if (g) { askHide(); $(g.dataset.go).click(); return; }
-    if (e.target.closest('[data-nav],[data-fid],[data-wc],[data-clinic],[data-friend],[data-fly],#openToday')) setTimeout(askHide, 0); };   // the map or a sheet takes over
+    if (e.target.closest('[data-nav],[data-fid],[data-wc],[data-shop],[data-clinic],[data-friend],[data-fly],#openToday')) setTimeout(askHide, 0); };   // the map or a sheet takes over
 }
 async function askFill(a, it) {
   a.again = it; a.innerHTML = '<p class="note">One moment…</p>';
@@ -4742,13 +4758,73 @@ Object.assign(ASK, {
   pass: () => RULE_PIC.pass() + askP('<b>On any side, but far away.</b>') + askP('Leave so much space that the other person can turn or fall without touching you.'),
   stop: () => RULE_PIC.stop() + askP('<b>At the side, where you are seen from far.</b>') + askP('Not in a narrow place and not behind a bend or a bump. Fell there? Clear the run as soon as you can.'),
   join: () => RULE_PIC.join() + askP('<b>First look up the run and down the run.</b>') + askP('Set off only when it’s free. The same goes after a stop, and when you climb up.'),
-  signs: () => `<div id="signSays">${signSays(0)}</div><div class="signs">${SIGNS.map((s, i) => `<button data-sign="${i}" aria-pressed="${!i}">${s[1]}<span>${s[0]}</span></button>`).join('')}</div>` + askN('These signs are on the official map of the 4 Vallées.'),
+  signs: () => `<div class="signsays">${signSays(0)}</div><div class="signs">${SIGNS.map((s, i) => `<button data-sign="${i}" aria-pressed="${!i}">${s[1]}<span>${s[0]}</span></button>`).join('')}</div>` + askN('These signs are on the official map of the 4 Vallées.'),
   rules: () => `<ol class="rules">${['Don’t put others in danger.', 'Ski in control, and fit your speed to your level, the snow and the crowd.', 'Coming from behind? Keep clear of those ahead.', 'Overtake with plenty of space.', 'Look up the run and down the run before you set off.', 'Stop at the side, where you are seen.', 'On foot, keep to the side.', 'Respect the signs.', 'In an accident, everyone must help.', 'After an accident, everyone gives their name and address, also those who only saw it.'].map(t => `<li>${t}</li>`).join('')}</ol>` + askN('The rules of the International Ski and Snowboard Federation (FIS), in short.'),
   accident: () => askP('<b>Everyone must help.</b>') + askGo('btnSos', 'Emergency help', 'red') + `<ol class="rules">${['Mark the place with crossed skis, and have someone warn those who come from above.', 'Help the injured person and keep them warm.', 'Call for rescue. The number and your exact position are in Emergency.', 'Then swap names and addresses, also with those who only saw it.'].map(t => `<li>${t}</li>`).join('')}</ol>`
 });
 document.addEventListener('click', e => { const b = e.target.closest('[data-sign]'); if (!b) return;
-  for (const o of b.parentElement.children) o.setAttribute('aria-pressed', o === b); $('signSays').innerHTML = signSays(+b.dataset.sign); $('askLog').scrollTop = 0; });
+  for (const o of b.parentElement.children) o.setAttribute('aria-pressed', o === b); b.parentElement.previousElementSibling.innerHTML = signSays(+b.dataset.sign); if (b.closest('#askLog')) $('askLog').scrollTop = 0; });
 if (location.hostname === 'localhost') window.__signs = SIGNS;
+// ---------- ski rental shops, and the page with the rules and signs ----------
+// Only shops whose own page on the official site of the resort says that they rent out ski equipment. Name, phone and position are from that page, looked up on 1.1.2027:
+// v verbier.ch/en/practice/shop-stores-and-boutique/…-en-ID · n nendaz.ch/en/PID · y veysonnaz.ch/en/PID · t thyon.ch/winter/offers/…-en-winter-ID
+// Left out: Ski Service at Les Ruinettes (not on any official page), Cirkel Supply (clothes, ordered online), Vaquin and the OnTheMountain boutique (they sell clothes), Patagonia, Surefoot, Hardcore and others without a source.
+// Opening hours are not shown: some of the pages say themselves that they may be out of date. [source, x, y, name, place, phone]
+const SHOPS = [
+  ['v2844283', 7.232299, 46.095024, 'Backside', 'Verbier', '+41277715556'], ['v2838173', 7.22539, 46.103654, 'Evasion', 'Verbier', '+41277712047'],
+  ['v2788075', 7.232336, 46.094168, 'La boit’askis', 'Verbier', '+41277713487'], ['v2788368', 7.226973, 46.096101, 'Médran Sports', 'Verbier', '+41277716048'],
+  ['v2788540', 7.233675, 46.092265, 'Mountain Air', 'Verbier', '+41277754403'], ['v2788191', 7.232791, 46.094052, 'N°1 Sports', 'Verbier', '+41277716667'],
+  ['v2788511', 7.228608, 46.096312, 'Philippe Roux Sports', 'Verbier', '+41277714712'], ['v2788155', 7.230786, 46.094921, 'Ski Service', 'Verbier', '+41277716770'],
+  ['v2788394', 7.229618, 46.09601, 'Xtreme Sports', 'Verbier', '+41277717810'],
+  ['v2788146', 7.214549, 46.081232, 'Happy Sports', 'Le Châble', '+41277761544'], ['v2788440', 7.214812, 46.078503, 'Montagne Show', 'Le Châble', '+41277761010'],
+  ['v2789013', 7.234735, 46.144206, 'Perraudin Sports', 'La Tzoumaz', '+41273064260'], ['v2789010', 7.234635, 46.144932, 'Monnet Sports', 'La Tzoumaz', '+41273065466'],
+  ['n75159', 7.291286, 46.180645, 'Gaby Sports', 'Haute-Nendaz', '+41272882753'], ['n75208', 7.294656, 46.182952, 'Mariéthoz Sports', 'Haute-Nendaz', '+41272882353'],
+  ['n75223', 7.295052, 46.180482, 'OnTheMountain', 'Haute-Nendaz', '+41272887022'], ['n75240', 7.290365, 46.18109, 'Sommet et Neige', 'Haute-Nendaz', '+41275657997'],
+  ['n75656', 7.292294, 46.180705, 'Intersport Ski Service', 'Haute-Nendaz', '+41272881280'],
+  ['n75603', 7.316655, 46.134614, 'Gaby Sports', 'Siviez', '+41272882202'], ['n75639', 7.316625, 46.134603, 'OnTheMountain', 'Siviez', '+41272887022'],
+  ['y74852', 7.344016, 46.195641, 'Fragnière Sports', 'Veysonnaz', '+41272071277'], ['y74861', 7.342713, 46.195717, 'OnTheMountain', 'Veysonnaz', '+41272887020'],
+  ['y74871', 7.33819, 46.192335, 'Sport & Neige', 'Veysonnaz', '+41272071905'],
+  ['t3637173', 7.386189, 46.185475, 'Theytaz Sports', 'Les Collons', '+41272811356'], ['t3637156', 7.385162, 46.179534, 'Genolet Sports', 'Les Collons', '+41272811846'],
+  ['t3637177', 7.371091, 46.180454, 'Genolet Sports', 'Thyon 2000', '+41272812863']
+];
+const shopPic = '<svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true"><path d="M14 52L34 16q3-6 8-5M28 56L48 20q3-6 8-5" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>', SHOP_COLOR = '#5b4bb7';
+function showShop(i) {
+  const s = SHOPS[i]; if (!s) return; const ll = [s[1], s[2]];
+  openSheet(s[3], `<div id="fstats">${statTiles([['From you', myPos ? fmtM(dist([myPos.lon, myPos.lat], ll)) : '', 'straight line']])}</div><div class="btns"><a class="btn alt" href="tel:${s[5]}">${telFmt(s[5])}</a></div>` + actions(ll, s[3], ll) +
+    '<p class="note">Call before you go: I don’t know if it’s open right now.</p>', 'Ski rental · ' + s[4], 'feature');
+  highlight([[ll]], SHOP_COLOR);
+}
+function showShops() {
+  const L = SHOPS.map((s, i) => [i, s, myPos ? dist([myPos.lon, myPos.lat], [s[1], s[2]]) : 0]).sort((a, b) => a[2] - b[2]);
+  openSheet('Ski rental', L.map(([i, s, d]) => `<button class="row" data-shop="${i}"><span class="ico" style="background:${SHOP_COLOR}">${shopPic}</span><span class="grow"><b data-raw>${esc(s[3])}</b><div class="sub" data-raw>${esc(s[4])}</div></span>${myPos ? `<span class="sub">${fmtM(d)}</span>` : ''}</button>`).join('') +
+    '<p class="note">Only shops that the resort’s official site says rent out equipment.</p>', myPos ? 'Nearest first' : '', 'shops');
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#openShops')) { showShops(); setBack(() => $('btnSearch').onclick()); return; }
+  const b = e.target.closest('[data-shop]'); if (!b) return;
+  const i = +b.dataset.shop, s = SHOPS[i]; showShop(i); setBack(showShops); setTimeout(() => fitView(new maplibregl.LngLatBounds([s[1], s[2]], [s[1], s[2]]), 15.8), 320);
+});
+whenStyle(() => {
+  if (!map.hasImage('rent')) map.addImage('rent', makeIcon((g, s) => { g.fillStyle = SHOP_COLOR; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.roundRect ? g.roundRect(4, 4, s - 8, s - 8, 13) : g.rect(4, 4, s - 8, s - 8); g.fill(); g.stroke();
+    g.lineWidth = s * .09; g.lineCap = g.lineJoin = 'round'; for (const k of [0, .2]) { g.beginPath(); g.moveTo(s * (.27 + k), s * (.7 + k / 4)); g.lineTo(s * (.47 + k), s * (.33 + k / 4)); g.quadraticCurveTo(s * (.5 + k), s * (.27 + k / 4), s * (.56 + k), s * (.28 + k / 4)); g.stroke(); } }), { pixelRatio: 2 });
+  map.addSource('rent', { type: 'geojson', data: { type: 'FeatureCollection', features: SHOPS.map((s, i) => ({ type: 'Feature', properties: { i }, geometry: { type: 'Point', coordinates: [s[1], s[2]] } })) } });
+  map.addLayer({ id: 'rent', type: 'symbol', source: 'rent', minzoom: 14, layout: { 'icon-image': 'rent', 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.6, 16, 0.95], 'icon-allow-overlap': ['step', ['zoom'], false, 15.5, true], visibility: layerPrefs.rent === false ? 'none' : 'visible' } }, map.getLayer('wc') ? 'wc' : undefined);
+});
+
+// ---- rules and signs: a page of their own, from the menu. The snowman tells the same ----
+let rulesTab = 'signs';
+function showRules() {
+  const cards = ['right', 'pass', 'stop', 'join', 'accident'].map(k => `<section class="rcard"><h3>${ASK_Q[k][2]}</h3>${ASK[k]()}</section>`).join('');
+  const body = { signs: () => ASK.signs(), how: () => cards, fis: () => ASK.rules() };
+  openSheet('Rules and signs', `<div class="tabs" id="rtabs">${[['signs', 'Signs'], ['how', 'On the run'], ['fis', 'FIS rules']].map(([k, v]) => `<button data-rtab="${k}" class="${k === rulesTab ? 'sel' : ''}">${v}</button>`).join('')}</div><div id="rulesBox">${body[rulesTab]()}</div>`, '', 'rules');
+}
+$('btnRules').onclick = () => { if (sheetOpenFor('rules')) return closeSheet(); rulesTab = 'signs'; showRules(); };
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-rtab]'); if (t) { rulesTab = t.dataset.rtab; showRules(); return; }
+  if (e.target.closest('#gRules')) { rulesTab = 'signs'; showRules(); setBack(() => { closeSheet(); $('btnLegend').click(); }); return; }
+  const g = e.target.closest('#rulesBox [data-go]'); if (g) $(g.dataset.go).click();
+});
+if (location.hostname === 'localhost') window.__shops = SHOPS;
 // ---------- shareable day card (an image made on the phone – nothing is uploaded) ----------
 async function dayCard(trip) {
   const day = viewDay; let P, st;
