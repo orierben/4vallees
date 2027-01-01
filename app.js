@@ -1002,6 +1002,66 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "With friends":"עם חברים",
 "Help":"עזרה",
 "More questions":"עוד שאלות",
+"Rules of the slope":"כללי המסלול",
+"Who has right of way?":"למי יש זכות קדימה?",
+"How do I overtake?":"איך עוקפים?",
+"Where may I stop?":"איפה מותר לעצור?",
+"How do I join a run?":"איך נכנסים למסלול?",
+"What does this sign mean?":"מה אומר השלט הזה?",
+"The ten FIS rules":"עשרת הכללים של FIS",
+"What do I do in an accident?":"מה עושים בתאונה?",
+"The one ahead of you, further down the run.":"למי שלפניכם, במורד המסלול.",
+"Whoever comes from behind picks a way that doesn’t put them in danger.":"מי שבא מאחור בוחר דרך שלא מסכנת אותו.",
+"On any side, but far away.":"מכל צד, אבל ברווח גדול.",
+"Leave so much space that the other person can turn or fall without touching you.":"השאירו מספיק מקום כדי שהאחר יוכל לפנות או ליפול בלי לגעת בכם.",
+"At the side, where you are seen from far.":"בצד, במקום שרואים אתכם מרחוק.",
+"Not in a narrow place and not behind a bend or a bump. Fell there? Clear the run as soon as you can.":"לא במקום צר ולא אחרי עיקול או גבעה. נפלתם שם? פנו את המסלול מהר ככל האפשר.",
+"First look up the run and down the run.":"קודם מסתכלים במעלה המסלול ובמורד המסלול.",
+"Set off only when it’s free. The same goes after a stop, and when you climb up.":"יוצאים רק כשפנוי. כך גם אחרי עצירה, וגם כשעולים ברגל.",
+"These signs are on the official map of the 4 Vallées.":"השלטים האלה מופיעים במפה הרשמית של 4 העמקים.",
+"The rules of the International Ski and Snowboard Federation (FIS), in short.":"הכללים של איגוד הסקי הבינלאומי (FIS), בקצרה.",
+"Don’t put others in danger.":"לא מסכנים אחרים.",
+"Ski in control, and fit your speed to your level, the snow and the crowd.":"גולשים בשליטה, במהירות שמתאימה לרמה שלכם, לשלג ולעומס.",
+"Coming from behind? Keep clear of those ahead.":"באים מאחור? לא מסכנים את מי שלפניכם.",
+"Overtake with plenty of space.":"עוקפים ברווח גדול.",
+"Look up the run and down the run before you set off.":"מסתכלים במעלה המסלול ובמורד המסלול לפני שיוצאים.",
+"Stop at the side, where you are seen.":"עוצרים בצד, במקום שרואים אתכם.",
+"On foot, keep to the side.":"הולכים ברגל? רק בצד המסלול.",
+"Respect the signs.":"מצייתים לשלטים.",
+"In an accident, everyone must help.":"בתאונה כולם חייבים לעזור.",
+"After an accident, everyone gives their name and address, also those who only saw it.":"אחרי תאונה כולם מוסרים שם וכתובת, גם מי שרק ראה.",
+"Everyone must help.":"כולם חייבים לעזור.",
+"Mark the place with crossed skis, and have someone warn those who come from above.":"סמנו את המקום במגלשיים מוצלבים, ושמישהו יזהיר את מי שבא מלמעלה.",
+"Help the injured person and keep them warm.":"עזרו לפצוע ושמרו עליו מהקור.",
+"Call for rescue. The number and your exact position are in Emergency.":"הזעיקו חילוץ. המספר והמיקום המדויק שלכם נמצאים במסך החירום.",
+"Then swap names and addresses, also with those who only saw it.":"אחר כך החליפו שמות וכתובות, גם עם מי שרק ראה.",
+"Closed":"סגור",
+"Closed: flags":"דגלי סגור",
+"Warning flags":"דגלי סכנה",
+"Cliff":"מצוק",
+"Crossing":"הצטלבות",
+"Narrow":"היצרות",
+"Snow groomer":"מכונת שלג",
+"Protected forest":"יער מוגן",
+"The run is closed.":"המסלול סגור.",
+"Don’t go in, even if it looks fine.":"לא נכנסים, גם אם הוא נראה בסדר.",
+"Red and white flags are stretched across it. Don’t go past them.":"דגלים אדומים ולבנים מתוחים לרוחבו. לא עוברים אותם.",
+"A closed-off danger, for example avalanches.":"מקום מסוכן וחסום, למשל בגלל מפולות.",
+"Yellow and black flags are stretched in front of it. Don’t go past them.":"דגלים צהובים ושחורים מתוחים לפניו. לא עוברים אותם.",
+"Danger, cliff.":"סכנה, מצוק.",
+"Stay away and don’t go past this sign.":"התרחקו ואל תעברו את השלט.",
+"There is a danger ahead.":"יש סכנה בהמשך.",
+"Slow down and look carefully.":"האטו והסתכלו טוב.",
+"Runs cross here.":"מסלולים נפגשים כאן.",
+"Slow down and look to both sides.":"האטו והסתכלו לשני הצדדים.",
+"A drag lift crosses here.":"מעלית גרירה חוצה כאן.",
+"Slow down, and look out for people being pulled up.":"האטו ושימו לב לאנשים שנגררים למעלה.",
+"The run gets narrow.":"המסלול נעשה צר.",
+"Slow down, and don’t stop there.":"האטו ואל תעצרו שם.",
+"A snow groomer may be working here.":"ייתכן שעובדת כאן מכונת שלג.",
+"Keep far away from it.":"התרחקו ממנה.",
+"No skiing in the forest.":"אסור לגלוש ביער.",
+"It’s a protected area for trees and wild animals. Stay on the run.":"זה אזור מוגן לעצים ולחיות בר. הישארו על המסלול.",
 "Closes at §":"נסגרת ב־$1",
 "Closed at §":"נסגרה ב־$1",
 "The sign at the lift always comes first.":"השלט במעלית תמיד קובע.",
@@ -4271,6 +4331,12 @@ const SNOW = '<svg viewBox="0 0 64 70" aria-hidden="true"><defs><radialGradient 
 const heb = w => `(?:^|[^\\u05d0-\\u05ea])[והבלכמש]{0,3}(?:${w})(?![\\u05d0-\\u05ea])`;
 const ASK_RE = Object.fromEntries(Object.entries({
   sos: `פצוע|נפצע|פציע|תאונה|חילוץ|דחוף|הצילו|שבור לי|${heb('שבר|שברה|שברתי|נשבר|נשברה')}|מדמם|מחוסר הכרה|לא נושם|${heb('דם|אמבולנס|חירום')}|נקבר|\\bsos\\b|emergency|\\bhurt\\b|injur|accident|ambulance|rescue|unconscious|bleeding`,
+  signs: `${heb('שלט|שלטים|השלטים|תמרור|תמרורים')}|\\bsigns?\\b`,
+  right: `זכות קדימה|right of way|\\bpriority\\b`,
+  pass: `לעקוף|עוקפים|עקיפה|overtak`,
+  join: `(?:נכנסים|להיכנס|להכנס|כניסה|מצטרפים) ל(?:תוך ה)?מסלול|(?:join|enter) a run`,
+  stop: `(?:מותר|אפשר) (?:לי |לנו )?לעצור|איפה (?:לעצור|עוצרים)|(?:can|may|allowed|where).*\\bto stop\\b|(?:can|may) (?:i|we) stop`,
+  rules: `${heb('כללים|הכללים|חוקים|החוקים|כללי המסלול|כללי הסקי|חוקי הסקי|חוקי המסלול')}|\\brules?\\b`,
   clinic: `רופא|מרפאה|בית מרקחת|תרופ|כואב|כאבים|doctor|clinic|pharmac|medicine|\\bpain`,
   ava: `מפול|מחוץ למסלול|אוף פיסט|avalanche|off.?piste`,
   wc: `שירותים|שרותים|בית שימוש|toilet|restroom|bathroom|\\bwc\\b`,
@@ -4338,11 +4404,12 @@ const ASK_Q = {
   lift: ['lift', '', 'The nearest lift'], blue: ['run', 'blue', 'A blue run nearby'], red: ['run', 'red', 'A red run nearby'], black: ['run', 'black', 'A black run nearby'], where: ['where', '', 'Where am I?'],
   open: ['open', '', 'What’s open today?'], close: ['close', '', 'When do the lifts close?'], back: ['back', '', 'When should I head back?'], wx: ['wx', '', 'Today’s weather'], wx1: ['wx', 'tomorrow', 'Tomorrow’s weather'], cams: ['cams', '', 'See the mountain live'], ava: ['ava', '', 'Avalanche danger'], stats: ['stats', '', 'How much did I ski today?'],
   friends: ['friends', '', 'Where are my friends?'], meet: ['meet', '', 'How do we set a meeting point?'], hazard: ['hazard', '', 'How do I mark a hazard?'],
+  right: ['right', '', 'Who has right of way?'], pass: ['pass', '', 'How do I overtake?'], stop: ['stop', '', 'Where may I stop?'], join: ['join', '', 'How do I join a run?'], signs: ['signs', '', 'What does this sign mean?'], rules: ['rules', '', 'The ten FIS rules'], accident: ['accident', '', 'What do I do in an accident?'],
   nav: ['nav', '', 'How do I get directions?'], colors: ['colors', '', 'What do the colours mean?'], offline: ['offline', '', 'What works without signal?'], clinic: ['clinic', '', 'I need a doctor'], sos: ['sos', '', 'Someone is hurt']
 };
-const ASK_ALL = [['Around me', ['wc', 'food', 'cafe', 'bar', 'lift', 'blue', 'red', 'black', 'where']], ['Today', ['open', 'close', 'back', 'wx', 'wx1', 'cams', 'ava', 'stats']], ['With friends', ['friends', 'meet', 'hazard']], ['Help', ['nav', 'colors', 'offline', 'clinic', 'sos']]];
+const ASK_ALL = [['Around me', ['wc', 'food', 'cafe', 'bar', 'lift', 'blue', 'red', 'black', 'where']], ['Today', ['open', 'close', 'back', 'wx', 'wx1', 'cams', 'ava', 'stats']], ['With friends', ['friends', 'meet', 'hazard']], ['Rules of the slope', ['right', 'pass', 'stop', 'join', 'signs', 'rules', 'accident']], ['Help', ['nav', 'colors', 'offline', 'clinic', 'sos']]];
 // what people usually want to know after each answer
-const ASK_NEXT = { wc: ['food', 'lift'], food: ['wc', 'cafe', 'bar'], run: ['open', 'lift'], lift: ['close', 'back'], open: ['close', 'wx'], close: ['back', 'open'], back: ['close', 'wx1'], friends: ['meet', 'back'], meet: ['friends', 'food'], wx: ['wx1', 'cams', 'wx'], cams: ['wx', 'ava'], ava: ['wx', 'open'], stats: ['friends', 'back'], where: ['lift', 'wc'], hazard: ['friends', 'ava'], nav: ['colors', 'offline'], offline: ['nav', 'colors'], colors: ['blue', 'nav'], named: ['open', 'close'], place: ['open', 'back'], thanks: ['open', 'food'] };
+const ASK_NEXT = { wc: ['food', 'lift'], food: ['wc', 'cafe', 'bar'], run: ['open', 'lift'], lift: ['close', 'back'], open: ['close', 'wx'], close: ['back', 'open'], back: ['close', 'wx1'], friends: ['meet', 'back'], meet: ['friends', 'food'], wx: ['wx1', 'cams', 'wx'], cams: ['wx', 'ava'], ava: ['wx', 'open'], stats: ['friends', 'back'], where: ['lift', 'wc'], hazard: ['friends', 'ava'], nav: ['colors', 'offline'], offline: ['nav', 'colors'], colors: ['blue', 'signs'], right: ['pass', 'stop'], pass: ['right', 'join'], stop: ['join', 'signs'], join: ['right', 'stop'], signs: ['colors', 'rules'], rules: ['right', 'signs'], named: ['open', 'close'], place: ['open', 'back'], thanks: ['open', 'food'] };
 const askChips = (L, more = true) => `<div class="askchips">${L.map(k => `<button data-ask="${k}">${ASK_Q[k][2]}</button>`).join('')}${more ? '<button data-ask="all" class="more">More questions</button>' : ''}</div>`;
 function askStart() {   // the first four fit the time of day at the resort
   const h = +new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Europe/Zurich' }), who = grp ? 'friends' : 'lift';
@@ -4409,6 +4476,7 @@ const ASK = {
 const askHas = (k, q) => ASK_RE[k].test(q);
 function askIntent(q) {   // the question → [which answer, what it needs]
   if (askHas('sos', q)) return ['sos'];
+  for (const k of ['signs', 'right', 'pass', 'join', 'stop', 'rules']) if (askHas(k, q)) return [k];
   const pl = askPlace(q);
   for (const k of ['clinic', 'ava', 'wc', 'food']) if (askHas(k, q)) return [k, q, pl];
   if (askHas('meet', q)) return ['meet'];
@@ -4441,7 +4509,7 @@ function askShow() {
 async function askFill(a, it) {
   a.again = it; a.innerHTML = '<p class="note">One moment…</p>';
   let h; try { h = await ASK[it[0]](...(it.length > 1 ? it.slice(1) : [''])); } catch (e) { console.warn('ask', e); h = askP('Something went wrong and I couldn’t check. Try again.'); }
-  if (!a.isConnected) return; a.innerHTML = h + askNext(it); if (!['sos', 'clinic', 'none'].includes(it[0])) snowDo('nod'); a.parentElement.scrollTop = 0;
+  if (!a.isConnected) return; a.innerHTML = h + askNext(it); if (!['sos', 'clinic', 'accident', 'none'].includes(it[0])) snowDo('nod'); a.parentElement.scrollTop = 0;
 }
 function askSay(q, it) {
   const log = $('askLog'); if (!log) return; const b = document.createElement('div'); b.className = 'q'; b.dataset.raw = ''; b.textContent = q; const a = document.createElement('div'); a.className = 'a'; log.replaceChildren(b, a); return askFill(a, it);   // one question at a time: a new one takes the place of the last
@@ -4480,6 +4548,54 @@ snowNext = setTimeout(snowLive, 5000);
 if (location.hostname === 'localhost') window.__snow = { do: snowDo, all: Object.keys(SNOW_DO) };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') askHide(); });
 if (location.hostname === 'localhost') window.__ask = { q: ASK_Q, all: ASK_ALL, start: askStart, answer: ASK, intent: askIntent, show: askShow, say: q => askSay(q, askIntent(q)) };
+// ---------- rules of the slope, told by the snowman. Works without signal ----------
+// The rules: the ten rules of conduct of the International Ski and Snowboard Federation (FIS), the same in every resort, in our own words.
+// https://assets.fis-ski.com/f/252177/49280306c8/fis-code-of-conduct-for-skiers-and-snowboarders-en.pdf
+// After an accident also the Swiss commission for safety on the runs: https://www.skus.ch/en/skiing-and-snowboarding-9.html
+const rSkier = (x, y, c, k = 0.9) => `<g transform="translate(${x} ${y}) scale(${k}) rotate(-20)"><path d="M-27 21H21q6 0 8-5" fill="none" stroke="#17323a" stroke-width="4" stroke-linecap="round"/><path d="M4 19l-8-11 9-10" fill="none" stroke="#17323a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5-3L-4-20" stroke="${c}" stroke-width="13" stroke-linecap="round"/><path d="M-3-17l-12 9" stroke="${c}" stroke-width="6" stroke-linecap="round"/><path d="M-15-8L-6 17" stroke="#5b6d73" stroke-width="2.2" stroke-linecap="round"/><circle cx="-9" cy="-34" r="9.5" fill="#f6d3b3"/><path d="M-19-36a10.5 10.5 0 0 1 20-3l1 5z" fill="${c}"/></g>`;
+const rYes = (x, y) => `<g transform="translate(${x} ${y})"><circle r="13" fill="#22c55e"/><path d="M-6 0l4 5 8-9" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+const rNo = (x, y) => `<g transform="translate(${x} ${y})"><circle r="13" fill="#e11d2e"/><path d="M-5-5L5 5M5-5L-5 5" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></g>`;
+const rWay = (d, head) => `<g fill="none" stroke="#ff5a3c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke-dasharray="2 9"/><path d="${head}"/></g>`;
+const rPic = g => `<svg class="rpic" viewBox="0 0 300 190" aria-hidden="true"><path fill="#dff0f6" d="M0 0h300v190H0z"/><path d="M0 120L62 60l34 30 48-62 60 70 40-36 56 50v98H0z" fill="#c4dfe9"/><path d="M0 178Q150 138 300 62V190H0z" fill="#f1f8fa"/>${g}</svg>`;
+const R_ONE = '#0b7285', R_TWO = '#ff5a3c';
+const RULE_PIC = {
+  right: () => rPic(rWay('M246 98C236 142 190 170 140 173S70 172 30 176', 'M42 164L27 176l16 10') + rSkier(240, 66, R_TWO) + rSkier(124, 134, R_ONE) + rYes(86, 84)),
+  pass: () => rPic(rWay('M240 104C226 146 186 172 140 175S70 174 30 177', 'M42 165L27 177l16 10') + rSkier(240, 66, R_TWO) + rSkier(118, 122, R_ONE) + '<path d="M118 146v20M113 151l5-6 5 6M113 161l5 6 5-6" fill="none" stroke="#17323a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'),
+  stop: () => `<svg class="rpic" viewBox="0 0 300 190" aria-hidden="true"><path fill="#c4dfe9" d="M0 0h300v190H0z"/><path d="M118 0h64c6 60 34 90 62 190H46C78 100 112 60 118 0z" fill="#f1f8fa"/><g fill="#7fb3c4">${[[28, 60], [64, 30], [22, 128], [236, 34], [272, 78], [284, 146]].map(([x, y]) => `<path d="M${x} ${y - 20}l13 22h-8l10 16h-30l10-16h-8z"/>`).join('')}</g>${rSkier(82, 146, R_ONE, 0.72)}${rYes(54, 108)}${rSkier(150, 44, R_TWO, 0.5)}${rNo(180, 26)}</svg>`,
+  join: () => rPic('<g fill="none" stroke="#0b7285" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M172 106L212 88M201 84l12 4-5 11"/><path d="M84 142L44 156M53 145l-10 11 14 5"/></g>' + rSkier(128, 126, R_ONE) + rSkier(252, 58, R_TWO, 0.7))
+};
+// The signs: only those that the 4 Vallées show on their own official piste map (edition 2024, every sign compared on 1.1.2027). Another resort needs its own list, looked up in the same way.
+// What they mean: also the Swiss guidelines of 2025, pages 25-28, which define all of them but the cliff and the red and white flags:
+// https://www.skus.ch/admin/data/files/file/file/58/2025_schneesportanlagen_richtlinien_rabu_skus_de_fr.pdf
+const sTri = g => `<path d="M32 12L54 50H10z" fill="#fff" stroke="#e5261f" stroke-width="5" stroke-linejoin="round"/>${g}`;
+const sFlag = (x, y) => [0, 1, 2].flatMap(r => [0, 1, 2].map(c => `<path d="M${x + c * 6} ${y + r * 6}h6v6h-6z" fill="${(r + c) % 2 ? '#ffd500' : '#111'}"/>`)).join('');
+const sSki = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><circle cx="8" cy="-11" r="3.4" fill="#111"/><path d="M-12 1L9 12q3 1 4-1" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round"/><path d="M4-9L-3-5l5 6-4 5M3-8l3 5 5 1M0-9l-7-2" fill="none" stroke="#111" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+const sPage = (bg, g) => `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="1" y="1" width="62" height="62" rx="15" fill="${bg}" stroke="rgba(18,43,51,.16)"/>${g}</svg>`;
+const SIGNS = [
+  ['Closed', sPage('#ffd500', '<circle cx="32" cy="32" r="17" fill="#fff" stroke="#e5261f" stroke-width="7"/>'), 'The run is closed.', 'Don’t go in, even if it looks fine.'],
+  ['Closed: flags', sPage('#dff0f6', '<path d="M2 20h60" stroke="#111" stroke-width="2.5"/><path d="M4 21h17v18H4zM43 21h17v18H43z" fill="#fff"/><path d="M23.5 21h17v18h-17z" fill="#e5261f"/><g fill="none" stroke="#e5261f" stroke-width="2"><circle cx="12.5" cy="30" r="7.2"/><circle cx="51.5" cy="30" r="7.2"/></g>' + sSki(12, 30, 0.36) + sSki(51, 30, 0.36)), 'The run is closed.', 'Red and white flags are stretched across it. Don’t go past them.'],
+  ['Warning flags', sPage('#dff0f6', '<path d="M2 20h60" stroke="#111" stroke-width="2.5"/>' + sFlag(3, 21) + sFlag(23, 21) + sFlag(43, 21)), 'A closed-off danger, for example avalanches.', 'Yellow and black flags are stretched in front of it. Don’t go past them.'],
+  ['Cliff', sPage('#dff0f6', '<path d="M32 5L61 56H3z" fill="#ffd500" stroke="#111" stroke-width="3" stroke-linejoin="round"/><path d="M4 55.5L20 28l5 5v22.5z" fill="#111"/><circle cx="44.5" cy="48" r="2.8" fill="#111"/><path d="M33 25L28 51" stroke="#111" stroke-width="2" stroke-linecap="round"/><path d="M32 31l5 7 5 4M30 42l5-1M36 38l4 1M41 43l-5 5-2-4" fill="none" stroke="#111" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M35.500 22l6 16" stroke="#111" stroke-width="1.400" stroke-linecap="round"/>'), 'Danger, cliff.', 'Stay away and don’t go past this sign.'],
+  ['Danger', sPage('#ffd500', sTri('<path d="M32 25v11" stroke="#111" stroke-width="4.500" stroke-linecap="round"/><circle cx="32" cy="43" r="2.600" fill="#111"/>')), 'There is a danger ahead.', 'Slow down and look carefully.'],
+  ['Crossing', sPage('#ffd500', sTri('<path d="M27 31l10 11M37 31L27 42" stroke="#111" stroke-width="4" stroke-linecap="round"/>')), 'Runs cross here.', 'Slow down and look to both sides.'],
+  ['Drag lift', sPage('#ffd500', '<path d="M41 8L31 33" stroke="#111" stroke-width="2.600"/><circle cx="26" cy="17" r="4.600" fill="#111"/><path d="M26 25l3 12M28 28l8-4M29 37l7 7-2 9M29 37l-3 8 2 8" stroke="#111" stroke-width="4.200" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 50l32 8" stroke="#111" stroke-width="3" stroke-linecap="round"/>'), 'A drag lift crosses here.', 'Slow down, and look out for people being pulled up.'],
+  ['Narrow', sPage('#ffd500', sTri('<path d="M26.500 45v-5l2.500-4v-7M37.500 45v-5L35 36v-7" fill="none" stroke="#111" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round"/>')), 'The run gets narrow.', 'Slow down, and don’t stop there.'],
+  ['Snow groomer', sPage('#ffd500', sTri('<g transform="translate(7.2 8.4) scale(.78) rotate(12 32 41)"><path d="M23 43h16v3.500H23z" fill="#111" stroke="#111" stroke-width="1.500" stroke-linejoin="round"/><path d="M25 41.500v-2h6v-6h5l3 8z" fill="#111"/><path d="M43.500 39.500v8M39 43l4 1M19.500 42.500v4" stroke="#111" stroke-width="2" stroke-linecap="round"/></g>')), 'A snow groomer may be working here.', 'Keep far away from it.'],
+  ['Protected forest', sPage('#fff', '<path d="M1 26h62v14H1z" fill="#e5261f"/><text x="32" y="37.300" text-anchor="middle" font-size="12.500" font-weight="700" font-family="Arial,sans-serif" fill="#fff" data-raw>STOP</text>' + sSki(31, 14.5, 0.72) + '<g fill="#5fb336"><path d="M26 41l7 12H19zM13 44l3.500 6h-7zM51 43l3.500 6h-7zM12 53l3.500 6h-7zM29 54l3 5h-6z"/></g><path d="M38 47q5-1 8 3l6 4q-2 2-5 1l-8-4z" fill="#e5261f"/><path d="M39 48l-4-4M35 44l-2.500.500M36 43l.500-3M39 49l-4 4M41 51l-2 5M50 54l5 1.500M49 54l2 4" stroke="#e5261f" stroke-width="2" stroke-linecap="round"/>'), 'No skiing in the forest.', 'It’s a protected area for trees and wild animals. Stay on the run.']
+];
+const signSays = i => `<p><b>${SIGNS[i][2]}</b></p><p>${SIGNS[i][3]}</p>`;
+Object.assign(ASK, {
+  right: () => RULE_PIC.right() + askP('<b>The one ahead of you, further down the run.</b>') + askP('Whoever comes from behind picks a way that doesn’t put them in danger.'),
+  pass: () => RULE_PIC.pass() + askP('<b>On any side, but far away.</b>') + askP('Leave so much space that the other person can turn or fall without touching you.'),
+  stop: () => RULE_PIC.stop() + askP('<b>At the side, where you are seen from far.</b>') + askP('Not in a narrow place and not behind a bend or a bump. Fell there? Clear the run as soon as you can.'),
+  join: () => RULE_PIC.join() + askP('<b>First look up the run and down the run.</b>') + askP('Set off only when it’s free. The same goes after a stop, and when you climb up.'),
+  signs: () => `<div id="signSays">${signSays(0)}</div><div class="signs">${SIGNS.map((s, i) => `<button data-sign="${i}" aria-pressed="${!i}">${s[1]}<span>${s[0]}</span></button>`).join('')}</div>` + askN('These signs are on the official map of the 4 Vallées.'),
+  rules: () => `<ol class="rules">${['Don’t put others in danger.', 'Ski in control, and fit your speed to your level, the snow and the crowd.', 'Coming from behind? Keep clear of those ahead.', 'Overtake with plenty of space.', 'Look up the run and down the run before you set off.', 'Stop at the side, where you are seen.', 'On foot, keep to the side.', 'Respect the signs.', 'In an accident, everyone must help.', 'After an accident, everyone gives their name and address, also those who only saw it.'].map(t => `<li>${t}</li>`).join('')}</ol>` + askN('The rules of the International Ski and Snowboard Federation (FIS), in short.'),
+  accident: () => askP('<b>Everyone must help.</b>') + askGo('btnSos', 'Emergency help', 'red') + `<ol class="rules">${['Mark the place with crossed skis, and have someone warn those who come from above.', 'Help the injured person and keep them warm.', 'Call for rescue. The number and your exact position are in Emergency.', 'Then swap names and addresses, also with those who only saw it.'].map(t => `<li>${t}</li>`).join('')}</ol>`
+});
+document.addEventListener('click', e => { const b = e.target.closest('[data-sign]'); if (!b) return;
+  for (const o of b.parentElement.children) o.setAttribute('aria-pressed', o === b); $('signSays').innerHTML = signSays(+b.dataset.sign); $('askLog').scrollTop = 0; });
+if (location.hostname === 'localhost') window.__signs = SIGNS;
 // ---------- shareable day card (an image made on the phone – nothing is uploaded) ----------
 async function dayCard(trip) {
   const day = viewDay; let P, st;
