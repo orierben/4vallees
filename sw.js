@@ -26,9 +26,9 @@ self.addEventListener('install', e => e.waitUntil((async () => {
   try {   // keep a complete, matching set from the start
     const page = await fetch(scope(), { cache: 'no-cache' }), html = await page.clone().text();
     const app = (html.match(/app\.js\?v=\d+/) || ['app.js'])[0], js = await fetch(new URL(app, scope()));
-    if (page.ok && js.ok) { await cache.put(homeKey(), page); await cache.put(keyOf(app), await stamp(js, verOf(new URL(app, scope())))); }
+    if (page.ok && js.ok) { await cache.put(homeKey(), clean(page)); await cache.put(keyOf(app), await stamp(js, verOf(new URL(app, scope())))); }
   } catch {}
-  await Promise.all(CORE.map(async f => { try { const r = await fetch(new URL(f, scope())); if (r.ok) await cache.put(keyOf(f), r); } catch {} }));
+  await Promise.all(CORE.map(async f => { try { const r = await fetch(new URL(f, scope())); if (r.ok) await cache.put(keyOf(f), clean(r)); } catch {} }));
   self.skipWaiting();
 })()));
 self.addEventListener('activate', e => e.waitUntil((async () => {
@@ -50,6 +50,9 @@ self.addEventListener('fetch', e => {
   if (isTile(url)) e.respondWith(cacheFirst(req, url, e));
 });
 
+// Some hosts (Cloudflare) send index.html on to the folder. Browsers refuse to open a page from a copy that was fetched through such a detour
+// ("Response served by service worker has redirections"), so the copy is made anew: before it is saved, and again when it is read.
+const clean = res => res && res.redirected ? new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers }) : res;
 async function stamp(res, v) {   // remember which version a saved script is
   if (!v) return res;
   const h = new Headers(res.headers); h.set('x-v', v);
@@ -57,7 +60,7 @@ async function stamp(res, v) {   // remember which version a saved script is
 }
 async function appFile(req, ev) {
   const cache = await caches.open(APP_CACHE), key = keyOf(req.url), v = verOf(req.url);
-  const hit = await cache.match(key);
+  const hit = clean(await cache.match(key));
   if (/\.mp4$/.test(key)) {   // iPhones ask for a film in pieces and refuse a whole file
     if (!hit) return fetch(req);
     ev.waitUntil(fetch(key, { cache: 'no-cache' }).then(r => r.status === 200 ? cache.put(key, r) : 0).catch(() => {}));
@@ -68,7 +71,8 @@ async function appFile(req, ev) {
   if (v && hit && hit.headers.get('x-v') === v) return hit;         // this exact version is already saved
   if (hit && /\.(png|jpg|css|webmanifest)$|\/(maplibre|mqtt)[^/]*\.js$/.test(key)) { ev.waitUntil(fetch(req).then(r => r.ok ? cache.put(key, r) : 0).catch(() => {})); return hit; }   // libraries hardly ever change
   const page = req.mode === 'navigate';   // the page itself: the saved copy opens at once, the newest is fetched meanwhile and opens next time
-  const net = (page ? fetch(req.url, { cache: 'no-cache' }) : fetch(req)).then(async res => {
+  const net = (page ? fetch(req.url, { cache: 'no-cache' }) : fetch(req)).then(async r => {
+    const res = clean(r);
     if (res.ok) { const copy = res.clone(); ev.waitUntil(stamp(copy, v).then(r => cache.put(key, r)).catch(() => {})); }
     return res;
   });

@@ -8,7 +8,7 @@ import os, sys, subprocess
 if os.name == 'nt' and not sys.flags.utf8_mode: sys.exit(subprocess.call([sys.executable, '-X', 'utf8'] + sys.argv))   # Windows: read and write UTF-8
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 90      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 91      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -249,6 +249,7 @@ async def app_checks(cfg, L, site):
             class V(Q):
                 def do_GET(s):
                     f = s.path.split('?')[0].split('#')[0]; f = 'index.html' if f == '/' else f[1:]
+                    if s.path.startswith('/index.html'): s.send_response(308); s.send_header('location', '/'); s.send_header('content-length', '0'); s.end_headers(); return   # like Cloudflare
                     if f not in ('index.html', 'app.js'): return super().do_GET()
                     t = open(os.path.join(site, f), encoding='utf-8').read(); t = re.sub(r'app\.js\?v=\d+', f"app.js?v={now['v']}", t) if f == 'index.html' else t.replace("&& location.protocol === 'https:'", '')   # saved copies are normally kept only on https
                     d = t.encode(); s.send_response(200); s.send_header('content-type', 'text/html; charset=utf-8' if f == 'index.html' else 'text/javascript'); s.send_header('content-length', str(len(d))); s.end_headers(); s.wfile.write(d)
@@ -267,6 +268,12 @@ async def app_checks(cfg, L, site):
             if not await reach(p, 902): o.append('the first opening after an upload still shows the old version')
             await p.wait_for_timeout(1500); now['v'] = 903; await p.evaluate("()=>{document.getElementById('btnSet').click();document.getElementById('stCheck').click()}")
             if not await reach(p, 903): o.append('the update button brings back the old version')
+            # a saved page that came through a detour must still open (an iPhone showed "Response served by service worker has redirections")
+            for name, js in (('after the page was fetched as index.html', "async()=>{await (await fetch('index.html')).text();await new Promise(r=>setTimeout(r,1500))}"),
+                             ('with a broken copy left by version 88-90', "async()=>{const r=await fetch('index.html?fresh=1');if(!r.redirected)throw 'no detour';for(const k of await caches.keys())if(k.startsWith('fv4-app'))await (await caches.open(k)).put(location.origin+'/',r)}")):
+                try:
+                    await p.evaluate(js); await p.close(); p = await c.new_page(); await p.goto(u); await p.wait_for_function('navigator.serviceWorker.controller&&document.getElementById("map")', timeout=30000); await p.wait_for_timeout(1500)
+                except Exception as e: o.append('the app does not open ' + name + ': ' + str(e).splitlines()[0][:90]); p = await c.new_page(); await p.goto(u.replace('localhost', '127.0.0.1'))
             await c.close(); sv.shutdown(); lst('screen.update', 'A new version is there at the first opening', o, 0, None, cfg)
         async def joining():   # a friend's invite on an Android phone, opened twice as from a saved icon
             c = await b.new_context(viewport={'width': 390, 'height': 604}, has_touch=True, is_mobile=True, service_workers='block', user_agent='Mozilla/5.0 (Linux; Android 15; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36'); o = []

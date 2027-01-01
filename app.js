@@ -2485,7 +2485,7 @@ async function downloadOffline(btn) {
   const urls = [];
   for (let z = 9; z <= 13; z++) for (const t of tilesFor(z)) urls.push(fill(DEM_URL, t));
   try { const tj = await (await fetch('https://tiles.openfreemap.org/planet')).json(); for (let z = 9; z <= 14; z++) for (const t of tilesFor(z)) urls.push(fill(tj.tiles[0], t)); } catch (e) { console.warn('tilejson', e); }
-  const own = [location.pathname, 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maplibre-gl.css', ...[...document.scripts].map(x => x.src).filter(Boolean)];
+  const own = [location.pathname, 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maplibre-gl.css', ...[...document.scripts].map(x => x.src).filter(Boolean)];
   for (const u of own) urls.push(new URL(u, location.href).href);
   for (const f of ['Noto Sans Regular', 'Noto Sans Bold']) for (const r of ['0-255', '256-511', '8192-8447', '9472-9727']) urls.push(`https://tiles.openfreemap.org/fonts/${encodeURIComponent(f)}/${r}.pbf`);
   try { navigator.storage && navigator.storage.persist && await navigator.storage.persist(); } catch {}
@@ -4818,7 +4818,7 @@ function showSettings() {
 }
 // The saved copy opens at once, so right after an upload it is one version behind: put the newest page in its place, then open it
 async function newestPage() {
-  const r = await fetch('index.html?fresh=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0;
+  const r = await fetch('./?fresh=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0;
   const html = await r.text(), v = +(html.match(/app\.js\?v=(\d+)/) || [])[1]; if (!v) throw 0;
   return { v, html };
 }
