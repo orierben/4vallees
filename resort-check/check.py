@@ -8,7 +8,7 @@ import os, sys, subprocess
 if os.name == 'nt' and not sys.flags.utf8_mode: sys.exit(subprocess.call([sys.executable, '-X', 'utf8'] + sys.argv))   # Windows: read and write UTF-8
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 89      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 90      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -268,7 +268,26 @@ async def app_checks(cfg, L, site):
             await p.wait_for_timeout(1500); now['v'] = 903; await p.evaluate("()=>{document.getElementById('btnSet').click();document.getElementById('stCheck').click()}")
             if not await reach(p, 903): o.append('the update button brings back the old version')
             await c.close(); sv.shutdown(); lst('screen.update', 'A new version is there at the first opening', o, 0, None, cfg)
-        if os.environ.get('RC_TEST_UPDATE'): await {'1': updating, '3': asking, '4': saved_map}.get(os.environ['RC_TEST_UPDATE'], moving)(); await b.close(); srv.shutdown(); return
+        async def joining():   # a friend's invite on an Android phone, opened twice as from a saved icon
+            c = await b.new_context(viewport={'width': 390, 'height': 604}, has_touch=True, is_mobile=True, service_workers='block', user_agent='Mozilla/5.0 (Linux; Android 15; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36'); o = []
+            await c.add_init_script("localStorage.setItem('fv4_welcomed2','true');localStorage.setItem('fv4_toured','true')"); link = url.split('#')[0] + '#j=' + 'a' * 22 + '.' + 'B' * 87
+            has = lambda p, i: p.evaluate("i=>!!document.getElementById(i)&&document.getElementById('sheet').classList.contains('open')", i)
+            async def until(p, js):
+                try: await p.wait_for_function(js, timeout=60000); return True
+                except Exception: return False
+            p = await c.new_page(); await p.goto(link)
+            if not await until(p, "document.getElementById('noJoin')&&document.getElementById('sheet').classList.contains('open')"): o.append('an invite does not open the joining screen')
+            if await p.evaluate("location.hash"): o.append('the invite stays in the address, so a saved icon opens it every time')
+            if not await until(p, "document.getElementById('a2hs')"): o.append('Android is not offered to install the app')
+            await p.close(); p = await c.new_page(); await p.goto(link); await until(p, "window.__fv4&&__fv4.map.loaded()&&document.getElementById('a2hs')"); await p.wait_for_timeout(5000)
+            if await has(p, 'noJoin'): o.append('the same invite opens by itself again')
+            await p.evaluate("document.getElementById('friendsBtn').click()"); await p.wait_for_timeout(600)
+            if not await has(p, 'noJoin'): o.append('the invite is lost: Friends does not offer to join')
+            else:
+                await p.evaluate("document.getElementById('noJoin').click()"); await p.wait_for_timeout(600); await p.evaluate("document.getElementById('friendsBtn').click()"); await p.wait_for_timeout(600)
+                if await has(p, 'noJoin') or not await has(p, 'jlink'): o.append('an invite cannot be declined')
+            await c.close(); lst('friends.invite', 'An invite opens once, waits behind Friends and can be declined; Android is offered to install', o, 0, None, cfg)
+        if os.environ.get('RC_TEST_UPDATE'): await {'1': updating, '3': asking, '4': saved_map, '5': joining}.get(os.environ['RC_TEST_UPDATE'], moving)(); await b.close(); srv.shutdown(); return
         if cfg.get('_only_routes') and os.environ.get('RC_TEST_MARKS'): await marks(); await b.close(); srv.shutdown(); lst('screen.errors', 'No program errors', errs, 0, None, cfg); return   # only for selftest.py
         if part in (0, 1):   # part 1: routes, 3D view, taps, search, tour
             p = await page(300); o = await p.evaluate('(' + open(HERE + '/page.js', encoding='utf-8').read().split('\n', 1)[1].strip() + ')(1)'); await p.context.close(); B = o['bad']; n = o['counts']
@@ -334,7 +353,7 @@ async def app_checks(cfg, L, site):
               if(document.getElementById('tour'))out.push('the tour does not end');return out}'''); await p.context.close(); lst('screen.tour', 'The tour points at real buttons and fits a small phone', left, 0, None, cfg)
         else: await p.context.close()
         if part in (0, 2): await hebrew(T[0][2]); await sos_tour(); await places(); await marks()   # part 2: Hebrew, SOS, places, signs, hazards
-        if part in (0, 4): await opening(); await updating(); await moving(); await asking(); await saved_map()   # part 4: opening, updating, moving, the snowman, the saved map
+        if part in (0, 4): await opening(); await updating(); await joining(); await moving(); await asking(); await saved_map()   # part 4: opening, updating, moving, the snowman, the saved map
         if part in (0, 3):   # part 3: bars, tidy map, first aid, smoothness, measuring
             p = await page(667); o = await p.evaluate("""async()=>{const $=i=>document.getElementById(i),I=['backBar','meetBar','speedo'];$('backTxt').textContent='A long text that needs several lines in the bar. '.repeat(3);$('meetTxt').textContent='Meet at a place with a rather long name · 14:30';for(const i of I)$(i).hidden=false;document.body.classList.add('two-bars');
               await new Promise(r=>setTimeout(r,500));const b=I.map(i=>$(i).getBoundingClientRect()),out=[];for(let i=0;i<2;i++)if(b[i+1].top<b[i].bottom)out.push(I[i]+' covers '+I[i+1]);return out}"""); await p.context.close(); lst('screen.bars', 'The bars at the top never cover each other or the speed', o, 0, None, cfg)

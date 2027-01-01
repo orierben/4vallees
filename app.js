@@ -1137,7 +1137,13 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "In":"בעוד",
 "Hi! What would you like to know?":"היי! מה תרצו לדעת?",
 "You’re welcome! Have fun on the mountain.":"בשמחה! תיהנו על ההר.",
-"Send":"שלח"};
+"Send":"שלח",
+"Don’t join":"לא להצטרף",
+"Install the app on your phone":"התקינו את האפליקציה בטלפון",
+"It opens full-screen, without the address bar.":"היא תיפתח על מסך מלא, בלי שורת הכתובת.",
+"Open the browser menu and choose “Install app” or “Add to Home screen”, then open it from the new icon.":"פתחו את התפריט של הדפדפן ובחרו ״התקנת האפליקציה״ או ״הוספה למסך הבית״, ואז פתחו אותה מהסמל החדש.",
+"Install":"התקנה",
+"The group invitation is waiting under “Friends”":"ההזמנה לקבוצה מחכה ב״חברים״"};
 const heRules = [], heSeen = new Map(), heSkip = '[data-raw],#map .maplibregl-ctrl-attrib,script,style';
 if (HEB) for (const k in HE) if (/[§#]/.test(k)) {
   let n = 0; const kinds = [];
@@ -1328,15 +1334,21 @@ function linksHtml() {
     `<p class="note" style="margin-top:4px">A link is a whole chain of runs and lifts between two areas – if it’s closed you can’t ski from one area to the other that way.</p>`;
 }
 
-// ---------- iPhone: add to the Home Screen first ----------
+// ---------- add to the Home Screen first (Android: installed for real, so it opens without the browser's address bar) ----------
+const isAndroid = /Android/.test(navigator.userAgent);
 function a2hsBar() {
-  if (!isIOS || isStandalone || store.get('a2hsDone', false) || grp) return;
+  if (!(isIOS && !grp || isAndroid) || isStandalone || store.get('a2hsDone', false)) return;
+  if ($('a2hs')) $('a2hs').remove();
   const el = document.createElement('div'); el.id = 'a2hs'; el.className = 'glass';
-  el.innerHTML = '<span class="grow"><b>Add the app to your Home Screen</b><br><small>Share <span class="shareico">⬆︎</span> → “Add to Home Screen”, then open it from there – it keeps your group and works full-screen.</small></span><button aria-label="Close">✕</button>';
-  el.querySelector('button').onclick = () => { store.set('a2hsDone', true); el.remove(); };
+  const done = () => { store.set('a2hsDone', true); el.remove(); }, ask = window.__install;
+  if (isAndroid) el.innerHTML = '<span class="grow"><b>Install the app on your phone</b><br><small>' + (ask ? 'It opens full-screen, without the address bar.' : 'Open the browser menu and choose “Install app” or “Add to Home screen”, then open it from the new icon.') + '</small></span>' + (ask ? '<button class="inst">Install</button>' : '') + '<button aria-label="Close">✕</button>';
+  else el.innerHTML = '<span class="grow"><b>Add the app to your Home Screen</b><br><small>Share <span class="shareico">⬆︎</span> → “Add to Home Screen”, then open it from there – it keeps your group and works full-screen.</small></span><button aria-label="Close">✕</button>';
+  el.querySelector('[aria-label]').onclick = done;
+  if (el.querySelector('.inst')) el.querySelector('.inst').onclick = async () => { window.__install = null; el.remove(); ask.prompt(); const r = await ask.userChoice; if (r && r.outcome === 'accepted') done(); };
   document.body.appendChild(el);
 }
-setTimeout(a2hsBar, 2500);
+setTimeout(() => { a2hsBar(); addEventListener('beforeinstallprompt', () => a2hsBar()); }, 2500);
+addEventListener('appinstalled', () => { store.set('a2hsDone', true); if ($('a2hs')) $('a2hs').remove(); });
 
 // ---------- opening hours: turn the coded list into one line for today; anything unclear is shown as written ----------
 function hoursToday(raw) {
@@ -5106,10 +5118,14 @@ function backupSheet() {
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const iosTip = () => isIOS && !isStandalone ? `<div class="explain warn"><b>On iPhone:</b> first add the app to your Home Screen (Share button in Safari → “Add to Home Screen”), open it from there, and only then join. Otherwise the Home Screen app won’t remember your group. Got a link? Copy it and paste it inside the app.</div>` : '';
+// An invite is kept and taken out of the address, so an icon saved from this page does not open the invite again each time.
+// In Safari on iPhone it stays in the address: the app on the Home Screen has its own memory and needs the link again.
+const keepInvite = j => { store.set('invite', j ? '#j=' + j.lobby + '.' + j.adminPub : ''); if (parseJoin(location.hash) && !(j && isIOS && !isStandalone)) history.replaceState(null, '', location.pathname); };
+const invite = () => parseJoin(store.get('invite', '')) || parseJoin(location.hash);
 function setupDialog() {
-  if (grp && !location.hash.startsWith('#j=')) return showSettings();
+  if (grp && !invite()) return showSettings();
   let col = me.color, emo = me.emoji;
-  const j = parseJoin(location.hash), mode = grp ? 'edit' : j ? 'join' : 'create';
+  const j = invite(), mode = grp ? 'edit' : j ? 'join' : 'create';
   openSheet({ edit: 'My profile', join: 'Join the group', create: 'Friends on the map' }[mode], `
     ${mode !== 'edit' ? iosTip() : ''}
     ${mode === 'join' ? '<p class="note">Pick a nickname and an emoji. After you send the request, the group admin needs to approve you.</p>' : ''}
@@ -5124,7 +5140,7 @@ function setupDialog() {
     <div class="emojis" id="emos">${EMOJIS.map(e => `<button type="button" data-e="${e}" class="${e === emo ? 'sel' : ''}" aria-label="Emoji ${e}">${e}</button>`).join('')}</div>
     <label class="f">Your colour</label>
     <div class="colors" id="cols">${COLORS.map(c => `<button type="button" style="background:${c}" data-c="${c}" class="${c === col ? 'sel' : ''}" aria-label="Colour ${c}"></button>`).join('')}</div>
-    <div class="btns"><button class="btn brand" id="go">${{ edit: 'Save', join: 'Send request', create: 'Create group' }[mode]}</button></div>
+    <div class="btns"><button class="btn brand" id="go">${{ edit: 'Save', join: 'Send request', create: 'Create group' }[mode]}</button>${mode === 'join' ? '<button class="btn alt" id="noJoin">Don’t join</button>' : ''}</div>
     ${mode === 'create' ? `<details class="more"><summary>I have an admin backup code</summary>
       <textarea class="t code-box" id="rcode" placeholder="V4M1...."></textarea>
       <div class="btns"><button class="btn alt" id="goRestore">Restore admin</button></div></details>` : ''}
@@ -5137,8 +5153,8 @@ function setupDialog() {
     if (!saveMe()) return;
     $('go').disabled = true;
     try {
-      if (mode === 'create') { await createGroup(); history.replaceState(null, '', location.pathname); }
-      else if (mode === 'join') { await joinGroup(j); history.replaceState(null, '', location.pathname); }
+      if (mode === 'create') { await createGroup(); keepInvite(null); }
+      else if (mode === 'join') { await joinGroup(j); keepInvite(null); }
       else {
         if (grp.role === 'admin' && adm && adm.members[me.id]) { Object.assign(adm.members[me.id], { name: me.name, emoji: me.emoji, color: me.color }); saveAdm(); publishRoster(); publishAdmin(); }
         if (grp.role === 'member' && grp.status === 'pending') publishRequest();
@@ -5147,27 +5163,31 @@ function setupDialog() {
       groupSheet();
     } catch (e) { console.error(e); status('Something went wrong – please try again.', 3000); $('go').disabled = false; }
   };
+  if ($('noJoin')) $('noJoin').onclick = () => { keepInvite(null); closeSheet(); };
   if ($('goJoinLink')) $('goJoinLink').onclick = () => {
     const j2 = parseJoin($('jlink').value);
     if (!j2) { status('That link doesn’t look right – copy the whole link from the message.', 3000); return; }
-    history.replaceState(null, '', location.pathname + '#j=' + j2.lobby + '.' + j2.adminPub); setupDialog();
+    keepInvite(j2); setupDialog();
   };
   if ($('goRestore')) $('goRestore').onclick = async () => {
     const b = parseBackup($('rcode').value);
     if (!b) { status('That code isn’t valid', 2500); return; }
     if (!saveMe()) return;
-    await restoreAdmin(b); history.replaceState(null, '', location.pathname); groupSheet();
+    await restoreAdmin(b); keepInvite(null); groupSheet();
   };
 }
 function handleJoinHash() {
   const j = parseJoin(location.hash);
   if (!j) return false;
-  if (grp && grp.lobby === j.lobby) { history.replaceState(null, '', location.pathname); return false; }
+  if (grp && grp.lobby === j.lobby) { keepInvite(null); return false; }
+  // the same invite again, from an icon that was saved with it: it waits behind the Friends button
+  if (!isIOS && store.get('inviteSeen', '') === j.lobby) { keepInvite(j); status('The group invitation is waiting under “Friends”', 3500); return false; }
+  store.set('inviteSeen', j.lobby); keepInvite(j);
   if (grp) {
     openSheet('Invite to another group', `<p>You opened an invite to a different group. Switching will take you out of your current group.</p>
       <div class="btns"><button class="btn brand" id="swYes">Switch group</button><button class="btn alt" id="swNo">Stay</button></div>`, '', 'switch');
     $('swYes').onclick = () => { leaveGroup(); setTimeout(setupDialog, 600); };
-    $('swNo').onclick = () => { history.replaceState(null, '', location.pathname); closeSheet(); };
+    $('swNo').onclick = () => { keepInvite(null); closeSheet(); };
     return true;
   }
   setupDialog(); return true;
