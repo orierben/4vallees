@@ -8,7 +8,7 @@ import os, sys, subprocess
 if os.name == 'nt' and not sys.flags.utf8_mode: sys.exit(subprocess.call([sys.executable, '-X', 'utf8'] + sys.argv))   # Windows: read and write UTF-8
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 86      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 87      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -120,6 +120,12 @@ async def app_checks(cfg, L, site):
               const L=__fv4.map.getStyle().layers.map(l=>l.id),lines=['mytrack-case','mytrack','hl-case','hl-line','hl-pt','route-glow','route'];for(const i of ['station','closed','resto','wc','clinic','aid'])for(const l of lines)if(L.includes(i)&&L.indexOf(l)>L.indexOf(i))out.push(l+' covers '+i);return out}"""); lst('screen.icons-on-top', 'Routes and tracks never cover icons', o, 0, None, cfg)
             o = await p.evaluate("""()=>{const out=[],f=__chk.speechParts,r=__nav.route;if(!f||!r)return ['nothing to listen to'];const T=[...r.steps.map(s=>'עכשיו, '+__chk.stepSpeech(s)+'.'),'צריך לצאת חזרה ל־Siviez בעוד 20 דקות.','דפיברילטור · After Bar במרחק 1.2 ק״מ.'];
               for(const t of T)for(const [l,x] of f(t)){if(f(t).length!==1||l!=='he-IL')out.push('more than one voice in: “'+t+'”');if(/[·״׳]|(^|\\s)[לבכמ]־?$/.test(x))out.push('cannot be read aloud: “'+x+'”')}return out}"""); lst('voice.languages', 'One voice says the whole sentence', o, 0, None, cfg)
+            o = await p.evaluate("""async()=>{const P=__chk.PLACES,D=__chk.dist,bad=new Set(),seen=new Set(),n=a=>((a+540)%360)-180,B=(a,b)=>{const r=Math.PI/180;return Math.atan2(Math.sin((b[0]-a[0])*r)*Math.cos(b[1]*r),Math.cos(a[1]*r)*Math.sin(b[1]*r)-Math.sin(a[1]*r)*Math.cos(b[1]*r)*Math.cos((b[0]-a[0])*r))/r},side=t=>/right|מימין/.test(t)?1:/left|משמאל/.test(t)?-1:0;let said=0;
+              if(!__nav.sideOf)return ['left and right cannot be looked at'];
+              for(let i=0;i<P.length;i++)for(const j of [(i+1)%P.length,(i+4)%P.length]){if(i===j)continue;await __plan({ll:[P[j][2],P[j][3]]},P[j][0],[P[i][2],P[i][3]]);const r=__nav.route;if(!r||!r.line)continue;const L=r.line;
+                for(let k=0;k<r.steps.length-1;k++){const a=r.steps[k],b=r.steps[k+1],w=side(__nav.sideOf(k)),nm=(a.name||a.kind)+' → '+(b.name||b.kind);if(seen.has(nm))continue;seen.add(nm);if(!w)continue;said++;if(a.kind!=='run'||b.kind!=='run'){bad.add(nm+': a side is said at a lift');continue}
+                  let q=L.findIndex(x=>x.k===k+1),d=0,u=q-1;while(u>0&&L[u].k===k&&L[q-1].cum-L[u].cum<30)u--;let v=q;while(v<L.length-1&&L[v].k===k+1&&L[v].cum-L[q].cum<30)v++;const t=n(B(L[q].p,L[v].p)-B(L[u].p,L[q-1].p));if(t*w<-25&&Math.abs(t)<155)bad.add(nm+': the wrong side is said')}}
+              if(said<3)bad.add('hardly any side was said ('+said+')');return [...bad]}"""); lst('voice.sides', 'Left and right fit the bend between two runs, and are not said at a lift', o, 0, None, cfg)
             o = await p.evaluate("""()=>{const out=[];for(const f of __fv4.map.getSource('osm')?[...__DB.byId.values()]:[])if(f.kind==='resto'&&/^(bar|pub)$/.test(f.tags.amenity)&&f.off)out.push(f.tags.name);return out}"""); lst('data.bars', 'A bar is called a bar, not a known restaurant', o, 0, None, cfg)
             o = await p.evaluate("()=>{const S=__fv4.map.getStyle().sources,out=[];if(!(S.topo.minzoom>=11&&S.topoLow.minzoom>=11))out.push('the topographic map turns dark red from afar');if(!/swisstopo/.test(S.satLow.tiles[0])||!(S.sat.minzoom>=12))out.push('the satellite map is a patchwork of dark and bright from afar');return out}"); lst('view.map-styles', 'Satellite and topographic maps keep their colours from afar', o, 0, None, cfg)
             # zooming out in one step: the very first picture, before anything new can arrive, must be covered by the map everywhere

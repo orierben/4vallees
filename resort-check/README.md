@@ -33,7 +33,7 @@ Needs internet for the height checks. Needs Python with `playwright` and `pillow
 - **First aid:** first-aid posts and defibrillators (aid.json) lie in the ski area; the ski patrol's direct numbers must be looked up by hand for each resort; each one is shown with the name of its place; places left out by hand (`AID_OUT` in the app) must not come back
 - **SOS first:** a friend's SOS closes the first-time tour at once and nothing covers it
 - **Icons on top:** routes, tracks and the chosen run never cover an icon
-- **Voice:** one voice for the whole sentence, names included
+- **Voice:** one voice for the whole sentence, names included; left and right fit the bend between two runs, and are never said at a lift
 - **Zooming out:** the first picture after a fast zoom out is covered by the map everywhere, never white
 - **Home screen:** the search opens on Areas and finds everything from there; SOS can be pressed on the map and while navigating
 - **Closed sign:** closed runs and lifts carry a clear sign, above the lines

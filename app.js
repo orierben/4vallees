@@ -3400,9 +3400,13 @@ async function navView() {
   map.easeTo(Object.assign({ center: p, zoom: 15.4, pitch: is3d ? 58 : 0, offset: navOffset(), duration: 1400, essential: true }, a && dist(p, a.p) > 5 ? { bearing: bearingTo(p, a.p) } : {}, e != null ? { elevation: e } : {}));
 }
 const norm180 = a => ((a + 540) % 360) - 180;
-function sideOf(target) {
-  if (heading == null || !myPos || (myPos.spd != null && myPos.spd < 1.5)) return '';
-  const rel = norm180(bearingTo([myPos.lon, myPos.lat], target) - heading);
+// Left or right, from one run to the next: the bend at the junction itself, so it is the same from far and from near.
+// Getting off a lift nothing is said: which way people leave the station isn't known.
+function sideOf(k) {
+  const a = route.steps[k], b = route.steps[k + 1]; if (!a || !b || a.kind !== 'run' || b.kind !== 'run') return '';
+  const far = c => { let d = 0; for (let i = 1; i < c.length; i++) { const s = dist(c[i - 1], c[i]); if (d + s >= 60) { const f = (60 - d) / s; return [c[i - 1][0] + (c[i][0] - c[i - 1][0]) * f, c[i - 1][1] + (c[i][1] - c[i - 1][1]) * f]; } d += s; } return d > 25 ? c[c.length - 1] : null; };
+  const from = far(a.coords.slice().reverse()), to = far(b.coords); if (!from || !to) return '';   // too short to tell
+  const rel = norm180(bearingTo(b.coords[0], to) - bearingTo(from, a.coords[a.coords.length - 1]));
   return rel > 25 && rel < 155 ? (HEB ? ' מימין' : ' on your right') : rel < -25 && rel > -155 ? (HEB ? ' משמאל' : ' on your left') : '';
 }
 function startNav(withVoice) {
@@ -3476,9 +3480,9 @@ function navTick() {   // called on every GPS fix while a route is shown
     // never skip an instruction: if a GPS jump put us inside a step we haven't announced, announce it now
     if (!said.has('now' + k)) { said.add('now' + k); said.add('soon' + k); say(`Now, ${stepSpeech(route.steps[k])}.`); }
     else if (next) {
-      const toNext = route.stepStart[k + 1] - here, ahead = next.coords[Math.min(3, next.coords.length - 1)];
-      if (toNext <= 45 && !said.has('now' + (k + 1))) { said.add('now' + (k + 1)); said.add('soon' + (k + 1)); say(`Now, ${stepSpeech(next)}${sideOf(ahead)}.`); }
-      else if (toNext <= 180 && toNext > 45 && !said.has('soon' + (k + 1))) { said.add('soon' + (k + 1)); say(`In ${Math.max(50, Math.round(toNext / 50) * 50)} metres, ${stepSpeech(next)}${sideOf(ahead)}.`); }
+      const toNext = route.stepStart[k + 1] - here;
+      if (toNext <= 45 && !said.has('now' + (k + 1))) { said.add('now' + (k + 1)); said.add('soon' + (k + 1)); say(`Now, ${stepSpeech(next)}${sideOf(k)}.`); }
+      else if (toNext <= 180 && toNext > 45 && !said.has('soon' + (k + 1))) { said.add('soon' + (k + 1)); say(`In ${Math.max(50, Math.round(toNext / 50) * 50)} metres, ${stepSpeech(next)}${sideOf(k)}.`); }
     }
   }
   navHere = here; updateNavBar(k, next ? route.stepStart[k + 1] - here : null);
@@ -3525,7 +3529,7 @@ function removePin() { if (pin) { pin.remove(); pin = null; } if (sheetOpenFor('
   map.on('movestart', e => { if (t && e.originalEvent) cancel(); });
   map.on('contextmenu', e => { if (!TOUCH) dropPin(e.lngLat.toArray()); });
 })();
-if (location.hostname === 'localhost') { window.__plan = planRoute; window.__planEnd = planEnd; window.__DB = DB; window.__nav = { startNav, navTick, get route() { return route; }, get navOn() { return navOn; }, get snap() { return snapPos; }, get arrow() { return navArrow && navArrow.getLngLat().toArray(); }, addToward, stepHtml, stepSpeech }; }   // test hook (local only)
+if (location.hostname === 'localhost') { window.__plan = planRoute; window.__planEnd = planEnd; window.__DB = DB; window.__nav = { startNav, navTick, get route() { return route; }, get navOn() { return navOn; }, get snap() { return snapPos; }, get arrow() { return navArrow && navArrow.getLngLat().toArray(); }, addToward, stepHtml, stepSpeech, sideOf }; }   // test hook (local only)
 
 if (location.hostname === 'localhost') window.__sim = { simulate, get simOn() { return simOn; } };
 
