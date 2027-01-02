@@ -8,7 +8,7 @@ import os, sys, subprocess
 if os.name == 'nt' and not sys.flags.utf8_mode: sys.exit(subprocess.call([sys.executable, '-X', 'utf8'] + sys.argv))   # Windows: read and write UTF-8
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 95      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 96      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -48,7 +48,6 @@ def make_site(cfg, app):
     if cfg['app'] == 'patched':
         one(r"const BBOX = \{.*?\};", f"const BBOX = {j(cfg['bbox'])};"); one(r"const START = \{.*?\};", f"const START = {j(cfg['start'])};")
         one(r"const PLACES = \[.*?\n\];", f"const PLACES = {j(cfg['places'])};"); one(r"const EXCLUDE = \[.*?\]\];", f"const EXCLUDE = {j(cfg.get('exclude', []))};"); one(r"const OFFPISTE_FROM = \d+;", f"const OFFPISTE_FROM = {int(cfg['offpiste_from'])};")
-    one(r"window\.__plan = planRoute;", "window.__plan = planRoute; window.__chk = { elevAt, dist, PLACES, NAV_LIFTS, NAV_LEVELS, buildGraph, startsNear, dijkstraAll, isLink, inVillage, stepSpeech, speechParts: typeof speechParts === 'function' ? speechParts : null, get follow() { return follow; }, get stats() { return stats; }, get ST() { return ST; }, setLevel(l) { navLevel = l; } };")
     open(d + '/app.js', 'w', encoding='utf-8').write(s); json.dump(cfg['_osm'], open(d + '/osm.json', 'w'))
     os.makedirs(d + '/status', exist_ok=True); p = d + '/status/status.json'
     if os.path.exists(p): os.remove(p)
@@ -281,7 +280,7 @@ async def app_checks(cfg, L, site):
                     f = s.path.split('?')[0].split('#')[0]; f = 'index.html' if f == '/' else f[1:]
                     if s.path.startswith('/index.html'): s.send_response(308); s.send_header('location', '/'); s.send_header('content-length', '0'); s.end_headers(); return   # like Cloudflare
                     if f not in ('index.html', 'app.js'): return super().do_GET()
-                    t = open(os.path.join(site, f), encoding='utf-8').read(); t = re.sub(r'app\.js\?v=\d+', f"app.js?v={now['v']}", t) if f == 'index.html' else t.replace("&& location.protocol === 'https:'", '')   # saved copies are normally kept only on https
+                    t = open(os.path.join(site, f), encoding='utf-8').read(); t = re.sub(r'app\.js\?v=\d+', f"app.js?v={now['v']}", t) if f == 'index.html' else re.sub(r'''&&\s*(?:location\.protocol\s*===\s*["']https:["']|["']https:["']\s*===\s*location\.protocol)''', '', t, count=1)   # saved copies are normally kept only on https
                     d = t.encode(); s.send_response(200); s.send_header('content-type', 'text/html; charset=utf-8' if f == 'index.html' else 'text/javascript'); s.send_header('content-length', str(len(d))); s.end_headers(); s.wfile.write(d)
             sv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), V); threading.Thread(target=sv.serve_forever, daemon=True).start(); u = f'http://localhost:{sv.server_port}/'; o = []
             c = await b.new_context(viewport={'width': 390, 'height': 300}); await c.add_init_script("localStorage.setItem('fv4_welcomed2','true');localStorage.setItem('fv4_toured','true')")
@@ -446,6 +445,8 @@ async def app_checks(cfg, L, site):
 def resort_checks(cfg, app):
     s = open(app + '/app.js', encoding='utf-8').read(); h = open(app + '/index.html', encoding='utf-8').read(); v = int(re.search(r'app\.js\?v=(\d+)', h).group(1))
     rec('rule.up-to-date', 'This list of checks covers the newest app version', v <= REVIEWED_APP, f'app {v}, checks complete up to {REVIEWED_APP}')
+    if os.path.basename(os.path.abspath(app)) != 'app': lst('own.packed', 'What is online is compressed, without explanations of the code', [n for n, t in (('app.js', s), ('sw.js', open(app + '/sw.js', encoding='utf-8').read()), ('index.html', h)) if re.search(r'^\s*(//|/\*|<!--)', t, re.M) or n == 'app.js' and t.count('\n') > 2500], 0, None, cfg)   # app/ is the readable source
+    lst('own.address', 'The app does not need the old address, which will be closed', sorted(set(re.findall(r'[\w.]*github(?:usercontent)?\.(?:io|com)/[\w/.-]*4vallees[\w/.-]*', s + h))), 0, None, cfg)
     if cfg['app'] == 'patched':
         code = re.sub(r"const PLACES = \[.*?\n\];", '', s, flags=re.S); left = collections.Counter(re.findall(r'4 Vallées|Nendaz|Verbier|Veysonnaz|CH-4115|46\.13&longitude', code + h))
         lst('own.leftovers', 'Nothing in the app still belongs to another resort', [f'{k}: {n} places in the code' for k, n in left.items()], 0, None, cfg)

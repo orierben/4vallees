@@ -58,4 +58,4 @@ Needs internet for the height checks. Needs Python with `playwright` and `pillow
 - **Tidy map:** no stairs or loose nameless bits drawn as runs; names are not placed anew in every frame
 - **Graphics memory:** the map stays small enough for a phone, and comes back by itself if the phone stops drawing it
 - **Hebrew:** all screens and spoken directions: no sentence left in English, nothing beyond the edge of the screen, minus signs on the right side
-- **Own details:** nothing left over from another resort
+- **Own details:** nothing left over from another resort, and nothing that needs the old address; what is online is compressed (other resorts, `selftest.py`: run them on the readable `app/` of the source)
