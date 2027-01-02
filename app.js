@@ -316,7 +316,7 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "Terrace":"מרפסת",
 "Yes":"יש",
 "Altitude":"גובה",
-"From you":"ממך",
+"From you":"מכם",
 "straight line":"בקו ישר",
 "Lift station":"תחנת מעלית",
 "Explore":"חיפוש",
@@ -387,7 +387,7 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "# friends":"$1 חברים",
 "1 friend":"חבר אחד",
 "This phone doesn’t allow keeping the screen on from the browser.":"הטלפון הזה לא מאפשר לדפדפן להשאיר את המסך דלוק.",
-"§ from you":"$1 ממך",
+"§ from you":"$1 מכם",
 "Speed":"מהירות",
 "Status":"סטטוס",
 "Rides":"גולש ב",
@@ -1246,7 +1246,7 @@ function avaHtml() {
     ${L ? `<div class="ava${old ? ' old' : ''}">${avaBadge(a)}<div class="grow"><b>${L[1]}${w.sub === 'plus' ? ' – upper range' : w.sub === 'minus' ? ' – lower range' : ''}</b><div class="sub">${esc(a.region)} · ${old ? 'old bulletin – no newer one saved' : 'valid until ' + when(a.to)}</div></div></div>` : ''}
     ${split ? `<p class="note" style="margin:4px 0">${esc(split)}</p>` : ''}
     ${a.probs.length ? a.probs.map(p => `<div class="row"><span class="grow"><b>${esc(AVA_PROBLEM[p.type] || p.type)}</b><div class="sub">${esc(elev(p.el))}${p.asp.length && p.asp.length < 8 ? ' · slopes facing ' + esc(asp(p.asp)) : ''}</div></span></div>`).join('') : ''}
-    ${a.tend ? `<p class="note">${esc(a.tend)}</p>` : ''}
+    ${a.tend ? `<p class="note" dir="ltr" style="text-align:left" data-raw>${esc(a.tend)}</p>` : ''}
     <p class="note">Open, marked runs are protected by the resort. The level matters off-piste and on yellow itinéraires (ski routes that are marked but not prepared or patrolled).</p>
     <p class="note">Avalanche bulletin: <a href="https://www.slf.ch/en/" target="_blank" rel="noopener">WSL Institute for Snow and Avalanche Research SLF</a>${a.next ? ' · next update ' + when(a.next) : ''}.</p></div>`;
 }
@@ -1331,7 +1331,7 @@ function applyBlueOnly() {
     set('piste-casing', 'line-color', blueOnly ? ['case', HARD, 'rgba(255,255,255,0.28)', '#fff'] : '#fff'); if (map.getLayer('piste-dir')) map.setFilter('piste-dir', dirFilter());
     set('piste', 'line-opacity', k); set('lift', 'line-opacity', cabOn ? 0 : k); set('lift-ground', 'line-opacity', k); set('lift-drag', 'line-opacity', cabOn ? 0 : k); cabRefresh(); set('u-lines', 'line-opacity', lowOpacity());
     set('piste-glow', 'line-opacity', q ? 0 : 0.3); set('piste-casing', 'line-opacity', q ? 0 : 0.9); set('lift-casing', 'line-opacity', q || cabOn ? 0 : 0.9); set('piste-dir', 'icon-opacity', q ? 0 : 0.95);
-    for (const id of ['piste-label', 'piste-ref', 'lift-label']) set(id, 'text-opacity', q ? 0.45 : 1);
+    for (const id of ['piste-label', 'piste-ref', 'lift-label', 'lift-tip']) set(id, 'text-opacity', q ? 0.45 : 1);
   });
 }
 function paleCheck() { if (paleNow !== pale()) { paleNow = pale(); applyBlueOnly(); } }
@@ -1383,19 +1383,25 @@ if (location.hostname === 'localhost') window.__hours = hoursToday;
 // ---------- elevation model (decoded directly from the terrain tiles, independent of what is on screen) ----------
 const DEM_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 const DEM_Z = 13;                 // ≈13 m per pixel at this latitude
-const demTiles = new Map(), demHave = new Map();   // demHave: the ones that have arrived, to be read at once
+// Heights are read from the same model as the mountain on the screen (swisstopo, see 'fine' below). The older tiles are up to 40 m off here,
+// so lifts went into the mountain and the heights of stations were wrong; they only help when the good ones can't be loaded.
+// Kept in eighths of a metre (half the memory), and unpacked one after the other, so that a phone never holds many big pictures at once.
+const HGT_Z = 12, HGT_N = 512, hgtOf = v => v / 8 - 500, demTiles = new Map(), demHave = new Map(), demRough = new Set();   // demHave: arrived, to be read at once · demRough: made from the older tiles
+let hgtTurn = Promise.resolve(), hgtDraw = null;
 function demTile(x, y) {
   const key = x + '/' + y;
   if (!demTiles.has(key)) { const job = (async () => {
     try {
-      const r = await fetch(DEM_URL.replace('{z}', DEM_Z).replace('{x}', x).replace('{y}', y));
-      if (!r.ok) return null;
-      const bmp = await createImageBitmap(await r.blob());
-      const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(256, 256) : Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
-      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
-      const d = g.getImageData(0, 0, 256, 256).data, out = new Float32Array(65536);
-      for (let i = 0; i < 65536; i++) out[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
-      return out;
+      let bmp = null; const r = await fineGet(HGT_Z, x, y);
+      if (r) bmp = await createImageBitmap(new Blob([r])).catch(() => null);
+      if (!bmp) { bmp = await tileFromOld(HGT_Z, x, y); if (!bmp) return null; demRough.add(key); }
+      return await (hgtTurn = hgtTurn.catch(() => {}).then(async () => {
+        hgtDraw = hgtDraw || (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(HGT_N, HGT_N) : Object.assign(document.createElement('canvas'), { width: HGT_N, height: HGT_N })).getContext('2d', { willReadFrequently: true });
+        hgtDraw.drawImage(bmp, 0, 0); if (bmp.close) bmp.close();
+        const d = hgtDraw.getImageData(0, 0, HGT_N, HGT_N).data, out = new Uint16Array(HGT_N * HGT_N);
+        for (let i = 0; i < out.length; i++) out[i] = Math.max(0, (d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32268) * 8);
+        await new Promise(r => setTimeout(r, 0)); return out;
+      }));
     } catch { return null; }
   })();
     demTiles.set(key, job); job.then(v => { if (v) demHave.set(key, v); else demTiles.delete(key); });   // no signal just now: try again next time
@@ -1403,14 +1409,14 @@ function demTile(x, y) {
   return demTiles.get(key);
 }
 async function elevAt(ll) {
-  const n = 2 ** DEM_Z;
+  const n = 2 ** HGT_Z;
   const xf = (ll[0] + 180) / 360 * n;
   const yf = (1 - Math.log(Math.tan(rad(ll[1])) + 1 / Math.cos(rad(ll[1]))) / Math.PI) / 2 * n;
   const tx = Math.floor(xf), ty = Math.floor(yf);
   const t = await demTile(tx, ty); if (!t) return null;
-  const px = Math.min(254.999, Math.max(0, (xf - tx) * 256 - 0.5)), py = Math.min(254.999, Math.max(0, (yf - ty) * 256 - 0.5));
+  const px = Math.min(HGT_N - 1.001, Math.max(0, (xf - tx) * HGT_N - 0.5)), py = Math.min(HGT_N - 1.001, Math.max(0, (yf - ty) * HGT_N - 0.5));
   const x0 = Math.floor(px), y0 = Math.floor(py), fx = px - x0, fy = py - y0;
-  const v = (x, y) => t[y * 256 + x];
+  const v = (x, y) => hgtOf(t[y * HGT_N + x]);
   return v(x0, y0) * (1 - fx) * (1 - fy) + v(x0 + 1, y0) * fx * (1 - fy) + v(x0, y0 + 1) * (1 - fx) * fy + v(x0 + 1, y0 + 1) * fx * fy;
 }
 // A line → evenly spaced samples with elevation, plus run statistics
@@ -1467,21 +1473,23 @@ async function tileFromOld(z, x, y) {
   return createImageBitmap(out);
 }
 let fineOff = 0;   // after a failure, don't keep asking for a minute
+async function fineGet(z, x, y, sig) {   // one good tile, or null
+  if (Date.now() <= fineOff) return null;
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 9000); if (sig) sig.addEventListener('abort', () => stop.abort());
+  try { const r = await fetch(FINE_URL.replace('{z}', z).replace('{x}', x).replace('{y}', y), { signal: stop.signal }); if (r.ok) return await r.arrayBuffer(); if (r.status >= 500) fineOff = Date.now() + 60e3; }
+  catch (e) { if (sig && sig.aborted) throw e; fineOff = Date.now() + 60e3; } finally { clearTimeout(t); }
+  return null;
+}
 maplibregl.addProtocol('fine', async (p, ac) => {
-  const [z, x, y] = p.url.slice(7).split('/').map(Number);
-  if (Date.now() > fineOff) {
-    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 9000); ac.signal.addEventListener('abort', () => stop.abort());
-    try { const r = await fetch(FINE_URL.replace('{z}', z).replace('{x}', x).replace('{y}', y), { signal: stop.signal }); if (r.ok) return { data: await r.arrayBuffer() }; if (r.status >= 500) fineOff = Date.now() + 60e3; }
-    catch (e) { if (ac.signal.aborted) throw e; fineOff = Date.now() + 60e3; } finally { clearTimeout(t); }
-  }
+  const [z, x, y] = p.url.slice(7).split('/').map(Number), d = await fineGet(z, x, y, ac.signal); if (d) return { data: d };
   const b = await tileFromOld(z, x, y); if (!b) throw new Error('no terrain tile'); return { data: b };
 });
-window.addEventListener('online', () => { fineOff = 0; });
+window.addEventListener('online', () => { fineOff = 0; for (const k of demRough) { demTiles.delete(k); demHave.delete(k); } demRough.clear(); });
 // ---------- map style ----------
 let contourUrl = null;
 try {
   if (window.mlcontour) {
-    const demSource = new mlcontour.DemSource({ url: DEM_URL, encoding: 'terrarium', maxzoom: 13, worker: true, cacheSize: 120 });
+    const demSource = new mlcontour.DemSource({ url: FINE_URL, encoding: 'terrarium', maxzoom: 12, worker: true, cacheSize: 30 });
     demSource.setupMaplibre(maplibregl);
     contourUrl = demSource.contourProtocolUrl({ thresholds: { 12: [50, 250], 13: [50, 250], 14: [20, 100], 15: [10, 50] }, contourLayer: 'contours', elevationKey: 'ele', levelKey: 'level' });
   }
@@ -1739,8 +1747,8 @@ function camLack(t, pitch) {   // metres missing between the line of sight and t
 }
 // Seen from straight above: the zoom counts from the height of the pivot, and while fingers are on the map the pivot stays where it was. Moving
 // from the valley to a summit would put the camera inside the mountain. So it never comes closer to the real ground than the closest zoom allows.
-const heightHave = ll => { const n = 2 ** DEM_Z, x = (ll[0] + 180) / 360 * n, y = (1 - Math.log(Math.tan(rad(ll[1])) + 1 / Math.cos(rad(ll[1]))) / Math.PI) / 2 * n, t = demHave.get(Math.floor(x) + '/' + Math.floor(y));
-  return t ? t[Math.floor(y % 1 * 256) * 256 + Math.floor(x % 1 * 256)] * EXAG : null; };
+const heightHave = ll => { const n = 2 ** HGT_Z, x = (ll[0] + 180) / 360 * n, y = (1 - Math.log(Math.tan(rad(ll[1])) + 1 / Math.cos(rad(ll[1]))) / Math.PI) / 2 * n, t = demHave.get(Math.floor(x) + '/' + Math.floor(y));
+  return t ? hgtOf(t[Math.floor(y % 1 * HGT_N) * HGT_N + Math.floor(x % 1 * HGT_N)]) * EXAG : null; };
 let heightAsked = '';
 function flatLack(t) {
   const lat = t.center.lat, near = t.cameraToCenterDistance * 40075016.7 * Math.cos(rad(lat)) / (512 * 2 ** map.getMaxZoom()), cam = t.elevation + near * 2 ** (map.getMaxZoom() - t.zoom), c = [t.center.lng, lat];
@@ -1785,6 +1793,9 @@ map.once('load', fixGround);
 let is3d = false, flatPicked = false;   // flatPicked: 2D was chosen by hand, so navigation stays flat as well
 function show3d(v) { is3d = v; $('btn3d').textContent = v ? '3D' : '2D'; $('btn3d').classList.toggle('on', v); }
 map.on('pitch', () => { if (!is3d && byHand && map.getPitch() > 10) show3d(true); });   // tilted with two fingers: that is 3D
+// Choosing a place turns the map flat again. The button kept saying 3D, and the first tap on it then did nothing one could see.
+const syncTilt = () => { if (is3d && !navOn && wantPitch == null && !map.isMoving() && map.getPitch() < 5) show3d(false); };
+map.on('moveend', () => setTimeout(syncTilt, 0));
 $('btn3dRow').onclick = () => {
   show3d(!is3d); flatPicked = !is3d; wantPitch = null;
   map.easeTo(is3d ? { pitch: 60, duration: 700 } : { pitch: 0, bearing: 0, duration: 700 });
@@ -1906,7 +1917,8 @@ function toFeatures(els) {
     }
     // runs and lifts that no longer exist / are out of use
     if (t.abandoned === 'yes' || t['piste:abandoned'] === 'yes' || t.disused === 'yes' || t['aerialway:disused'] === 'yes' || t.construction ||
-        /abandonn|d[ée]saffect|disused/i.test((t['piste:name'] || '') + ' ' + (t.name || ''))) continue;
+        /abandonn|d[ée]saffect|disused/i.test((t['piste:name'] || '') + ' ' + (t.name || '')) ||
+        t['piste:type'] && /\bancien(ne)?\b/i.test((t['piste:name'] || '') + ' ' + (t.name || ''))) continue;   // "ancienne piste": a former run, e.g. the old speed-ski course on Mont Fort
     if (el.type === 'node') {
       if (t.amenity) out.push(pt(el, t, 'resto', [el.lon, el.lat]));
       else if (t.aerialway === 'station' && t.name) out.push(pt(el, t, 'station', [el.lon, el.lat]));
@@ -1934,6 +1946,11 @@ function toFeatures(els) {
       DB.byId.set('w' + el.id, { kind: 'lift', tags: t, coords: c, ltype: at });
     }
   }
+  // where a lift begins and ends. A dot for those without a station in the map data, otherwise the cable just stops in the air
+  const at2 = out.filter(f => f.properties.kind === 'station').map(f => f.geometry.coordinates), dots = [];
+  for (const f of [...out]) { const p = f.properties, c = f.geometry.coordinates; if (p.kind !== 'lift' || p.ltype === 'zip_line' || LIFT_GROUND.includes(p.ltype)) continue;
+    for (const q of [c[0], c[c.length - 1]]) { const bare = at2.every(s => dist(s, q) > 45) && dots.every(s => dist(s, q) > 20); if (bare) dots.push(q);
+      out.push({ type: 'Feature', id: out.length, geometry: { type: 'Point', coordinates: q }, properties: { fid: p.fid, kind: 'liftend', label: p.label, dot: bare ? 1 : 0 } }); } }
   return out;
   function pt(el, t, kind, ll) {
     const fid = el.type[0] + el.id;
@@ -2041,7 +2058,7 @@ function applyData(els) {
       paint: { 'line-opacity': 1, 'line-color': faded(0.28, 1), 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['*', ['get', 'w'], 0.35], 14, ['*', ['get', 'w'], 0.9], 16, ['*', ['get', 'w'], 1.5]] } });
     L({ id: 'lift-ground', type: 'line', source: 'osm', filter: ['in', ['get', 'ltype'], ['literal', LIFT_GROUND]], paint: { 'line-color': faded(0.28, 1), 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 14, 1.8, 16, 3] } });
     L({ id: 'lift-drag', type: 'line', source: 'osm', filter: ['all', ['==', ['get', 'kind'], 'lift'], ['==', ['get', 'drag'], 1]], paint: { 'line-color': '#fff', 'line-width': 1, 'line-dasharray': [1, 2] } });
-    L({ id: 'station', type: 'circle', source: 'osm', filter: ['==', ['get', 'kind'], 'station'], minzoom: 12,
+    L({ id: 'station', type: 'circle', source: 'osm', filter: ['any', ['==', ['get', 'kind'], 'station'], ['all', ['==', ['get', 'kind'], 'liftend'], ['==', ['get', 'dot'], 1]]], minzoom: 12,
       paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 3.5, 16, 7], 'circle-color': '#fff', 'circle-stroke-color': '#0b1b2e', 'circle-stroke-width': 2.2 } });
     L({ id: 'piste-label', type: 'symbol', source: 'osm', filter: isRun, minzoom: 13,
       layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'label'], ''], 'text-font': F, 'text-size': 12, 'symbol-spacing': 320, 'text-max-angle': 25, 'text-padding': 6 },
@@ -2052,6 +2069,10 @@ function applyData(els) {
     L({ id: 'lift-label', type: 'symbol', source: 'osm', filter: ['all', ['==', ['get', 'kind'], 'lift'], ['!=', ['get', 'ltype'], 'zip_line']], minzoom: 12,
       layout: { 'symbol-placement': 'line', 'symbol-spacing': 420, 'text-field': ['get', 'label'], 'text-font': F, 'text-size': 12, 'text-offset': [0, -0.9] },
       paint: { 'text-color': '#0b1b2e', 'text-halo-color': '#fff', 'text-halo-width': 2 } });
+    // in 3D the name would lie on the snow far below its cable: there it stands at the two ends instead (tiltNames)
+    L({ id: 'lift-tip', type: 'symbol', source: 'osm', filter: ['all', ['==', ['get', 'kind'], 'liftend'], ['!=', ['get', 'label'], '']], minzoom: 13.5,
+      layout: { visibility: 'none', 'text-field': ['get', 'label'], 'text-font': F, 'text-size': 12, 'text-anchor': 'bottom', 'text-offset': [0, -0.9], 'text-padding': 4 },
+      paint: { 'text-color': '#0b1b2e', 'text-halo-color': '#fff', 'text-halo-width': 2 } });
     L({ id: 'resto', type: 'symbol', source: 'osm', filter: restoFilter(), minzoom: 11.5,
       layout: { 'icon-image': ['case', ['==', ['get', 'off'], 1], 'resto-star', 'resto'], 'symbol-sort-key': ['-', 1, ['get', 'off']],
         'icon-size': ['interpolate', ['linear'], ['zoom'], 11.5, 0.62, 15, 1], 'icon-allow-overlap': ['step', ['zoom'], false, 13.2, true],
@@ -2061,10 +2082,17 @@ function applyData(els) {
     map.addSource('resorts', { type: 'geojson', data: { type: 'FeatureCollection', features: PLACES.filter(p => /^Village|Resort|^Base/.test(p[1])).map(p => ({ type: 'Feature', properties: { i: PLACES.indexOf(p), n: p[0].replace(' · Médran', '') }, geometry: { type: 'Point', coordinates: [p[2], p[3]] } })) } });
     L({ id: 'resort', type: 'symbol', source: 'resorts', maxzoom: 13.2, layout: { 'text-field': ['get', 'n'], 'text-font': F, 'text-size': ['interpolate', ['linear'], ['zoom'], 9, 12, 12, 16], 'text-anchor': 'bottom', 'text-offset': [0, -0.4], 'text-allow-overlap': false, 'text-padding': 6 }, paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(11,27,46,.85)', 'text-halo-width': 1.6 } });
     for (const l of ['mytrack-case', 'mytrack', 'hl-case', 'hl-line', 'hl-pt', 'route-glow', 'route']) if (map.getLayer(l)) map.moveLayer(l, 'station');   // drawn before the runs arrived
-    addClosedLayer(); applyLayerPrefs(); applyBlueOnly();
+    addClosedLayer(); applyLayerPrefs(); applyBlueOnly(); tiltNames(true);
     setTimeout(() => (window.requestIdleCallback || setTimeout)(() => buildGraph().catch(() => {})), 5000);   // ready before the first route is asked for
   });
 }
+
+let namesTilt = false;
+function tiltNames(fresh) {
+  if (!map.style || !map.getLayer('lift-tip')) return; const t = map.getPitch() > 30; if (t === namesTilt && fresh !== true) return; namesTilt = t;
+  map.setLayoutProperty('lift-tip', 'visibility', t ? 'visible' : 'none'); map.setLayerZoomRange('lift-label', 12, t ? 13.5 : 24);
+}
+map.on('moveend', tiltNames);
 
 // ---------- tapping the map ----------
 const CLICK_LAYERS = ['resto', 'station', 'lift', 'lift-casing', 'piste', 'piste-casing', 'piste-other', 'piste-area'];
@@ -2134,7 +2162,7 @@ const cabIs = f => f.kind === 'lift' && !LIFT_GROUND.includes(f.ltype) && f.coor
 const cabKey = (fid, f) => fid + ':' + f.ltype + ':' + f.coords.length + ':' + f.coords[0] + ':' + f.coords[f.coords.length - 1];
 async function cabOf(f) {
   const c = f.coords, pts = [[...c[0], 0, 0]]; let s = 0;
-  for (let i = 1; i < c.length; i++) { const d = dist(c[i - 1], c[i]), k = Math.max(1, Math.ceil(d / 40)); for (let j = 1; j <= k; j++) pts.push([c[i - 1][0] + (c[i][0] - c[i - 1][0]) * j / k, c[i - 1][1] + (c[i][1] - c[i - 1][1]) * j / k, s + d * j / k, j === k ? 1 : 0]); s += d; }
+  for (let i = 1; i < c.length; i++) { const d = dist(c[i - 1], c[i]), k = Math.max(1, Math.ceil(d / 15)); for (let j = 1; j <= k; j++) pts.push([c[i - 1][0] + (c[i][0] - c[i - 1][0]) * j / k, c[i - 1][1] + (c[i][1] - c[i - 1][1]) * j / k, s + d * j / k, j === k ? 1 : 0]); s += d; }
   const g = await Promise.all(pts.map(elevAt)); if (g.some(e => e == null)) return null;
   const top = f.ltype === 'cable_car' ? 22 : LIFT_STYLE[f.ltype] ? 13 : 8, need = pts.map((p, i) => g[i] + 5 + (top - 5) * Math.min(1, p[2] / 60, (s - p[2]) / 60)), H = [];
   for (let i = 0; i < pts.length; i++) {   // a rope pulled tight over these heights
@@ -2146,16 +2174,18 @@ async function cabOf(f) {
     const a = H[k - 1], b = H[k], t = (pts[i][2] - pts[a][2]) / (pts[b][2] - pts[a][2] || 1);
     out.push([+pts[i][0].toFixed(6), +pts[i][1].toFixed(6), +(need[a] + (need[b] - need[a]) * t).toFixed(1), +g[i].toFixed(1), i && i < pts.length - 1 ? pts[i][3] : 0]);
   }
-  return out;
+  // between two posts a straight piece is enough; at most 90 m long, so that taps and hiding behind mountains stay exact
+  const keep = [out[0]]; let last = 0; for (let i = 1; i < out.length; i++) if (i === out.length - 1 || out[i][4] || H.includes(i) || pts[i + 1][2] - pts[last][2] > 90) { keep.push(out[i]); last = i; }
+  return keep;
 }
 // The heights are worked out once and kept, so the next time the cables are there at once.
 function cabBuild() {
   return cabBusy || (cabBusy = (async () => {
-    const all = [...DB.byId].filter(([, f]) => cabIs(f)), saved = (await idbGet('cables')) || {}, keep = {}; let fresh = 0, miss = 0; if (!all.length) return;
+    const all = [...DB.byId].filter(([, f]) => cabIs(f)), saved = (await idbGet('cables2')) || {}, keep = {}; let fresh = 0, miss = 0; if (!all.length) return;
     if (!all.every(([fid, f]) => saved[cabKey(fid, f)])) await new Promise(r => setTimeout(r, 4000));   // the map comes first
     await Promise.all(all.map(async ([fid, f]) => { const k = cabKey(fid, f); let p = saved[k]; if (!p) { p = await cabOf(f).catch(() => null) || await cabOf(f).catch(() => null); fresh++; } if (p) keep[k] = p; else miss++; }));
     __cab.fresh = fresh; __cab.at = performance.now();
-    if (fresh && Object.keys(keep).length) idbSet('cables', keep);
+    if (fresh && !demRough.size && Object.keys(keep).length) { idbSet('cables2', keep); idbSet('cables', null); }   // never keep what came from the rough heights
     if (miss) { setTimeout(() => { if (!cabOn) cabBuild(); }, 20e3); return; }   // no signal: until then the lines on the ground stay
     cabs.clear(); for (const [fid, f] of all) cabs.set(fid, { p: keep[cabKey(fid, f)] });
     whenStyle(() => { if (!map.style) return; cabOn = true; cabDirty = true; cabLayer(); applyBlueOnly(); const b = map.getSource('osmLow'); if (b) b.setData(lowRuns()); if (route) drawRoute(); map.triggerRepaint(); setTimeout(signsClear, 800); });
@@ -2299,7 +2329,7 @@ const endBtns = (fid, name) => { const lift = DB.byId.get(fid).kind === 'lift', 
   return `<h3>Take me to</h3><div class="btns">${lift ? b('bottom', 'Bottom station', 'brand') + b('top', 'Top station', 'alt') : b('top', 'The top', 'brand') + b('bottom', 'The bottom', 'alt')}</div>`; };
 function actions(ll, name, nav, runFid, fly = !nav, ends) {
   return `${ends ? endBtns(ends, name) : nav ? `<div class="btns"><button class="btn brand" data-nav="${nav[0]},${nav[1]}"${runFid ? ` data-run="${runFid}"` : ''} data-label="${esc(name || 'destination')}"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></svg>Take me here</button></div>` : ''}<div class="btns">${nav && approved() ? `<button class="btn alt" data-meet="${ll[0]},${ll[1]}" data-label="${esc(name || 'here')}">👋 Let’s meet</button>` : ''}${fly ? `<button class="btn alt" data-fly="${ll[0]},${ll[1]}"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Show on map</button>` : ''}
-  <a class="btn alt" href="${gmapsUrl(ll, name)}" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>Google Maps</a></div>`;
+  <a class="btn alt" href="${gmapsUrl(ll, name)}" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg><span style="white-space:nowrap">Google Maps</span></a></div>`;
 }
 function profileSvg(p, color) {
   const W = 340, H = 110, pad = 4, n = p.els.length, max = p.top, min = p.bottom, span = Math.max(20, max - min), Ht = p.hd[n - 1] || 1;
@@ -2601,7 +2631,7 @@ async function downloadOffline(btn) {
   offlineBusy = true;
   const fill = (tpl, [z, x, y]) => tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y);
   const urls = [];
-  for (let z = 9; z <= 13; z++) for (const t of tilesFor(z)) urls.push(fill(DEM_URL, t));
+  for (let z = 9; z <= 13; z++) for (const t of tilesFor(z)) { urls.push(fill(DEM_URL, t)); if (z < 13) urls.push(fill(FINE_URL, t)); }
   try { const tj = await (await fetch('https://tiles.openfreemap.org/planet')).json(); for (let z = 9; z <= 14; z++) for (const t of tilesFor(z)) urls.push(fill(tj.tiles[0], t)); } catch (e) { console.warn('tilejson', e); }
   const own = [location.pathname, 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maplibre-gl.css', ...[...document.scripts].map(x => x.src).filter(Boolean)];
   for (const u of own) urls.push(new URL(u, location.href).href);
@@ -3161,7 +3191,7 @@ const trackSection = () => {
   const hm = d => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   return `<h3>${viewDay === todayKey() ? 'My route today' : 'My route · ' + dayLabel(viewDay)}</h3>
   <label class="tog"><span><b>Show my route on the map</b><div class="sub note" style="margin:0">${n > 1 ? `${hm(first)}–${hm(lastT)} · colour = speed` : viewDay === todayKey() ? 'Drawn while you’re measuring' : 'No route saved'}</div></span><input type="checkbox" id="tTrack" ${trackOn ? 'checked' : ''}></label>
-  <div class="row" style="gap:6px;font-size:12px;color:var(--muted)"><span>slow</span><span style="flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,#7c3aed,#2563eb,#06b6d4,#f59e0b,#ef4444)"></span><span>75+ km/h</span></div>
+  <div class="row" style="gap:6px;font-size:12px;color:var(--muted)"><span>slow</span><span style="flex:1;height:6px;border-radius:3px;background:linear-gradient(${document.documentElement.dir === 'rtl' ? 270 : 90}deg,#7c3aed,#2563eb,#06b6d4,#f59e0b,#ef4444)"></span><span>75+ km/h</span></div>
   <div class="btns"><button class="btn brand" id="bTrack">See this route on the map</button></div>
   <div class="btns"><button class="btn alt" id="bShareDay">📤 Share my day</button></div>`;
 };
@@ -3824,7 +3854,9 @@ function applyStatus() {
   for (const s of ST.slopes) { if (isLink(s)) continue; add(runs, normName(s.name) + '|' + s.diff.toLowerCase(), s); add(runsByName, normName(s.name), s); }
   for (const [fid, f] of DB.byId) {
     const t = f.tags;
-    if (f.kind === 'lift') {
+    if (f.ltype === 'zip_line') {   // the resort lists its one zip line (Mont Fort – Gentianes) among the runs, as "Mont 4 Zipline"
+      const z = ST.slopes.filter(x => /^mont 4 zip/i.test(x.name)); if (z.length === 1 && /mont.?fort/i.test(t.name || '')) stByFid.set(fid, z[0]);
+    } else if (f.kind === 'lift') {
       const c = (lifts.get(normName(t.name)) || []).filter(l => TYPE_OK(l.type, f.ltype));
       if (c.length === 1 || (c.length > 1 && c.every(x => x.status === c[0].status))) stByFid.set(fid, c[0]);
     } else if (f.kind === 'piste') {
@@ -4040,7 +4072,7 @@ async function showEmergency() {
     <p class="note">Nendaz, Veysonnaz and Siviez: call 144.</p>
     ${aidHtml()}
     <h3>Doctors & pharmacies</h3>
-    ${CLINICS.map(([n, a, p, k], i) => `<div class="row"><span class="grow"><b>${k === 'pharmacy' ? '💊' : '🩺'} ${esc(n)}</b><div class="sub">${esc(a)}</div></span><a class="btn alt sm" href="tel:${p}">${telFmt(p)}</a><button class="btn alt sm" data-clinic="${i}">Map</button></div>`).join('')}
+    ${CLINICS.map(([n, a, p, k], i) => `<div class="row docrow"><span class="grow"><b>${k === 'pharmacy' ? '💊' : '🩺'} ${esc(n)}</b><div class="sub">${esc(a)}</div></span><a class="btn alt sm" href="tel:${p}">${telFmt(p)}</a><button class="btn alt sm" data-clinic="${i}">Map</button></div>`).join('')}
     <p class="note">Numbers and addresses from the official Swiss, Rega and 4 Vallées tourist office lists. Opening hours change – call first if it isn’t urgent.</p>`, 'Switzerland · free from any phone', 'sos');
   bindSosGroup(); paintSosPos();
   if ($('sosCopy')) $('sosCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('sosPos').textContent.replace(/\u200e/g, '')).then(() => status('Position copied', 2000)); };

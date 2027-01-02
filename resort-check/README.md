@@ -53,6 +53,7 @@ Needs internet for the height checks. Needs Python with `playwright` and `pillow
 - **Opening film:** the first picture is there before the big files arrive; the film can start by itself on a phone; without the film the opening still makes way for the map
 - **Saved map:** thousands of saved map pictures do not delay the start of an iPhone (they are not in Cache Storage); those saved by older versions move over without loss and are there without signal
 - **Map styles:** satellite and topographic maps keep the same colours from afar and from near
+- **True heights:** every lift hangs above the mountain that is drawn (measured against swisstopo's model); each end of a lift has a dot, former runs are not drawn, the zip line follows the resort's list, the 2D/3D button and the colours of speed tell the truth
 - **Updating:** after an upload the new version is there at the first opening, and at the first press of the update button
 - **Tidy map:** no stairs or loose nameless bits drawn as runs; names are not placed anew in every frame
 - **Graphics memory:** the map stays small enough for a phone, and comes back by itself if the phone stops drawing it

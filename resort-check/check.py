@@ -8,7 +8,7 @@ import os, sys, subprocess
 if os.name == 'nt' and not sys.flags.utf8_mode: sys.exit(subprocess.call([sys.executable, '-X', 'utf8'] + sys.argv))   # Windows: read and write UTF-8
 import argparse, asyncio, collections, datetime, functools, http.server, json, math, os, random, re, shutil, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEWED_APP = 93      # the app version for which this list of checks was last completed – raise it only after adding what is new
+REVIEWED_APP = 94      # the app version for which this list of checks was last completed – raise it only after adding what is new
 DEFAULT = dict(max_age_days=45, min_runs=10, min_lifts=3, no_difficulty=0.03, no_name=0.35, lifts_matched=0.9, runs_matched=0.85, run_unreachable=0.03, resto_unreachable=0.05, taps=1.0, search=1.0, sos_m=5)
 DIST = lambda a, b: math.hypot((a[0]-b[0])*math.cos(math.radians(a[1]))*111319.5, (a[1]-b[1])*111319.5)
 RES = []
@@ -75,7 +75,7 @@ async def app_checks(cfg, L, site):
             c = await b.new_context(viewport={'width': 390, 'height': h}, has_touch=True, is_mobile=True, service_workers='block', **({'geolocation': geo, 'permissions': ['geolocation']} if geo else {}))
             c.set_default_timeout(120000)   # a computer without a graphics chip draws so slowly that a tap can take over 30 seconds
             await c.add_init_script("localStorage.setItem('fv4_welcomed2','true');localStorage.setItem('fv4_toured','true');localStorage.setItem('fv4_lang',JSON.stringify('" + lang + "'))")
-            await c.route('**/*', lambda r: r.continue_() if 'localhost' in r.request.url or 'elevation-tiles-prod' in r.request.url else r.abort())
+            await c.route('**/*', lambda r: r.continue_() if 'localhost' in r.request.url or 'elevation-tiles-prod' in r.request.url or 'mapterhorn' in r.request.url and not os.environ.get('RC_TEST_HEIGHTS') else r.abort())   # the real heights, as on a phone
             if os.environ.get('RC_TEST_HEIGHTS'): await c.route('**/elevation-tiles-prod/**', slope)   # only for selftest.py
             p = await c.new_page(); p.on('pageerror', lambda e: errs.append(str(e))); await p.goto(url); await p.wait_for_function('window.__DB && __DB.byId.size > 0', timeout=60000); await p.wait_for_timeout(6000); return p
         # Hebrew: every screen, no sentence left in English, nothing beyond the edge of a small phone, a minus in front of its number, spoken sentences too
@@ -174,6 +174,23 @@ async def app_checks(cfg, L, site):
             if await p.evaluate("()=>document.querySelectorAll('.hazpin').length"): o.append('a removed hazard stays on the map')
             await p.context.close(); lst('group.hazards', 'Hazards of the group: shown, warned about, removed; false ones refused', o, 0, None, cfg)
         # the first picture is on the screen before any of the big files has arrived
+        # the heights the app speaks of and hangs the lifts on are the mountain on the screen (read here straight from the good model); what the recording of 1.1.2027 showed
+        async def heights():
+            c = await b.new_context(viewport={'width': 390, 'height': 700}, has_touch=True, is_mobile=True, service_workers='block'); await c.add_init_script("localStorage.setItem('fv4_welcomed2','true');localStorage.setItem('fv4_toured','true');localStorage.setItem('fv4_lang',JSON.stringify('he'))")
+            await c.route('**/*', lambda r: r.continue_() if any(x in r.request.url for x in ('localhost', 'elevation-tiles-prod', 'mapterhorn')) else r.abort()); p = await c.new_page(); p.on('pageerror', lambda e: errs.append(str(e))); await p.goto(url)
+            await p.wait_for_function('window.__cab&&__cab.on', timeout=150000); await p.evaluate("()=>{__fv4.map.painter.render=()=>{}}")   # numbers only: nothing has to be drawn
+            o = await p.evaluate("""async()=>{const T=new Map(),tile=k=>{if(!T.has(k))T.set(k,(async()=>{const r=await fetch('https://tiles.mapterhorn.com/12/'+k+'.webp');if(!r.ok)throw 0;const g=new OffscreenCanvas(512,512).getContext('2d');g.drawImage(await createImageBitmap(await r.blob()),0,0);return g.getImageData(0,0,512,512).data})());return T.get(k)};
+              const real=async q=>{const n=4096,x=(q[0]+180)/360*n,r=q[1]*Math.PI/180,y=(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n,d=await tile(Math.floor(x)+'/'+Math.floor(y)),i=(Math.floor(y%1*512)*512+Math.floor(x%1*512))*4;return d[i]*256+d[i+1]+d[i+2]/256-32768};
+              const out=[];let n=0;try{for(const [fid,{p:P}] of __cab.cabs){const name=__DB.byId.get(fid).tags.name||fid;let low=0,off=0;for(const q of P){const e=await real(q);n++;low=Math.min(low,q[2]-e);off=Math.max(off,Math.abs(q[3]-e))}if(low<-3)out.push(name+': the cable is '+Math.round(-low)+' m under the ground');else if(off>25)out.push(name+': the height is '+Math.round(off)+' m off')}}catch{return null}return n<100?['only '+n+' points were measured']:out}""")
+            if o is None: rec('data.heights', 'Lifts hang above the mountain that is drawn', None, 'the height data could not be reached from this computer')
+            else: lst('data.heights', 'Lifts hang above the mountain that is drawn', o, 0, None, cfg)
+            o = await p.evaluate("""async()=>{const W=t=>new Promise(r=>setTimeout(r,t)),$=i=>document.getElementById(i),m=__fv4.map,out=[],F=(d=>(d.geojson||d).features)(m.getSource('osm')._data),pts=F.filter(f=>f.properties.kind==='station'||f.properties.dot===1).map(f=>f.geometry.coordinates);
+              for(const f of F)if(f.properties.kind==='lift'&&__cab.cabs.has(f.properties.fid)&&f.properties.ltype!=='zip_line'){const c=f.geometry.coordinates;for(const q of [c[0],c[c.length-1]])if(!pts.some(s=>__chk.dist(s,q)<=50))out.push((f.properties.label||f.properties.fid)+' ends in the air, without a dot')}
+              for(const f of __DB.byId.values())if(f.kind==='piste'&&/\\bancien(ne)?\\b/i.test((f.tags['piste:name']||'')+' '+(f.tags.name||'')))out.push('the former run “'+f.tags.name+'” is drawn as if it were open');
+              const zip=[...__DB.byId].filter(([,f])=>f.ltype==='zip_line'&&/mont.?fort/i.test(f.tags.name||'')),z=((__chk.ST||{}).slopes||[]).filter(x=>/zip/i.test(x.diff));if(zip.length===1&&z.length===1&&(stByFid.get(zip[0][0])||{}).status!==z[0].status)out.push('the zip line does not follow the resort’s list');
+              const B=$('btn3d'),q=__chk.PLACES[0];$('btn3dRow').click();await W(1500);if(m.getPitch()<20)out.push('3D was chosen, but the map stays flat');m.jumpTo({center:[q[2],q[3]],zoom:14,pitch:0});await W(400);if(!B.textContent.includes('2D'))out.push('the map is flat, but the button says '+B.textContent);$('btn3dRow').click();await W(1500);if(m.getPitch()<20)out.push('one tap on the button does not tilt the flat map');
+              $('btnStats').click();await W(700);const g=document.querySelector('#sheetBody [style*=linear-gradient]');if(!g||!/270deg/.test(g.getAttribute('style')))out.push('the colours of slow and fast are the wrong way round in Hebrew');
+              $('sheetBody').innerHTML='<div class="row frow"><button class="rowbtn"><span class="av emo">🐼</span><span class="grow"><b>x</b></span></button></div>';const a=document.querySelector('#sheetBody .av').getBoundingClientRect();if(Math.abs(a.width-a.height)>1)out.push('the circle of a friend is an oval');return out}"""); await c.close(); lst('map.true', 'Ends of lifts, former runs, zip line, the 2D/3D button and the colours of speed tell the truth', o, 0, None, cfg)
         async def opening():
             c = await b.new_context(viewport={'width': 390, 'height': 700}); asked = []; hold = lambda r: asked.append(r.request.url.split('/')[-1][:40])   # never answered, like a very slow line
             await c.route('**/*.js*', hold); await c.route('**/*css*', hold); await c.route('**/opening.*', hold); p = await c.new_page(); await p.add_init_script("new MutationObserver(()=>{const v=document.querySelector('#splash video');if(v&&window.FILM===undefined)window.FILM=v.muted&&v.playsInline&&v.autoplay}).observe(document,{childList:true,subtree:true})"); await p.goto(url, wait_until='commit'); await p.wait_for_selector('#splash', timeout=15000)
@@ -308,7 +325,7 @@ async def app_checks(cfg, L, site):
                 if await has(p, 'noJoin') or not await has(p, 'jlink'): o.append('an invite cannot be declined')
             await c.close(); lst('friends.invite', 'An invite opens once, waits behind Friends and can be declined; Android is offered to install', o, 0, None, cfg)
         if os.environ.get('RC_TEST_UPDATE'): await {'1': updating, '3': asking, '4': saved_map, '5': joining}.get(os.environ['RC_TEST_UPDATE'], moving)(); await b.close(); srv.shutdown(); return
-        if cfg.get('_only_routes') and os.environ.get('RC_TEST_MARKS'): await marks(); await b.close(); srv.shutdown(); lst('screen.errors', 'No program errors', errs, 0, None, cfg); return   # only for selftest.py
+        if cfg.get('_only_routes') and os.environ.get('RC_TEST_MARKS'): await (heights if os.environ['RC_TEST_MARKS'] == '2' else marks)(); await b.close(); srv.shutdown(); lst('screen.errors', 'No program errors', errs, 0, None, cfg); return   # only for selftest.py
         if part in (0, 1):   # part 1: routes, 3D view, taps, search, tour
             p = await page(300); o = await p.evaluate('(' + open(HERE + '/page.js', encoding='utf-8').read().split('\n', 1)[1].strip() + ')(1)'); await p.context.close(); B = o['bad']; n = o['counts']
             S = o['status']
@@ -372,7 +389,7 @@ async def app_checks(cfg, L, site):
                 if(c.left<0||c.top<0||c.right>innerWidth||c.bottom>innerHeight)out.push(n+': the text leaves the screen');if(!h.className&&(q.width<30||q.top<c.bottom&&q.bottom>c.top&&q.left<c.right&&q.right>c.left))out.push(n+': the text covers the button');const s=document.querySelector('#tourCard .peeker'),k=s&&s.getBoundingClientRect();if(!s&&n!=='Ask me'||s&&(document.querySelectorAll('#'+s.querySelector('clipPath').id).length!==1))out.push(n+': the snowman is missing');if(k&&(k.width<50||k.top<0||!h.className&&q.top<k.bottom&&q.bottom>k.top&&q.left<k.right&&q.right>k.left))out.push(n+': the snowman leaves the screen or covers the button');document.getElementById('tourNext').click();await W(50)}
               if(document.getElementById('tour'))out.push('the tour does not end');return out}'''); await p.context.close(); lst('screen.tour', 'The tour points at real buttons and fits a small phone', left, 0, None, cfg)
         else: await p.context.close()
-        if part in (0, 2): await hebrew(T[0][2]); await sos_tour(); await places(); await marks()   # part 2: Hebrew, SOS, places, signs, hazards
+        if part in (0, 2): await hebrew(T[0][2]); await sos_tour(); await places(); await marks(); await heights()   # part 2: Hebrew, SOS, places, signs, hazards
         if part in (0, 4): await opening(); await updating(); await joining(); await moving(); await asking(); await saved_map()   # part 4: opening, updating, moving, the snowman, the saved map
         if part in (0, 3):   # part 3: bars, tidy map, first aid, smoothness, measuring
             p = await page(667); o = await p.evaluate("""async()=>{const $=i=>document.getElementById(i),I=['backBar','meetBar','speedo'];$('backTxt').textContent='A long text that needs several lines in the bar. '.repeat(3);$('meetTxt').textContent='Meet at a place with a rather long name · 14:30';for(const i of I)$(i).hidden=false;document.body.classList.add('two-bars');
