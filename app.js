@@ -291,6 +291,8 @@ const HE = {"3D map of Les 4 Vallées":"מפת תלת־ממד של 4 העמקי�
 "Measuring…":"מודד…",
 "# connected sections":"$1 קטעים מחוברים",
 "one section":"קטע אחד",
+"Run without a name":"מסלול בלי שם",
+"The map data has no name for it":"אין לו שם בנתוני המפה",
 "along the slope":"לאורך המדרון",
 "Vertical":"הפרש גובה",
 "Avg. slope":"שיפוע ממוצע",
@@ -1980,18 +1982,21 @@ function markSkiRestaurants() {
 function tidyRuns() {
   const cell = 0.0006, grid = new Map(), k = (x, y) => x + ':' + y, runs = [], put = (fid, c) => { const q = k(Math.floor(c[0] / cell), Math.floor(c[1] / cell)); (grid.get(q) || grid.set(q, []).get(q)).push([fid, c]); };
   const nameOf = t => t['piste:name'] || t.name || t['piste:ref'] || t.ref;
-  for (const ft of DB.features) { const p = ft.properties, f = DB.byId.get(p.fid); if (!f || f.coords.length < 2 || f.area) continue;
+  for (const ft of DB.features) { const p = ft.properties, f = DB.byId.get(p.fid); if (p.label) p.tag = p.label.replace(/ /g, '\u2009');   // names along a run with narrow spaces, so that the run doesn't show through between the words like a letter
+    if (!f || f.coords.length < 2 || f.area) continue;
     if (p.kind === 'piste' && p.down === 1 && f.tags.highway === 'steps' && !nameOf(f.tags)) { f.stairs = true; p.down = 2; continue; }
     if (p.kind === 'piste' && p.down === 1) runs.push([ft, f]);
     if (p.kind === 'lift' || p.down === 1) for (const c of f.coords) put(p.fid, c); }
   const touch = (c, me) => { const out = [], x = Math.floor(c[0] / cell), y = Math.floor(c[1] / cell); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [fid, q] of grid.get(k(x + i, y + j)) || []) if (fid !== me && dist(c, q) < 25) out.push(fid); return out; };
   for (const [ft, f] of runs) {
-    const L = lineLen(f.coords); if (nameOf(f.tags) || L > 150) continue;
+    const L = lineLen(f.coords); if (nameOf(f.tags)) { if (L < 40) ft.properties.link = 1; continue; }   // a bridge or a knot of a few metres (Col Brunet): at full width it is only a blob
+    if (L > 150) continue;
     const a = touch(f.coords[0], ft.properties.fid), b = touch(f.coords[f.coords.length - 1], ft.properties.fid);
     if ((!a.length || !b.length) && L < 60) { f.stub = true; ft.properties.down = 2; continue; }
     const near = [...a, ...b].map(id => [id, DB.byId.get(id)]).filter(([, g]) => g.kind === 'piste' && nameOf(g.tags));
     const host = near.find(([, g]) => g.tags['piste:difficulty'] === f.tags['piste:difficulty']) || near[0];
-    if (host) { f.host = host[0]; ft.properties.link = 1; }
+    if (host) f.host = host[0];
+    if (host || L < 40) ft.properties.link = 1;
   }
 }
 
@@ -2061,8 +2066,8 @@ function applyData(els) {
     L({ id: 'station', type: 'circle', source: 'osm', filter: ['any', ['==', ['get', 'kind'], 'station'], ['all', ['==', ['get', 'kind'], 'liftend'], ['==', ['get', 'dot'], 1]]], minzoom: 12,
       paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 3.5, 16, 7], 'circle-color': '#fff', 'circle-stroke-color': '#0b1b2e', 'circle-stroke-width': 2.2 } });
     L({ id: 'piste-label', type: 'symbol', source: 'osm', filter: isRun, minzoom: 13,
-      layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'label'], ''], 'text-font': F, 'text-size': 12, 'symbol-spacing': 320, 'text-max-angle': 25, 'text-padding': 6 },
-      paint: { 'text-color': ['get', 'color'], 'text-halo-color': '#fff', 'text-halo-width': 1.8 } });
+      layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'tag'], ''], 'text-font': F, 'text-size': 12, 'symbol-spacing': 320, 'text-max-angle': 25, 'text-padding': 6 },
+      paint: { 'text-color': ['get', 'color'], 'text-halo-color': '#fff', 'text-halo-width': 2.8 } });
     L({ id: 'piste-ref', type: 'symbol', source: 'osm', filter: ['all', ['==', ['get', 'down'], 1], ['!=', ['get', 'ref'], '']], minzoom: 12,
       layout: { 'symbol-placement': 'line', 'symbol-spacing': 450, 'text-field': ['get', 'ref'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-rotation-alignment': 'viewport', 'text-padding': 4 },
       paint: { 'text-color': '#fff', 'text-halo-color': ['get', 'color'], 'text-halo-width': 3.2 } });
@@ -2344,12 +2349,12 @@ function profileSvg(p, color) {
 // highlight of the selected run / lift
 function highlight(coordsList, color = '#2563eb') {
   cabHotHl = coordsList.map(cabFid).filter(Boolean); cabRefresh();   // the item's own colour, drawn bold with a white edge (like a route)
-  const fc = { type: 'FeatureCollection', features: coordsList.map(c => ({ type: 'Feature', properties: { c: color, l: cabFid(c) ? 1 : 0 }, geometry: c.length === 1 ? { type: 'Point', coordinates: c[0] } : { type: 'LineString', coordinates: c } })) };
+  const fc = { type: 'FeatureCollection', features: coordsList.map(c => ({ type: 'Feature', properties: { c: color, l: cabFid(c) ? 1 : 0, s: coordsList.length > 1 && c.length > 1 && lineLen(c) < 40 ? 0.45 : 1 }, geometry: c.length === 1 ? { type: 'Point', coordinates: c[0] } : { type: 'LineString', coordinates: c } })) };
   if (!map.getSource('hl')) {
     map.addSource('hl', { type: 'geojson', data: fc });
     const ln = ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 'l'], 1]], before = underIcons();
-    map.addLayer({ id: 'hl-case', type: 'line', source: 'hl', filter: ln, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 7, 16, 17] } }, before);
-    map.addLayer({ id: 'hl-line', type: 'line', source: 'hl', filter: ln, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 4, 16, 10] } }, before);
+    map.addLayer({ id: 'hl-case', type: 'line', source: 'hl', filter: ln, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['*', ['get', 's'], 7], 16, ['*', ['get', 's'], 17]] } }, before);
+    map.addLayer({ id: 'hl-line', type: 'line', source: 'hl', filter: ln, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['*', ['get', 's'], 4], 16, ['*', ['get', 's'], 10]] } }, before);
     map.addLayer({ id: 'hl-pt', type: 'circle', source: 'hl', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 18, 'circle-color': ['get', 'c'], 'circle-opacity': 0.25, 'circle-stroke-color': ['get', 'c'], 'circle-stroke-width': 3 } }, before);
   } else map.getSource('hl').setData(fc);
 }
@@ -2411,7 +2416,8 @@ async function showFeature(fid) {
     const line = f.area ? f.coords : chain(segs);
     const head = (d ? `<div class="pills"><span class="pill" style="background:${d.color}">${esc(d.ch)} · ${esc(d.name)}</span>${t['piste:ref'] || t.ref ? `<span class="pill soft">No. ${esc(t['piste:ref'] || t.ref)}</span>` : ''}${GROOM[t['piste:grooming']] ? `<span class="pill soft">${esc(GROOM[t['piste:grooming']])}</span>` : ''}${t['piste:lit'] === 'yes' ? '<span class="pill soft">Floodlit</span>' : ''}</div>` : `<div class="pills"><span class="pill soft">${esc(PISTE_TYPE[type] || type)}</span></div>`);
     const note = d && (t['piste:difficulty'] === 'freeride' || t['piste:difficulty'] === 'extreme') ? '<div class="explain warn"><b>Yellow ski route (itinéraire):</b> not groomed. Check the resort’s piste map and today’s conditions before skiing it.</div>' : '';
-    openSheet(name, head + statusHtml(fid) + actions(line[Math.floor(line.length / 2)], name, line[0], d ? fid : null, false, d && !f.area ? fid : null) + `<div id="fstats">${statTiles([['Length', fmtM(lineLen(line))]])}<p class="note">Measuring the slope…</p></div>` + note, d ? 'Ski run · ' + (segs.length > 1 ? segs.length + ' connected sections' : 'one section') : '', 'feature');
+    const bare = d && type === 'downhill' && name === PISTE_TYPE.downhill;
+    openSheet(bare ? 'Run without a name' : name, head + statusHtml(fid) + actions(line[Math.floor(line.length / 2)], name, line[0], d ? fid : null, false, d && !f.area ? fid : null) + `<div id="fstats">${statTiles([['Length', fmtM(lineLen(line))]])}<p class="note">Measuring the slope…</p></div>` + note, bare ? 'The map data has no name for it' : d ? 'Ski run · ' + (segs.length > 1 ? segs.length + ' connected sections' : 'one section') : '', 'feature');
     if (!f.area) {
       const box = $('fstats');
       let p = await profileOf(line);
